@@ -62,6 +62,7 @@ npm i --no-save playwright@1.63.0 && npx playwright install chromium   # the ver
 | `npm run sim -- --salary` | The governor draws his rank's salary from the treasury (20 Dn a month in the sandbox, a Procurator; a mission's own rank with `--scenario`). Without it the demo governor draws none and Rome judges none, so the money and favor reported are the city's alone, as before the salary existed |
 | `npm run sweep` | The balance table: every difficulty on every campaign map (level 3 demo city with piped water, rebuilding what burns): the money it needed against what the difficulty gives, and how the city ended. `--missions c3,c4 --difficulties normal,insane --years 3` narrow it |
 | `npm run screenshots` | Renders showcase frames to `tests/e2e/out/` (`--shots name:query,...` picks the frames, e.g. `--shots t1:view=1&zoom=2`) |
+| README pictures | `docs/screenshots/`: the sandbox demo city (`demo 3`, a coast map, seed `readme`, about 17 months in, summer; December for the winter frame) in WebGL at Ground High and in Classic, 1600 x 1000, JPEG at quality 88, taken on a real GPU (software GL drops the ground and shrinks the textures). Retake them when the look changes |
 | `scripts/run.ps1`, `scripts/run.sh` | Launch the built game (Windows PowerShell 7+, Linux/macOS) |
 
 `dist/colonia.html` is committed on purpose, so players can download one file and double-click it. CI rebuilds it and fails if the committed copy is stale: commit the rebuilt file with every source change.
