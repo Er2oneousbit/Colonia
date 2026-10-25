@@ -13,6 +13,17 @@ Everything is original: the art is drawn in code, the sound and music are synthe
 Nothing from any commercial game is included.
 (If you want the *original* Caesar III, you need to own it; the open-source [Julius](https://github.com/bvschaik/julius) engine runs it on modern systems.)
 
+![A colony in summer: plastered homes with red-tiled roofs round a market, temples, a theatre and an aqueduct, in the WebGL renderer](docs/screenshots/city.jpg)
+
+| | |
+|---|---|
+| ![The market street up close: stalls under striped awnings, a fountain, people on the road](docs/screenshots/market-street.jpg) | ![The same city at night, lamps lit at the temples and homes](docs/screenshots/night.jpg) |
+| ![Winter: snow on every roof and on the aqueduct](docs/screenshots/winter.jpg) | ![The harbour: a naval station with three liburnians at their berths and a beacon tower](docs/screenshots/harbour.jpg) |
+
+*The WebGL renderer (Settings > Renderer) draws the city in 3D; the Classic renderer draws the same city as sprites:*
+
+![The Classic renderer: the same city as 2D sprites](docs/screenshots/classic.jpg)
+
 ---
 
 ## Play it
