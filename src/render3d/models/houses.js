@@ -374,7 +374,6 @@ export const HOUSE_MODELS = Object.freeze({
     // (One of each level: they share their programs; the lot for the ghost.)
     warm: ['house:lot', 'house:plot', 'house:tent:0', 'house:ftent:0', 'house:lean:0', 'house:hut:0', 'house:cottage:0', 'house:stone:0', 'house:town:0', 'house:merch:0', 'house:domus:0', 'house:apt:0', 'house:ten:0', 'house:tenroof:0',
       'house:ins:0', 'house:tvilla:0', 'house:gvilla:0'],
-    fits: (b) => !!houseKind(b),
     variant: (b, place, ctx) => lookOf(b, !!(ctx && ctx.peopleOn && ctx.people && ctx.people.lod <= 1)),
     build: (key, lod) => buildHouse(key, lod),
     lamps: (b) => {

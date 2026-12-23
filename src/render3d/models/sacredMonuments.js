@@ -59,7 +59,7 @@ import { buildPantheum, buildPantheumColumn, PANTHEUM, PANTHEUM_COLUMNS, FORE_CO
 import { buildPharus, buildPharusWood, PHARUS, pharusActors, pharusCrew, pharusSite } from './pharus.js';
 import { buildRuin } from './sacredRuin.js';
 import { siteGroup as worksiteGroup, siteMotion, siteActors, siteView } from './worksite.js';
-import { waterSideOf, sideAngle, turnActors, turnPoint, overWater } from './fleet.js';
+import { waterSideOf, sideAngle, turnActors, turnPoint } from './fleet.js';
 
 /** The types drawn here. */
 export const FANUM_TYPES = Object.freeze(GODS.map((g) => `fanum_${g}`));
@@ -510,7 +510,6 @@ function pharusMore(side, v, ice, wood) {
 
 const PHARUS_ENTRY = Object.freeze({
   // (An older save's lighthouse wholly on land keeps its sprite, as the fleet's buildings do.)
-  fits: overWater,
   variant(b, place, ctx) {
     const game = ctx ? ctx.game : null;
     const side = waterSideOf(b, ctx);

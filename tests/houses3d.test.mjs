@@ -54,33 +54,33 @@ test('houses3d: every level from the tent to the Imperial Palatium has a model',
   const drawn = [];
   for (let tier = 0; tier < HOUSE_TIERS.length; tier++) {
     const b = home(tier);
-    if (MODELS.house.fits(b)) drawn.push(tier);
+    if (houseKind(b)) drawn.push(tier);
   }
   assert.deepEqual(drawn, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], 'every level from the tent to the Imperial Palatium');
   assert.deepEqual(Object.values(HOUSE_LEVELS), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
   assert.deepEqual(KINDS.map((k) => HOUSE_TIERS[HOUSE_LEVELS[k]].name), ['Tent', 'Family Tent', 'Lean-to', 'Hut', 'Cottage', 'Stone Cottage', 'Townhouse', 'Merchant House', 'Domus', 'Apartment House', 'Tenement', 'Insula', 'Villa', 'Garden Villa', 'Peristyle Villa', 'Marble Villa', 'Mansion', 'Palatium', 'Grand Palatium', 'Imperial Palatium']);
   assert.equal(HOUSE_TIERS[11].size, 2);
   // A joined block of four single-tile homes is still drawn (as four); a lone tenement must be 2 x 2.
-  assert.ok(MODELS.house.fits(home(5, { size: 2 })));
-  assert.ok(!MODELS.house.fits(home(11, { size: 1 })));
+  assert.ok(houseKind(home(5, { size: 2 })));
+  assert.ok(!houseKind(home(11, { size: 1 })));
   // The insula and the next two villas are 2 x 2 homes too, never a block of four singles.
   for (const t of [12, 13, 14]) {
     assert.equal(HOUSE_TIERS[t].size, 2);
-    assert.ok(MODELS.house.fits(home(t)) && !MODELS.house.fits(home(t, { size: 1 })), `tier ${t}`);
+    assert.ok(houseKind(home(t)) && !houseKind(home(t, { size: 1 })), `tier ${t}`);
   }
-  // The great villas are 3 x 3 and nothing else: a smaller footprint (a villa that has not grown) keeps its sprite.
+  // The great villas are 3 x 3 and nothing else: a smaller footprint (a villa that has not grown) shows as a lot.
   for (const t of GRAND_TIERS) {
     assert.equal(HOUSE_TIERS[t].size, 3);
-    assert.ok(MODELS.house.fits(home(t)));
-    assert.ok(!MODELS.house.fits(home(t, { size: 2 })) && !MODELS.house.fits(home(t, { size: 4 })), `tier ${t}`);
+    assert.ok(houseKind(home(t)));
+    assert.ok(!houseKind(home(t, { size: 2 })) && !houseKind(home(t, { size: 4 })), `tier ${t}`);
   }
   // The two palatia are 4 x 4 and nothing else.
   for (const t of PAL_TIERS) {
     assert.equal(HOUSE_TIERS[t].size, 4);
-    assert.ok(MODELS.house.fits(home(t)));
-    for (const size of [1, 2, 3]) assert.ok(!MODELS.house.fits(home(t, { size })), `tier ${t} size ${size}`);
+    assert.ok(houseKind(home(t)));
+    for (const size of [1, 2, 3]) assert.ok(!houseKind(home(t, { size })), `tier ${t} size ${size}`);
   }
-  assert.ok(!MODELS.house.fits({ id: 1, type: 'house', size: 1 }), 'a building with no home record keeps its sprite');
+  assert.ok(!houseKind({ id: 1, type: 'house', size: 1 }), 'a building with no home record keeps its sprite');
 });
 
 test('houses3d: a home\'s look is a stable hash of its id, all looks used, each level and cell its own', () => {

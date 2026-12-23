@@ -29,10 +29,8 @@ const { Input } = await import('../src/input/input.js');
 
 const { newGame, findFree, build } = await import('./helpers.mjs');
 const { planAction, applyPlan, turnRule, placedTurn, rebuildPlan, undoLast, roadTurn, frontSide } = await import('../src/sim/construction.js');
-const { lightsOf } = await import('../src/render/lighting.js');
 const { spawnUnit } = await import('../src/sim/military.js');
 const { serializeGame, deserializeGame } = await import('../src/core/save.js');
-const { buildingKey } = await import('../src/render/renderer.js');
 const { igniteBuilding } = await import('../src/sim/risk.js');
 const { ruinAt } = await import('../src/sim/ruins.js');
 const { BUILDINGS } = await import('../src/data/buildings.js');
@@ -153,15 +151,6 @@ test('rotate: R on a waterside building does not turn it, and says why', () => {
   input.setTool('triumphal_arch');
   assert.equal(input.turnTool(), false);
   assert.match(toasts[1], /follows its road/);
-});
-
-test('rotate: the sprite key carries the turn (and turn 0 keys are as before)', () => {
-  const game = newGame({ seed: 'rotate-k' });
-  const b = placeTurned(game, 'school', 0);
-  assert.equal(buildingKey(b, 0, 0), 'b:school:2:0:0');
-  b.turn = 3;
-  assert.equal(buildingKey(b, 0, 0), 'b:school:2:0:0:t3');
-  assert.ok(!buildingKey(b, 0, 0).includes('~'), 'the look and snow suffixes stay last (added after)');
 });
 
 test('rotate: saves keep the turn; a version 21 save loads at turn 0; a broken turn is 0', () => {
@@ -297,26 +286,6 @@ test('rotate: what does not turn, or has no front, and homes painted over an are
   const homes = planAction(game, 'house', x, y, x + 2, y + 2, 0, { auto: true });
   assert.ok(homes.items.every((it) => it.turn === 0), 'homes keep the turn in hand');
   assert.equal(roadTurn(game, 'road', x + 1, y + 1), null, 'tools do not turn');
-});
-
-test('rotate: the front the road gets is where the art draws its door', () => {
-  // A door turned away from the viewer records no light (render/draw.js
-  // door), so the doors lit at each turn tell which face they are on. At
-  // turn 3 the +y face (the front) looks to +x and the +x face to -y: only
-  // the front's doors are lit. At turn 1 only the +x face's are (it looks
-  // to +y), at turn 2 neither's. The front holds the doors, or as many as
-  // any other face (the barracks has one on each).
-  const doors = (type, turn) => lightsOf(`front-test:${type}:${turn}`, type, BUILDINGS[type].size, 0, 0, turn).doors.length;
-  let checked = 0;
-  for (const [type, def] of Object.entries(BUILDINGS)) {
-    if (!def.category || !def.size || turnRule(type) || frontSide(type) === null || type === 'house') continue;
-    if (!doors(type, 0)) continue; // (no door drawn: an open front, a yard or a monument)
-    checked++;
-    const front = doors(type, 3);
-    assert.ok(front > 0 && front >= doors(type, 1), `${type}: its doors are on its front, the +y face (${front} there, ${doors(type, 1)} on +x)`);
-    assert.equal(doors(type, 2), 0, `${type}: no door on the back faces`);
-  }
-  assert.ok(checked >= 10, `buildings with doors checked (${checked})`);
 });
 
 test('rotate: R takes over from the road until another tool is picked, a quarter turn on from the ghost', () => {

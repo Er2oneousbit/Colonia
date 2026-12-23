@@ -33,9 +33,6 @@ import { checkBuilding } from '../src/sim/construction.js';
 import { topLevels, goodsAvailable, unlockedBuildings, planCity, SENSIBLE } from '../src/sim/capacity.js';
 import { needReachable } from '../src/ui/problems.js';
 import { describeNeed } from '../src/ui/infoPanel.js';
-import { CARGO_ART, cargoArtOf } from '../src/render/cargoArt.js';
-import { buildingSpec } from '../src/render/buildingArt.js';
-import { recordingContext } from '../src/render/draw.js';
 import { serializeGame, deserializeGame, upgradeClothV9, CLOTHING_GRACE_MONTHS } from '../src/core/save.js';
 import { Game } from '../src/core/game.js';
 import { buildDemoCity, buildDemoCloth } from '../src/dev/demoCity.js';
@@ -424,21 +421,6 @@ test('capacity: the chain is planned three steps deep, for the homes and for wha
 // ---------------------------------------------------------------------------
 // Art, the demo builder and saves
 // ---------------------------------------------------------------------------
-
-test('art: carts carry flax, linen and clothing with art of their own; the three buildings draw', () => {
-  for (const g of ['flax', 'linen', 'clothing']) {
-    assert.ok(CARGO_ART[g], `${g} has cargo art`);
-    assert.equal(cargoArtOf(g), CARGO_ART[g], `${g} is not drawn as the plain fallback block`);
-  }
-  for (const [k, states] of [['farm_flax', [0, 1, 2, 3, 4, 5, 9]], ['linen_ws', [0]], ['clothing_ws', [0]]]) {
-    for (const st of states) {
-      for (const v of [0, 1, 2, 3]) {
-        const { ctx } = recordingContext();
-        assert.doesNotThrow(() => buildingSpec(k, BUILDINGS[k].size, v, st).draw(ctx), `${k} look ${v} state ${st}`);
-      }
-    }
-  }
-});
 
 test('the demo builder puts up a working cloth quarter', () => {
   const game = newGame({ seed: 'demo', size: 96 });

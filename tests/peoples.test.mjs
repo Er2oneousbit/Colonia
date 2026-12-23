@@ -30,7 +30,6 @@ import {
   missileDamage, raidTargets, computeField, raidPeople,
 } from '../src/sim/military.js';
 import { Terrain } from '../src/world/map.js';
-import { drawUnit } from '../src/render/militaryArt.js';
 import { buildDemoCity } from '../src/dev/demoCity.js';
 import { newGame } from './helpers.mjs';
 
@@ -285,27 +284,6 @@ function tracingContext() {
   });
   return { ctx, log };
 }
-
-test('peoples: every land unit draws at both facings, each kind a drawing of its own', () => {
-  const drawn = new Map();
-  for (const [type, def] of Object.entries(UNIT_TYPES)) {
-    if (def.naval) continue;
-    for (const facing of [1, -1]) {
-      for (const [moving, hurt] of [[false, false], [true, true]]) {
-        const u = { id: 7, type, side: def.side, x: 5, y: 5, hp: hurt ? def.hp / 2 : def.hp, maxHp: def.hp, facing, moving, walked: 1.3, strikeTick: hurt ? 100 : -99, hitTick: -99, state: 'advance' };
-        const { ctx, log: calls } = tracingContext();
-        drawUnit(ctx, u, 100, 100, 1, 0.5, 102, false, 1.3, facing);
-        assert.ok(calls.length > 10, `${type} draws`);
-        if (facing === 1 && !moving) drawn.set(type, calls.join(';'));
-      }
-    }
-  }
-  const seen = new Map();
-  for (const [type, sig] of drawn) {
-    assert.ok(!seen.has(sig), `${type} looks just like ${seen.get(sig)}`);
-    seen.set(sig, type);
-  }
-});
 
 test('peoples: a save keeps the province\'s people and the raid\'s; an older save\'s raid stays the generic band', () => {
   const scenario = withDifficulty(findScenario('c7'), 'normal');

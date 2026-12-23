@@ -2,23 +2,21 @@
  * ground/groundPass.js
  * ----------------------------------------------------------------------------
  * The 3D ground in the game: the WebGL back end (render3d/webglBackend.js)
- * draws it first each frame, in place of the ground's sprites, then its
- * models and sprite quads over it as before.
+ * draws it each frame, with its models and quads over it.
  *
- * What is 3D now, and what stays 2D (and why):
+ * How it is lit:
  *   - The ground is lit by the 3D world's light (render3d/sunRig.js: the
  *     sun, the sky's light, ACES and sRGB, in one scene with the models).
- *     The quads on top are the art's own bytes, never tone mapped (their
+ *     The quads on top are painted bytes, never tone mapped (their
  *     shader writes its colour as it is, whatever the renderer's output).
  *   - The time of day moves the sun (high at noon, low and raking at
  *     morning and evening, so the ground's relief shows), and the season,
  *     snow cover, wetness and rain are uniforms that change smoothly. The
- *     night's darkness stays 2D (sunRig.js says why).
- *   - Building shadows stay the 2D art's shapes (drawn over the ground as
- *     before), except for buildings with a 3D model (the well, the
- *     fountain), which cast their real shadow from the sun's shadow map onto
- *     the ground (their 2D shape is then left out): the map is drawn with
- *     the models' opaque parts, just before the ground.
+ *     night's darkness is laid over the picture (sunRig.js says why).
+ *   - At High the buildings cast their real shadows from the sun's shadow
+ *     map onto the ground: the map is drawn with the models' opaque parts,
+ *     just before the ground. Low and Plain get a soft painted one
+ *     (render/renderer.js drawBuildingShadow).
  *
  * Depth: the ground writes none, as the ground's sprites wrote none. The
  * sprite quads stand up like cutouts on the ground line of their depth
@@ -28,7 +26,8 @@
  * part of a rising model still under the ground) the models' own shader
  * does instead: nothing under the ground is drawn (materials.js uLookClipY).
  *
- * Quality: 'high' (two samples a kind against tiling, puddles, glitter,
+ * Quality: 'plain' (plainGround.js: flat colours, for a computer with no
+ * graphics chip), 'high' (two samples a kind against tiling, puddles, glitter,
  * model shadows, water moving) or 'low' (one sample a kind, no shadow map,
  * still water). Either way the ground alone is drawn into a texture (the
  * shader tone maps and encodes sRGB itself: GROUND_OWN_OUTPUT), at `scale`
@@ -42,7 +41,7 @@
  * only when what it shows changed (the camera, the map, the light, the
  * weather), so a still view costs a copy. (The ground's shader is most of a frame without a GPU: on
  * SwiftShader about 450 ms a frame on a 1600 x 900 view, against 75 ms for
- * a plain material, so Auto shows the flat sprites there.)
+ * a plain material, so Auto picks Plain there.)
  *
  * Start-up never stalls the game: the texture arrays are painted on the
  * GPU (groundTextures.js, paint/painter.js: their programs compiled in the
@@ -51,8 +50,8 @@
  * froze a desktop for 2 s on ANGLE's D3D11) is compiled in the background
  * too (compileAsync, the KHR_parallel_shader_compile extension) as soon as
  * the back end starts, on a stand-in ground on the same arrays (the program
- * does not depend on their pixels). The ground's sprites are drawn until
- * both are ready. High keeps the sun's shadow map on always (it is only
+ * does not depend on their pixels). The plain ground is drawn until both
+ * are ready, and for good if either fails. High keeps the sun's shadow map on always (it is only
  * redrawn while a model is in view), so the first well to come into view
  * never asks for another compile.
  * ----------------------------------------------------------------------------
@@ -98,7 +97,7 @@ const HORIZON_CLEAR = new Color().setRGB(HORIZON_RGB[0] / 255, HORIZON_RGB[1] / 
 export class GroundPass {
   /**
    * @param {import('three').WebGLRenderer} gl
-   * @param {string} quality 'high' or 'low'
+   * @param {string} quality 'high', 'low' or 'plain'
    * @param {SunRig} [rig] the 3D world's light and scene (the back end's; one of its own without)
    */
   constructor(gl, quality = 'high', rig = null) {
@@ -126,43 +125,55 @@ export class GroundPass {
     this.scale = 1; // the share of the WebGL canvas's pixels the ground is drawn at (setScale)
     this.liveAt = -Infinity; // when the live tiles were last read (sync)
     this.compiled = false;
+    this.warmed = false;
+    this.warming = null;
     this.compileMs = 0;
     this.rig.setShadows(quality === 'high');
-    // A ground shader that does not compile on this GPU: the ground's sprites come back (ready
+    // A ground shader that does not compile on this GPU: the plain ground stays (ready
     // false), rather than a map drawn as the bare background. (three reports it at its first use.)
     const report = gl.debug.onShaderError;
     this.shaderErrorWas = report;
     gl.debug.onShaderError = (ctx, program, vs, fs) => {
-      // (The ground's own shader, or a program painting its layers: either way its sprites stay.)
+      // (The ground's own shader, or a program painting its layers: either way the plain ground stays.)
       if (/groundSurface|paintNoises/.test(ctx.getShaderSource(fs) || '')) {
         this.failed = true;
-        console.warn('3D ground: its shader failed on this GPU; the flat ground is drawn instead.');
+        console.warn('3D ground: its shader failed on this GPU; the plain ground is drawn instead.');
       }
       if (report) report(ctx, program, vs, fs);
       else console.error('THREE.WebGLProgram: shader error', ctx.getProgramInfoLog(program));
     };
     this.steps = []; // [what, ms] of the start-up steps (stats, measuring)
     // The layers, painted on this GPU in the background (paint/painter.js),
-    // compiled alongside the ground's own shader; the ground's sprites draw
-    // until both are ready.
+    // compiled alongside the ground's own shader; the plain ground draws
+    // until both are ready. (Plain itself asks for none.)
     this.t0 = performance.now();
+    this.fullWas = false;
+    if (quality !== 'plain') this.loadTextures();
+  }
+
+  /** Have the ground's layers painted on the GPU (once). */
+  loadTextures() {
+    const { gl } = this;
     this.tex = groundTextures(gl, Math.min(8, gl.capabilities.getMaxAnisotropy()));
     this.tex.whenReady.then(() => {
       // (At least 1: already painted, a renderer switched off and on.)
       this.loadMs = Math.max(1, performance.now() - this.t0);
       this.cacheDirty = true;
     }, (err) => {
-      // (Layers the GPU could not paint: the flat ground for good, said once, rather than "loading" for ever.)
+      // (Layers the GPU could not paint: the plain ground for good, said once, rather than "loading" for ever.)
       this.failed = true;
-      console.error('3D ground: its textures could not be painted on this GPU; the flat ground is drawn instead.', err);
+      console.error('3D ground: its textures could not be painted on this GPU; the plain ground is drawn instead.', err);
     });
   }
 
-  /** Can the ground be drawn (its shader did not fail)? */
+  /** Can the full ground be drawn (its shader did not fail)? */
   get ready() { return !this.failed; }
 
   /** Are all the layers painted? */
   get texturesReady() { return !!this.tex && this.tex.ready; }
+
+  /** Is the full ground drawing (High or Low, its shader and layers in), not the plain one standing in? */
+  get full() { return this.fullWas; }
 
   /** Draw at another quality: the material is remade (the textures are kept) and compiled again in the background. */
   setQuality(q) {
@@ -172,9 +183,9 @@ export class GroundPass {
     this.warmed = false;
     this.warming = null;
     this.compiled = false;
-    this.compiling = null;
+    if (q !== 'plain' && !this.tex) this.loadTextures();
     // What the other quality used: Low's kept picture, High's shadow map.
-    if (q !== 'low') this.dropCache();
+    if (q === 'high') this.dropCache();
     this.rig.setShadows(q === 'high');
   }
 
@@ -209,7 +220,6 @@ export class GroundPass {
     this.warmed = false;
     this.warming = null;
     this.compiled = false;
-    this.compiling = null;
   }
 
   /**
@@ -219,14 +229,15 @@ export class GroundPass {
    */
   sync(r, camera) {
     this.rig.ensureEnv();
-    if (!this.warmed && !this.warming) this.warmUp(camera);
-    if (!this.ready) return false;
+    const plain = this.quality === 'plain';
+    if (!plain && this.ready && !this.warmed && !this.warming) this.warmUp(camera);
     const game = r.game;
     if (this.map !== game.map) {
       this.dropGround();
       const map = game.map;
       // (What the buildings and fires make of the ground: groundSites.js.)
       this.ground = new Ground(map, this.tex, { quality: this.quality, hooks: gameSiteHooks(game), ownOutput: true, apron: apronWidth(map) });
+      this.ground.showPlain(true);
       // (No depth: see the header.)
       this.ground.material.depthWrite = false;
       this.ground.material.depthTest = false;
@@ -238,32 +249,17 @@ export class GroundPass {
     // at most four times a second, and once a second at Low: each change there redraws its kept
     // picture, and twenty farms at a fast speed would otherwise redraw it nearly every frame.
     const now = performance.now();
-    const live = now - this.liveAt >= (this.quality === 'low' ? 1000 : 250);
+    const live = now - this.liveAt >= (this.quality === 'high' ? 250 : 1000);
     if (live) this.liveAt = now;
     if (g.update(live)) this.cacheDirty = true;
     g.setTurn(r.viewTurn);
     this.light(r);
-    if (!this.compiled) {
-      // Compiled in the background; the sprites stand in meanwhile. (After
-      // the warm-up, and for a new map's ground, three finds the program
-      // made already.)
-      if (!this.compiling && this.warmed) {
-        const t0 = performance.now();
-        const done = () => {
-          if (this.compiling !== job) return; // (dropped meanwhile)
-          this.compiled = true;
-          this.compiling = null;
-          this.compileMs = performance.now() - t0;
-        };
-        // Under the very state it is drawn in (render(): tone mapping, output), or three compiles another program at the first draw.
-        const job = this.withOutput(() => this.gl.compileAsync(this.root, camera, this.scene)).then(done, done);
-        this.compiling = job;
-        this.steps.push(['compile call', Math.round(performance.now() - t0)]);
-      }
-      return false;
-    }
-    // (The layers are painted in the background: the sprites draw until they are in.)
-    return this.tex.ready;
+    // The full ground once its shader is compiled (the warm-up made the program: three finds it
+    // again by its key) and its layers are painted; the plain one until then.
+    this.compiled = !!this.warmed;
+    this.fullWas = !plain && this.ready && this.compiled && this.tex.ready;
+    if (g.showPlain(!this.fullWas)) this.cacheDirty = true;
+    return true;
   }
 
   /** The time of year and the weather (the sun is the rig's: sunRig.js light()). */
@@ -281,7 +277,7 @@ export class GroundPass {
       wet: weatherOn ? w.wet || 0 : 0,
       rain: weatherOn ? env.rain : 0,
       // (Low keeps its picture: its water stands still.)
-      time: r.motionOn && this.quality !== 'low' ? r.time : 0,
+      time: r.motionOn && this.quality === 'high' ? r.time : 0,
     });
     this.ground.setReflection([0.5, 0.64, 0.82], 0.3, this.rig.light(r));
   }
@@ -297,6 +293,8 @@ export class GroundPass {
     const stand = new Ground(new GameMap(16, 16), this.tex, { quality: this.quality, ownOutput: true });
     stand.material.depthWrite = false;
     stand.material.depthTest = false;
+    // (Hidden: three compiles what is hidden too, and it must not show over the plain ground.)
+    stand.group.visible = false;
     this.root.add(stand.group);
     const quality = this.quality;
     const done = () => {
@@ -305,7 +303,10 @@ export class GroundPass {
       // (A quality changed or the context was lost meanwhile: the next frame warms that up.)
       if (this.warming !== job) return;
       this.warming = null;
-      if (quality === this.quality) this.warmed = true;
+      if (quality === this.quality) {
+        this.warmed = true;
+        this.compileMs = performance.now() - t0;
+      }
       this.steps.push(['warm-up', Math.round(performance.now() - t0)]);
     };
     // (The ground alone, in the rig's light: three compiles what is hidden too, so not the scene.)
@@ -333,7 +334,7 @@ export class GroundPass {
    * shows changed (see the header).
    */
   render(camera, view = '') {
-    this.renderCached(camera, view, this.quality !== 'low');
+    this.renderCached(camera, view, this.quality === 'high' && this.fullWas);
   }
 
   /**
@@ -372,7 +373,7 @@ export class GroundPass {
     const gl = this.gl;
     const size = gl.getDrawingBufferSize(new Vector3());
     // (Low is the quality picked for speed: its ground at most LOW_SCALE of the canvas's pixels.)
-    const k = this.quality === 'low' ? Math.min(this.scale, LOW_SCALE) : this.scale;
+    const k = this.quality !== 'high' ? Math.min(this.scale, LOW_SCALE) : this.scale;
     const w = Math.max(1, Math.round(size.x * k));
     const h = Math.max(1, Math.round(size.y * k));
     if (!this.cache || this.cache.width !== w || this.cache.height !== h) {

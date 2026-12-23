@@ -45,7 +45,7 @@ import { vesselKind, vesselMode, crewOf, lookKeyOf, isVessel } from './look.js';
 import { ShipMotion, TILE_M, sinkPose, SINK_S, DEBRIS_S, WAKE_POINTS } from './motion.js';
 import { mooringOf } from './moorings.js';
 import { CrewBatch, packCrew, shipTexture, SHIPS_ROW, SHIP_FLOATS } from './crew.js';
-import { health as drawHealth } from '../../render/shipArt.js';
+import { shipHealth } from '../../render/marks.js';
 
 /**
  * How much coarser the crews are drawn than the town's people at the same
@@ -483,7 +483,7 @@ export class ShipPass {
           pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
           ctx.stroke();
         }
-        if (bar) drawHealth(ctx, e, bar[0], bar[1], K, tick);
+        if (bar) shipHealth(ctx, e, bar[0], bar[1], K, tick);
       },
     };
   }

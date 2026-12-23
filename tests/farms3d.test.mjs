@@ -33,11 +33,9 @@ import { CONFIG } from '../src/config.js';
 
 const FARMS = Object.keys(FARM_KIND);
 
-test('farms3d: every farm and the granary have a model; a farm needs the 3D ground for its field', () => {
+test('farms3d: every farm and the granary have a model', () => {
   for (const t of [...FARMS, 'granary']) assert.ok(hasModel(t), t);
-  for (const t of FARMS) assert.equal(MODELS[t].needsGround, true, t);
-  assert.ok(!MODELS.granary.needsGround);
-  // Every farm type of the game is one of them (a new farm would need a model, or keeps its sprite).
+  // Every farm type of the game is one of them (a new farm needs a model).
   for (const [type, def] of Object.entries(BUILDINGS)) if (def.kind === 'farm') assert.ok(FARMS.includes(type), type);
 });
 

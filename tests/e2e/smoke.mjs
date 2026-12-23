@@ -29,7 +29,7 @@ const N_TEXTURES = N_GROUND + Object.keys(SURFACES).length;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
 if (args.includes('--help')) {
-  console.log('node tests/e2e/smoke.mjs [--file dist/colonia.html] [--shots dir]');
+  console.log('node tests/e2e/smoke.mjs [--file dist/colonia.html] [--shots dir] [--gpu]');
   process.exit(0);
 }
 const file = path.resolve(args.includes('--file') ? args[args.indexOf('--file') + 1] : path.join(ROOT, 'dist/colonia.html'));
@@ -73,7 +73,12 @@ for (const ev of ['uncaughtException', 'unhandledRejection']) {
 // Network failures for optional web fonts are not game errors.
 const ignorable = (t) => /fonts\.(googleapis|gstatic)|ERR_CERT|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|Failed to load resource/i.test(t);
 
-const browser = await chromium.launch();
+// The game needs WebGL 2. Headless Chromium has none unless told: software GL (as on the CI), or with
+// --gpu this computer's graphics chip, a good deal faster.
+const GL_ARGS = args.includes('--gpu')
+  ? [...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', '--enable-gpu']
+  : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const browser = await chromium.launch({ args: GL_ARGS });
 try {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 820 } });
   const page = await ctx.newPage();
@@ -193,15 +198,14 @@ try {
   await page.uncheck('input.event-switch[data-event="mine"]');
   const ev3 = await evState();
   check('unticking one event (the mine collapse) leaves the Events switch half-ticked', ev3.half && !ev3.master && ev3.on.length === 5 && !ev3.on.includes('mine'), JSON.stringify(ev3));
-  // Watch the first frames of the new game: its look (a winter month) must
-  // replace the menu city's summer look at once, not piece by piece.
+  // Watch the first frames of the new game: its look (a winter month) from the first.
   await page.evaluate(() => {
     const r = window.colonia.renderer;
     const orig = r.render;
     window.__look = [];
     r.render = function (a, d) {
       orig.call(this, a, d);
-      if (window.colonia.game && window.__look.length < 3) window.__look.push({ prev: this.palPrev, pending: this.stats.pending, key: this.pal.key });
+      if (window.colonia.game && window.__look.length < 3) window.__look.push({ season: this.pal.season, month: window.colonia.game.time.month, ground: this.stats.ground });
     };
     window.__unhookRender = () => { r.render = orig; };
     // Fullscreen on starting a game (ui/fullscreen.js, on by default): the request is recorded,
@@ -222,7 +226,7 @@ try {
   check('the sandbox from the menu has every event on but the one unticked', JSON.stringify(founded) === JSON.stringify(['wages', 'land', 'sea', 'water', 'clay']), JSON.stringify(founded));
   await page.waitForFunction(() => window.__look.length >= 3, null, { timeout: 5000 }).catch(() => {});
   const look = await page.evaluate(() => { window.__unhookRender(); return window.__look; });
-  check('a new game shows its own season from the first frame (no old-look patchwork)', look.length > 0 && look.every((f) => f.prev === null && !f.pending), JSON.stringify(look));
+  check('a new game shows its own season from the first frame', look.length > 0 && look.every((f) => f.season === 'winter' && f.month === 0 && !!f.ground), JSON.stringify(look));
   // A fresh map holds still until the player does something: the cursor rests
   // where the button was (no pointer move, no key), so nothing may scroll.
   const camAt = () => page.evaluate(() => { const cam = window.colonia.renderer.camera; const c = cam.center(); return { x: c.x, y: c.y, moving: cam.moving }; });
@@ -360,10 +364,9 @@ try {
       const r = app.renderer;
       const spot = r.noRoadSpots.find((s) => s.id === b.id);
       if (!spot) return { placed: true, count: r.stats.noRoad, spot: null };
-      // Red pixels in the sign's disc, read back from the canvas.
-      const ctx = app.canvas.getContext('2d');
+      // Red pixels in the sign's disc, read back from the picture.
       const n = Math.ceil(spot.r);
-      const px = ctx.getImageData(Math.round(spot.x - n), Math.round(spot.y - n), 2 * n, 2 * n).data;
+      const px = r.composedImage(Math.round(spot.x - n), Math.round(spot.y - n), 2 * n, 2 * n).data;
       let red = 0;
       for (let q = 0; q < px.length; q += 4) if (px[q] > 170 && px[q + 1] < 90 && px[q + 2] < 90) red++;
       return { placed: true, count: r.stats.noRoad, spot: true, red, of: px.length / 4 };
@@ -2380,67 +2383,36 @@ try {
   check('the top bar shows unemployment, amber when it costs mood', /30%/.test(workChip.text || '') && workChip.warn && /lowers the city mood/.test(workChip.title || '') && workChip.calm, JSON.stringify(workChip));
   check('the season name gives way when the top bar is full',(fit.hidden || fit.over <= 0) && fit.shownAfter, JSON.stringify(fit));
   check('the top bar shows the season; winter only snows', winter.text.includes('Winter') && winter.title.includes('winter') && winter.kind === 'snow' && /not possible in winter/.test(winter.reply) && /snow/.test(winter.after), JSON.stringify(winter));
-  // Snow settles: the ground, trees and roofs turn white (baked into the
-  // sprites, so the new look is prepared, then swapped in whole).
+  // Snow settles: the ground, the trees and the roofs turn white, read off the picture.
   const snowy = await page.evaluate(() => {
     const app = window.colonia;
     const r = app.renderer;
     const month = app.game.time.month;
+    const was = r.fixedTime;
     app.game.time.month = 0;
+    r.fixedTime = 0.3;
     const home = [...app.game.buildings.values()].find((b) => b.def.kind === 'house');
     if (home) r.camera.centerOnTile(home.x, home.y); // some roofs in view
-    app.ui.console.run('weather snow');
+    // How much of the picture is near white.
+    const white = () => {
+      const d = r.composedImage().data;
+      let n = 0;
+      let all = 0;
+      for (let i = 0; i < d.length; i += 4 * 37) { all++; if (Math.min(d[i], d[i + 1], d[i + 2]) > 165 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) < 40) n++; }
+      return Math.round((100 * n) / all);
+    };
+    app.ui.console.run('snow 0');
+    r.weather.force('clear', true);
+    r.render(0, 0.016);
+    const before = white();
     const reply = app.ui.console.run('snow 3');
-    let frames = 0;
-    do { r.render(0, 0.016); frames++; } while ((r.palPrev !== null || r.snowPrev !== null) && frames < 60);
-    const keys = [...r.sprites.current.keys()];
-    const out = { reply, key: r.pal.key, frames, pending: r.stats.pending, snowSprites: keys.filter((k) => /~(p\d+)?n3$/.test(k)).length, buildings: keys.filter((k) => k.startsWith('b:') && k.endsWith('~n3')).length };
+    r.render(0, 0.016);
+    const out = { reply, key: r.pal.key, before, after: white() };
     app.game.time.month = month;
+    r.fixedTime = was;
     return out;
   });
-  // The new look is prepared a slice of time each frame, so a slower machine
-  // needs more frames: 30 was enough until the new buildings' snowy art came
-  // in (277 sprites; 37 frames at a 4x slower CPU, which failed CI). What
-  // matters is that it swaps in whole, within about a second and a half.
-  check('snow cover whitens ground, trees and roofs; the new look swaps in within 90 frames', /n3$/.test(snowy.key) && snowy.frames <= 90 && snowy.pending === 0 && snowy.snowSprites > 0 && snowy.buildings > 0, JSON.stringify(snowy));
-  // Snow levels arriving a few frames apart (0 -> 1 -> 2, and a flip back):
-  // every frame draws the ground in a single look, and the change completes.
-  // (Only ground: a tree's sway frame never drawn in the old look has no
-  // stand-in and is made in the new look at once.)
-  const overlap = await page.evaluate(() => {
-    const app = window.colonia;
-    const r = app.renderer;
-    const month = app.game.time.month;
-    app.game.time.month = 0;
-    app.ui.console.run('snow 0');
-    for (let i = 0; i < 80 && (r.palPrev !== null || r.snowPrev !== null || i < 2); i++) r.render(0, 0.016);
-    const get = r.sprites.get;
-    let looks = {};
-    r.sprites.get = function (key, spec, fb) {
-      const spr = get.call(this, key, spec, fb);
-      const m = /^g.*~(p\d+(?:n\d)?)$/.exec(key);
-      if (m) {
-        const old = fb !== null && fb !== undefined ? this.current.get(fb) || this.borrow(fb) : null;
-        const look = old && spr === old ? /~(p\d+(?:n\d)?)$/.exec(fb)[1] : m[1];
-        looks[look] = (looks[look] || 0) + 1;
-      }
-      return spr;
-    };
-    const frames = [];
-    const frame = () => { looks = {}; r.render(0, 0.016); frames.push(looks); };
-    try {
-      app.ui.console.run('snow 1'); frame(); frame();
-      app.ui.console.run('snow 2'); frame(); frame();
-      app.ui.console.run('snow 1'); frame();
-      for (let i = 0; i < 80 && (r.palPrev !== null || r.snowPrev !== null); i++) frame();
-    } finally {
-      r.sprites.get = get;
-      app.game.time.month = month;
-    }
-    const mixed = frames.filter((f) => Object.keys(f).length > 1);
-    return { mixed: mixed.length, example: mixed[0], frames: frames.length, done: r.palPrev === null && r.snowPrev === null, key: r.pal.key };
-  });
-  check('overlapping snow changes never mix two looks in one frame, and finish', overlap.mixed === 0 && overlap.done && /n1$/.test(overlap.key), JSON.stringify(overlap));
+  check('snow cover whitens the ground, the trees and the roofs', /n3$/.test(snowy.key) && snowy.after > snowy.before + 25, JSON.stringify(snowy));
   // Reduced motion: no falling flakes, but the snow on the ground still shows.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const still = await page.evaluate(() => {
@@ -2459,7 +2431,7 @@ try {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.evaluate(() => window.colonia.applySettings());
   check('reduced motion: no falling snow, snow on the ground still shows', !still.motion && still.flakes === 0 && /n\d$/.test(still.key), JSON.stringify(still));
-  // Weather off: the snow is gone, and so are its sprites.
+  // Weather off: the snow is gone, and no bridge keeps its snowy sprite.
   const bare = await page.evaluate(() => {
     const app = window.colonia;
     const r = app.renderer;
@@ -2467,16 +2439,15 @@ try {
     app.game.time.month = 0;
     app.settings.weather = false;
     app.applySettings();
-    let frames = 0;
-    do { r.render(0, 0.016); frames++; } while ((r.palPrev !== null || r.snowPrev !== null) && frames < 60);
-    const left = [...r.sprites.byScale.values()].flatMap((m) => [...m.keys()]).filter((k) => /~(p\d+)?n\d$/.test(k)).length;
-    const out = { key: r.pal.key, cover: r.weather.cover, left, frames };
+    r.render(0, 0.016);
+    const left = [...r.sprites.byScale.values()].flatMap((m) => [...m.keys()]).filter((k) => /~n\d$/.test(k)).length;
+    const out = { key: r.pal.key, cover: r.weather.cover, left };
     app.settings.weather = true;
     app.applySettings();
     app.game.time.month = month;
     return out;
   });
-  check('weather off clears the snow and its sprites', bare.key === 'p0' && bare.cover === 0 && bare.left === 0, JSON.stringify(bare));
+  check('weather off clears the snow', bare.key === 'p0' && bare.cover === 0 && bare.left === 0, JSON.stringify(bare));
   await page.evaluate(() => window.colonia.renderer.weather.force('clear', true));
   await page.evaluate(() => window.colonia.ui.info.close()); // (Escape would close this first)
   await page.keyboard.press('Escape'); // pause menu
@@ -2716,7 +2687,7 @@ try {
 
   // 6c. Where autoplay is allowed the menu music starts with no gate at all.
   {
-    const b2 = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+    const b2 = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', ...GL_ARGS] });
     const p2 = await b2.newPage();
     await p2.goto(url);
     await p2.waitForFunction(() => window.colonia && window.colonia.music.barsPlayed > 0, null, { timeout: 8000 }).catch(() => {});
@@ -3582,7 +3553,7 @@ try {
 
   // 6f. Clicks on figures by buildings: a recruit training at the Military
   //     Academy, standing in plain view by its corner, could not be clicked
-  //     (a building hid whatever stood within a box as tall as its sprite).
+  //     (a building hid whatever stood within a box as tall as its art).
   //     Then forts at rest: their men stand in the yard, inside the walls,
   //     and a click on one there opens his panel.
   {
@@ -3914,20 +3885,18 @@ try {
     await fp.close();
   }
 
-  // 8. The WebGL renderer (beta, render3d/), on a browser of its own that is
-  //    told to give WebGL without a GPU (SwiftShader): the demo city draws
-  //    with it, the well as a 3D model, clicks still pick a building (the
-  //    well by its footprint) and a walker, the view turns, a lost WebGL
-  //    context hands the drawing to the Classic renderer until it is back,
-  //    and Settings switches back to Classic.
+  // 8. The renderer (render3d/) up close, on a browser of its own: the demo
+  //    city's models, clicks that pick a building (the well by its footprint)
+  //    and a walker, the view turned, the build menu's icons, a lost WebGL
+  //    context and its return.
   {
-    const glBrowser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+    const glBrowser = await chromium.launch({ args: GL_ARGS });
     try {
       const gp = await glBrowser.newPage({ viewport: { width: 1280, height: 800 } });
       const gerrors = [];
       gp.on('pageerror', (e) => gerrors.push(`pageerror: ${e.message}`));
       gp.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) gerrors.push(m.text()); });
-      await gp.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d`);
+      await gp.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1`);
       await gp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 30000 });
       await gp.evaluate(() => { const app = window.colonia; app.ui.console.run('demo 2'); app.ui.console.run('days 30'); app.paused = true; });
       // Onto a well, with walkers about.
@@ -3938,7 +3907,7 @@ try {
         app.renderer.camera.centerOnTile(w.x, w.y);
         return { id: w.id, x: w.x, y: w.y };
       });
-      // (The first frames at a new zoom make its sprites and their textures: under a software GL that takes a while.)
+      // (The first frames at a new zoom build its models: under a software GL that takes a while.)
       await gp.waitForFunction(() => window.colonia.renderer.stats.models > 0 && !window.colonia.renderer.stats.pending, null, { timeout: 15000 }).catch(() => {});
       const drawn = await gp.evaluate(() => {
         const r = window.colonia.renderer;
@@ -3950,7 +3919,24 @@ try {
         return { backend: r.stats.backend, objects: r.stats.objects, models: r.stats.models, drawCalls: r.stats.drawCalls, textures: r.stats.textures, colours: seen.size };
       });
       if (shots) await gp.screenshot({ path: path.join(shots, 'smoke-webgl.png') });
-      check('WebGL renderer: ?renderer=3d draws the city with WebGL', drawn.backend === 'webgl' && drawn.objects > 50 && drawn.drawCalls > 0 && drawn.textures > 20 && drawn.colours > 50, JSON.stringify(drawn));
+      check('WebGL renderer: the city is drawn', drawn.backend === 'webgl' && drawn.models > 5 && drawn.drawCalls > 0 && drawn.colours > 50, JSON.stringify(drawn));
+      // The build menu's icons are pictures of the models (render3d/iconPass.js), filled in as they are taken.
+      const iconsIn = () => gp.evaluate(() => [...document.querySelectorAll('.build-item canvas')].map((c) => {
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        const seen = new Set();
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { n++; seen.add(((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4)); }
+        return { key: c.closest('.build-item').dataset.key, filled: n / (d.length / 4), colours: seen.size };
+      }));
+      const icons = [];
+      for (const cat of await gp.evaluate(() => [...document.querySelectorAll('.cat-btn')].map((_, i) => i))) {
+        await gp.evaluate((i) => document.querySelectorAll('.cat-btn')[i].click(), cat);
+        await gp.waitForFunction(() => [...document.querySelectorAll('.build-item canvas')].every((c) => c.getContext('2d').getImageData(c.width / 2 - 4, c.height / 2 - 4, 8, 8).data.some((v, i) => i % 4 === 3 && v > 128)), null, { timeout: 20000, polling: 100 }).catch(() => {});
+        icons.push(...await iconsIn());
+      }
+      const poorIcons = icons.filter((i) => i.filled < 0.12 || i.colours < 6);
+      check('the build menu shows a picture of every building', icons.length > 60 && poorIcons.length === 0, JSON.stringify({ n: icons.length, poor: poorIcons }));
+      await gp.evaluate(() => document.querySelectorAll('.cat-btn')[0].click());
       check('WebGL renderer: the well is drawn as a 3D model', drawn.models >= 1, JSON.stringify(drawn));
       const onPage = (fx, fy) => gp.evaluate(([x, y]) => {
         const app = window.colonia;
@@ -4313,7 +4299,7 @@ try {
       }
       check('WebGL renderer: a click on a walker opens its panel', !!walker && wpick.target?.kind === 'walker' && wpick.target.id === walker.id && wpick.ring === walker.id && wpick.live > 0, JSON.stringify({ walker, wpick }));
       await gp.evaluate(() => window.colonia.ui.info.close());
-      // Closer zooms under WebGL (config.js ZOOM_LEVELS_3D): the wheel goes on past Classic's 2x to
+      // Closer zooms (config.js ZOOM_LEVELS): the wheel goes on past 2x to
       // the closest level, and at 4x a click picks the well (a model, by its footprint) and a walker.
       await gp.evaluate((v) => { const cam = window.colonia.renderer.camera; cam.zoomIndex = 4; cam.centerOnTile(v.x, v.y); }, well);
       await gp.waitForTimeout(200);
@@ -4334,9 +4320,8 @@ try {
       await gp.waitForTimeout(150);
       const wellAt4 = await gp.evaluate(() => {
         const r = window.colonia.renderer;
-        // (A model's cover, never drawn, only read for what hides a figure: a box as high as the model from the small cover cache, not its art at 4x's scale.)
-        const wellKeys = (m) => [...m.keys()].filter((k) => k.startsWith('b:well:')).length;
-        return { zoom: r.camera.zoom, target: window.colonia.ui.info.target, models: r.stats.models, drawnSprites: wellKeys(r.sprites.current), cover: [...r.coverSprites.current.keys()].filter((k) => k.startsWith('mcov:1:')).length };
+        // (Its cover, never drawn, only read for what hides a figure: a box as high as the model.)
+        return { zoom: r.camera.zoom, target: window.colonia.ui.info.target, models: r.stats.models, cover: [...r.coverSprites.current.keys()].filter((k) => k.startsWith('mcov:1:')).length };
       });
       await gp.evaluate(() => window.colonia.ui.info.close());
       const walker4 = await gp.evaluate(() => {
@@ -4369,9 +4354,9 @@ try {
       }
       if (shots) await gp.screenshot({ path: path.join(shots, 'smoke-webgl-zoom4.png') });
       const top = closest.levels.at(-1);
-      check('WebGL renderer: the wheel zooms in past 2x to its closest level, and at 4x a click picks the well (its cover only in the small cover cache) and a walker',
+      check('WebGL renderer: the wheel zooms in past 2x to its closest level, and at 4x a click picks the well and a walker',
         top >= 4 && wheelSeen.join() === closest.levels.slice(5).concat([top, top, top, top]).slice(0, 4).join() && closest.zoom === top && !closest.moving
-          && wellAt4.zoom === 4 && wellAt4.models >= 1 && wellAt4.target?.kind === 'building' && wellAt4.target.id === well.id && wellAt4.drawnSprites === 0 && wellAt4.cover >= 1
+          && wellAt4.zoom === 4 && wellAt4.models >= 1 && wellAt4.target?.kind === 'building' && wellAt4.target.id === well.id && wellAt4.cover >= 1
           && !!walker4 && wpick4?.kind === 'walker' && wpick4.id === walker4.id,
         JSON.stringify({ wheelSeen, closest, wellAt4, walker4, wpick4 }));
       // The page's canvases: the WebGL one on the page under a transparent 2D overlay, #view on
@@ -4450,7 +4435,7 @@ try {
       await gp.waitForTimeout(1300);
       const readout = await gp.evaluate(() => ({ shown: !document.getElementById('debug-hud').classList.contains('hidden'), text: document.getElementById('debug-hud').textContent, perf: window.colonia.ui.console.run('perf') }));
       await gp.keyboard.press('F3');
-      check('the performance readout (F3, console perf) shows frames a second, the stages, the 3D scene\'s size and the GPU', readout.shown && /fps/.test(readout.text) && /collect/.test(readout.perf) && /3D scene \d+x\d+/.test(readout.perf) && /GPU: .*SwiftShader/i.test(readout.perf), JSON.stringify(readout).slice(0, 600));
+      check('the performance readout (F3, console perf) shows frames a second, the stages, the 3D scene\'s size and the GPU', readout.shown && /fps/.test(readout.text) && /collect/.test(readout.perf) && /3D scene \d+x\d+/.test(readout.perf) && /GPU: \S/i.test(readout.perf), JSON.stringify(readout).slice(0, 600));
       // Settings > Render scale: 50% draws the WebGL canvas at half the view's pixels (the page
       // stretches it; #view and the overlay stay full size), kept in the settings; back to Auto.
       await gp.keyboard.press('Escape');
@@ -4470,7 +4455,7 @@ try {
       check('Settings > Render scale: 50% draws the 3D scene at half the pixels, the overlay and the page box as before; Auto again',
         scaleShown === 'auto' && half.scale === 0.5 && half.gl[0] === Math.round(half.view[0] / 2) && half.gl[1] === Math.round(half.view[1] / 2) && half.over[0] === half.view[0] && half.css[0] === half.css[1] && half.stored === '0.5' && !half.auto && backAuto,
         JSON.stringify({ scaleShown, half, backAuto }));
-      // A lost WebGL context: the Classic renderer draws meanwhile; restored, WebGL again.
+      // A lost WebGL context: #view says so meanwhile; restored, the city is back.
       const lose = await gp.evaluate(() => {
         const ext = window.colonia.renderer.backend.gl.getContext().getExtension('WEBGL_lose_context');
         if (!ext) return false;
@@ -4483,24 +4468,7 @@ try {
       if (lose) await gp.evaluate(() => window.__loseExt.restoreContext());
       await gp.waitForTimeout(600);
       const after = await gp.evaluate(() => ({ backend: window.colonia.renderer.stats.backend, models: window.colonia.renderer.stats.models, drawCalls: window.colonia.renderer.stats.drawCalls }));
-      check('WebGL renderer: a lost context hands the drawing to Classic (on #view, shown again), and WebGL takes it back when restored', lose && during.backend === '2d' && during.objects > 50 && during.viewOpacity === '' && during.glHidden === 'hidden' && after.backend === 'webgl' && after.drawCalls > 0, JSON.stringify({ lose, during, after }));
-      // Settings > Renderer: back to Classic, the setting kept.
-      await gp.mouse.move(640, 400);
-      await gp.keyboard.press('Escape'); // the game menu
-      await gp.click('.modal .btn:has-text("Settings")');
-      const shown = await gp.evaluate(() => document.querySelector('select[aria-label="Renderer"]')?.value || null);
-      // (At 4x, closer than Classic goes: Classic takes its closest, 2x.)
-      await gp.evaluate(() => { window.colonia.renderer.camera.zoomIndex = 6; });
-      await gp.selectOption('select[aria-label="Renderer"]', 'classic');
-      await gp.waitForTimeout(300);
-      const switched = await gp.evaluate(() => ({ backend: window.colonia.renderer.stats.backend, kind: window.colonia.renderer.backend.kind, setting: window.colonia.settings.renderer, stored: JSON.parse(localStorage.getItem('colonia.settings')).renderer, zoom: window.colonia.renderer.camera.zoom, levels: window.colonia.renderer.camera.levels.length }));
-      await gp.click('.modal .btn:has-text("Done")');
-      // The wheel in Classic stops at 2x.
-      await gp.mouse.move(640, 400);
-      await gp.mouse.wheel(0, -100);
-      await gp.waitForTimeout(500);
-      const classicZoom = await gp.evaluate(() => window.colonia.renderer.camera.targetZoom);
-      check("WebGL renderer: Settings shows it, and switches back to Classic (kept in the settings), from 4x to Classic's closest, 2x, where the wheel stops", shown === 'webgl' && switched.backend === '2d' && switched.kind === '2d' && switched.setting === 'classic' && switched.stored === 'classic' && switched.zoom === 2 && switched.levels === 5 && classicZoom === 2, JSON.stringify({ shown, switched, classicZoom }));
+      check('WebGL renderer: while its context is lost the screen says so (on #view, shown again), and the city comes back when it is restored', lose && during.backend === 'lost' && during.viewOpacity === '' && during.glHidden === 'hidden' && after.backend === 'webgl' && after.drawCalls > 0, JSON.stringify({ lose, during, after }));
       check('WebGL renderer: no page errors', gerrors.length === 0, gerrors.join(' | '));
       await gp.close();
 
@@ -4513,7 +4481,7 @@ try {
         const ferrors = [];
         fp.on('pageerror', (e) => ferrors.push(`pageerror: ${e.message}`));
         fp.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) ferrors.push(m.text()); });
-        await fp.goto(`${url}?skipmenu=1&maptype=coast&map=small&seed=demo&mute=1&money=90000&renderer=3d`);
+        await fp.goto(`${url}?skipmenu=1&maptype=coast&map=small&seed=demo&mute=1&money=90000`);
         await fp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 30000 });
         const built = await fp.evaluate(() => {
           const app = window.colonia;
@@ -4575,7 +4543,7 @@ try {
       }
 
       // 8a. The ships in 3D (render3d/ships/): a raid by sea on a coast, its ships drawn as models
-      //     with their crews, not as sprites (waited for: the crews' programs compile in the
+      //     with their crews (waited for: the crews' programs compile in the
       //     background, kits are built a few a frame under a software GL), and a click on a hull
       //     picks its ship.
       {
@@ -4583,7 +4551,7 @@ try {
         const serrs = [];
         sp.on('pageerror', (e) => serrs.push(`pageerror: ${e.message}`));
         sp.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) serrs.push(m.text()); });
-        await sp.goto(`${url}?skipmenu=1&maptype=coast&map=small&seed=demo&mute=1&money=90000&renderer=3d&scale=1`);
+        await sp.goto(`${url}?skipmenu=1&maptype=coast&map=small&seed=demo&mute=1&money=90000&scale=1`);
         await sp.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const raid = await sp.evaluate(() => {
           const app = window.colonia;
@@ -4645,7 +4613,7 @@ try {
         const merrs = [];
         gm.on('pageerror', (e) => merrs.push(`pageerror: ${e.message}`));
         gm.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) merrs.push(m.text()); });
-        await gm.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d`);
+        await gm.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1`);
         await gm.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const TYPES = ['fort_legion', 'fort_archer', 'fort_cavalry', 'barracks', 'military_academy'];
         const mil = await gm.evaluate((types) => {
@@ -4744,7 +4712,7 @@ try {
         const eerrs = [];
         ge.on('pageerror', (e) => eerrs.push(`pageerror: ${e.message}`));
         ge.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) eerrs.push(m.text()); });
-        await ge.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d&scale=1`);
+        await ge.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&scale=1`);
         await ge.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const EDU = ['school', 'library', 'academy'];
         const edu = await ge.evaluate((types) => {
@@ -4803,7 +4771,7 @@ try {
         const herrs = [];
         gh.on('pageerror', (e) => herrs.push(`pageerror: ${e.message}`));
         gh.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) herrs.push(m.text()); });
-        await gh.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d&scale=1`);
+        await gh.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&scale=1`);
         await gh.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const CARE = ['barber', 'clinic', 'baths', 'hospital'];
         const care = await gh.evaluate((types) => {
@@ -4862,7 +4830,7 @@ try {
         const xerrs = [];
         gx.on('pageerror', (e) => xerrs.push(`pageerror: ${e.message}`));
         gx.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) xerrs.push(m.text()); });
-        await gx.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d&scale=1`);
+        await gx.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&scale=1`);
         await gx.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const homes = await gx.evaluate(() => {
           const app = window.colonia;
@@ -4921,7 +4889,7 @@ try {
         const terrs = [];
         gt.on('pageerror', (e) => terrs.push(`pageerror: ${e.message}`));
         gt.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) terrs.push(m.text()); });
-        await gt.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d&scale=1`);
+        await gt.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&scale=1`);
         await gt.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const SHOWS = ['actor_troupe', 'gladiator_school', 'menagerie', 'chariot_maker'];
         const placed = await gt.evaluate((types) => {
@@ -4981,7 +4949,7 @@ try {
         const derrs = [];
         gd.on('pageerror', (e) => derrs.push(`pageerror: ${e.message}`));
         gd.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) derrs.push(m.text()); });
-        await gd.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d&scale=1`);
+        await gd.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&scale=1`);
         await gd.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const DECOR = ['garden', 'statue_small', 'statue_medium', 'statue_large', 'gardener_yard', 'triumphal_arch'];
         const laid = await gd.evaluate((types) => {
@@ -5043,7 +5011,7 @@ try {
         const gerrs = [];
         gg.on('pageerror', (e) => gerrs.push(`pageerror: ${e.message}`));
         gg.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) gerrs.push(m.text()); });
-        await gg.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d&scale=1`);
+        await gg.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&scale=1`);
         await gg.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         await gg.evaluate(() => { window.colonia.ui.console.run('demo 2'); });
         const govern = [];
@@ -5101,7 +5069,7 @@ try {
         const terrs = [];
         gt.on('pageerror', (e) => terrs.push(`pageerror: ${e.message}`));
         gt.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) terrs.push(m.text()); });
-        await gt.goto(`${url}?skipmenu=1&natives=1&map=small&seed=webgl3&mute=1&renderer=3d&scale=1`);
+        await gt.goto(`${url}?skipmenu=1&natives=1&map=small&seed=webgl3&mute=1&scale=1`);
         await gt.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const KINDS = ['temple_ceres', 'temple_neptune', 'temple_mercury', 'temple_mars', 'temple_venus', 'temple_large_ceres', 'temple_large_neptune', 'temple_large_mercury', 'temple_large_mars', 'temple_large_venus', 'oracle', 'mission_post'];
         const laidT = await gt.evaluate((kinds) => {
@@ -5209,7 +5177,7 @@ try {
         const verrs = [];
         gv.on('pageerror', (e) => verrs.push(`pageerror: ${e.message}`));
         gv.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) verrs.push(m.text()); });
-        await gv.goto(`${url}?skipmenu=1&natives=1&map=small&seed=demo&mute=1&renderer=3d&scale=1`);
+        await gv.goto(`${url}?skipmenu=1&natives=1&map=small&seed=demo&mute=1&scale=1`);
         await gv.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const pieces = await gv.evaluate(() => {
           const app = window.colonia;
@@ -5226,10 +5194,7 @@ try {
         for (const [type, b] of Object.entries(pieces)) {
           if (!b) { village.push({ type, missing: true }); continue; }
           await gv.evaluate((v) => { const app = window.colonia; app.ui.info.close(); app.renderer.camera.zoomIndex = 4; app.renderer.camera.centerOnTile(v.x + v.size / 2, v.y + v.size / 2); }, b);
-          // (A plot's soil is the 3D ground's, as a farm's field: on the sprites' ground, Auto's on a
-          // software GL, it keeps its sprite. Nothing to wait for: a few frames, then the click.)
-          if (type === 'native_crops') await gv.waitForTimeout(400);
-          else await gv.waitForFunction((t) => {
+          await gv.waitForFunction((t) => {
             const r = window.colonia.renderer;
             const mp = r.stats.modelPass || {};
             return ((mp.byType || {})[t] || 0) >= 1 && !mp.deferred && !r.stats.pending;
@@ -5250,22 +5215,22 @@ try {
         const roused = await gv.evaluate(() => { const app = window.colonia; app.ui.info.close(); return app.ui.console.run('villages angry'); });
         await gv.waitForTimeout(500);
         if (shots) await gv.screenshot({ path: path.join(shots, 'smoke-webgl-villages.png') });
-        check('WebGL renderer: a native village\'s hut and meeting place are 3D models, its plot its sprite on the sprites\' ground, and a click picks each',
-          village.length === 3 && village.every((v) => !v.missing && v.picked && (v.type === 'native_crops' ? v.drawn === 0 : v.drawn >= 1)), JSON.stringify({ village, roused }));
+        check('WebGL renderer: a native village\'s hut, meeting place and plot are 3D models, and a click picks each',
+          village.length === 3 && village.every((v) => !v.missing && v.picked && v.drawn >= 1), JSON.stringify({ village, roused }));
         check('WebGL renderer, village models: no page errors', verrs.length === 0 && /villages angry/.test(roused), verrs.join(' | ') || roused);
         await gv.close();
       }
 
       // 8a2. The walkers as 3D people (render3d/walkers/): while the models draw, a walker in view
       //      is drawn by the walkers' pass (its click spot then reaches over what goes with him),
-      //      not as a sprite; a click on him opens his panel. Waited for by state: his pieces are
+      //      and a click on him opens his panel. Waited for by state: his pieces are
       //      built a few a frame, and the programs compile in the background under the software GL.
       {
         const gw = await glBrowser.newPage({ viewport: { width: 1280, height: 800 } });
         const werrs = [];
         gw.on('pageerror', (e) => werrs.push(`pageerror: ${e.message}`));
         gw.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) werrs.push(m.text()); });
-        await gw.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d&scale=1`);
+        await gw.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&scale=1`);
         await gw.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const pickOne = () => gw.evaluate(() => {
           const app = window.colonia;
@@ -5312,7 +5277,7 @@ try {
           wpanel = await gw.evaluate(() => ({ target: window.colonia.ui.info.target, ring: window.colonia.renderer.selectedWalker }));
         }
         if (shots) await gw.screenshot({ path: path.join(shots, 'smoke-webgl-walkers.png') });
-        check('WebGL renderer: walkers are drawn as 3D people (instanced, not sprites), and a click on one opens his panel',
+        check('WebGL renderer: walkers are drawn as 3D people (instanced), and a click on one opens his panel',
           !!wk && drawn3d && wstats.walkers >= 1 && wstats.figures >= 1 && wstats.draws >= 1 && wstats.triangles > 0 && wstats.sprite === 'none'
             && wpanel?.target?.kind === 'walker' && wpanel.target.id === wk.id && wpanel.ring === wk.id,
           JSON.stringify({ wk, drawn3d, wstats, wpanel }));
@@ -5321,7 +5286,7 @@ try {
       }
 
       // 8a3. The land units as 3D figures (render3d/units/): while the models draw, a soldier in
-      //      view is drawn by the units' pass (no sprite), and a click on him still picks him.
+      //      view is drawn by the units' pass , and a click on him still picks him.
       //      Waited for by state: his pieces are built a few a frame, the programs compile in the
       //      background under the software GL.
       {
@@ -5329,7 +5294,7 @@ try {
         const uerrs = [];
         gu.on('pageerror', (e) => uerrs.push(`pageerror: ${e.message}`));
         gu.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) uerrs.push(m.text()); });
-        await gu.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d&scale=1`);
+        await gu.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&scale=1`);
         await gu.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const sol = await gu.evaluate(() => {
           const app = window.colonia;
@@ -5371,7 +5336,7 @@ try {
           upanel = await gu.evaluate(() => window.colonia.ui.info.target);
         }
         if (shots) await gu.screenshot({ path: path.join(shots, 'smoke-webgl-units.png') });
-        check('WebGL renderer: land units are drawn as 3D figures (instanced, not sprites), and a click on one picks him',
+        check('WebGL renderer: land units are drawn as 3D figures (instanced), and a click on one picks him',
           !!sol && drawn && ustats.figures >= 1 && ustats.draws >= 1 && ustats.triangles > 0 && upanel?.kind === 'unit' && upanel.id === sol.id,
           JSON.stringify({ sol, drawn, ustats, upanel }));
         check('WebGL renderer, 3D units: no page errors', uerrs.length === 0, uerrs.join(' | '));
@@ -5389,7 +5354,7 @@ try {
         const verrs = [];
         gv.on('pageerror', (e) => verrs.push(`pageerror: ${e.message}`));
         gv.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) verrs.push(m.text()); });
-        await gv.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d&scale=1`);
+        await gv.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&scale=1`);
         await gv.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const laidV = await gv.evaluate(() => {
           const app = window.colonia;
@@ -5461,7 +5426,7 @@ try {
         const cerrs = [];
         gc.on('pageerror', (e) => cerrs.push(`pageerror: ${e.message}`));
         gc.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) cerrs.push(m.text()); });
-        await gc.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d&scale=1`);
+        await gc.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&scale=1`);
         await gc.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const laid = await gc.evaluate(() => {
           const app = window.colonia;
@@ -5522,7 +5487,7 @@ try {
         const merrs = [];
         gm.on('pageerror', (e) => merrs.push(`pageerror: ${e.message}`));
         gm.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) merrs.push(m.text()); });
-        await gm.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d&scale=1`);
+        await gm.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&scale=1`);
         await gm.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const laidM = await gm.evaluate(() => {
           const app = window.colonia;
@@ -5583,7 +5548,7 @@ try {
         const serrs = [];
         gs.on('pageerror', (e) => serrs.push(`pageerror: ${e.message}`));
         gs.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) serrs.push(m.text()); });
-        await gs.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d&scale=1`);
+        await gs.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&scale=1`);
         await gs.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
         const laidS = await gs.evaluate(() => {
           const app = window.colonia;
@@ -5633,11 +5598,10 @@ try {
         await gs.close();
       }
 
-      // 8b. The 3D ground (render3d/ground/): Auto keeps the flat sprites on a
-      //     software GL (this browser's), so the console asks for Low. It
-      //     draws, keeps its picture while nothing moves, a click still picks
-      //     a tile and a building, an overlay's tint shows over it, and a view
-      //     turn draws it again with picking still true.
+      // 8b. The ground (render3d/ground/): plain on a software GL (the CI's), or
+      //     asked for; the console's Low draws, keeps its picture while nothing
+      //     moves, a click still picks a tile and a building, an overlay's tint
+      //     shows over it, and a view turn draws it again with picking still true.
       const gq = await glBrowser.newPage({ viewport: { width: 1280, height: 800 } });
       const qerrors = [];
       gq.on('pageerror', (e) => qerrors.push(`pageerror: ${e.message}`));
@@ -5645,10 +5609,11 @@ try {
       // The render scale pinned at 100%: under CI's software GL its Auto steps down as frames run
       // slow, and a new scale is a change the ground rightly draws again for, which broke the
       // still-view check below (v0.20.15: 1 -> 2 redraws in a still view).
-      await gq.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&renderer=3d&scale=1`);
+      await gq.goto(`${url}?skipmenu=1&map=small&seed=webgl3&mute=1&scale=1`);
       await gq.waitForFunction(() => window.colonia && window.colonia.game && window.colonia.renderer.stats.backend === 'webgl', null, { timeout: 30000 });
       const autoGround = await gq.evaluate(() => window.colonia.renderer.stats.ground);
-      check('3D ground: Auto keeps the flat sprites on a software GL', autoGround === 'off', String(autoGround));
+      const software = await gq.evaluate(() => window.colonia.renderer.backend.gpuClass === 'software');
+      check('3D ground: Auto picks the plain ground on a software GL', software ? autoGround === 'plain' : ['high', 'low', 'loading'].includes(autoGround), `${autoGround} (${software ? 'software' : 'a graphics chip'})`);
       const site = await gq.evaluate(() => {
         const app = window.colonia;
         app.ui.console.run('demo 2');
@@ -5687,8 +5652,7 @@ try {
         const d = r.composedImage().data;
         const seen = new Set();
         for (let i = 0; i < d.length; i += 4 * 997) seen.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
-        // (The city's things: its sprites and its 3D models. A building drawn as a model has no sprite
-        // in the list, so with the demo city's temples drawn as models the sprites alone fell under 50.)
+        // (The city's things: what is painted and its models.)
         return { ground: r.stats.ground, backend: r.stats.backend, colours: seen.size, redraws: r.stats.groundRedraws, objects: r.stats.objects + (r.stats.models || 0) };
       });
       if (shots) await gq.screenshot({ path: path.join(shots, 'smoke-ground3d.png') });
@@ -5772,7 +5736,7 @@ try {
       check('3D ground: an overlay\'s tint shows over it (the water overlay turns the well\'s tiles blue)', tintAfter[2] - tintAfter[0] > tintBefore[2] - tintBefore[0] + 15, JSON.stringify({ tintBefore, tintAfter }));
       // The farms and the granary as models (render3d/models/farm.js, granary.js): the console's
       // "farms" builds one of every kind and a stocked granary; on the 3D ground they draw as
-      // models, a click on each picks it; with the ground's sprites the farms keep theirs.
+      // models, a click on each picks it.
       const farmSite = await gq.evaluate(() => {
         const app = window.colonia;
         const said = app.ui.console.run('farms');
@@ -5799,8 +5763,7 @@ try {
           && farmPick?.kind === 'building' && farmPick.id === farmSite.olive.id && granPick?.kind === 'building' && granPick.id === farmSite.gran.id,
         JSON.stringify({ farmSite, farmDrawn, farmPick, granDrawn, granPick }));
       await gq.evaluate(() => window.colonia.ui.info.close());
-      // The trees and rocks as 3D models (render3d/flora/): on the 3D ground they draw in place of
-      // their sprites, and a click on a forest tile still picks that tile.
+      // The trees and rocks as 3D models (render3d/flora/): a click on a forest tile still picks that tile.
       const wood = await gq.evaluate(() => {
         const app = window.colonia;
         const m = app.game.map;
@@ -5828,24 +5791,26 @@ try {
       });
       if (shots) await gq.screenshot({ path: path.join(shots, 'smoke-flora3d.png') });
       const woodPick = wood ? await pickAt(wood.x + 0.5, wood.y + 0.5) : null;
-      check('3D trees and rocks: on the 3D ground they draw as models in place of their sprites, and a click on a forest tile picks it',
+      check('3D trees and rocks: they draw, and a click on a forest tile picks it',
         !!wood && floraDrawn.flora > 0 && floraDrawn.ready === true && floraDrawn.trees > 0 && /Flora: drawn/.test(floraDrawn.said)
           && woodPick?.kind === 'tile' && woodPick.x === wood.x && woodPick.y === wood.y,
         JSON.stringify({ wood, floraDrawn, woodPick }));
       await gq.evaluate(() => window.colonia.ui.info.close());
       // (Back over the granary, which the next check reads.)
       if (farmSite.gran) await gq.evaluate((v) => window.colonia.renderer.camera.centerOnTile(v.x + 1.5, v.y + 1.5), farmSite.gran);
-      await gq.evaluate(() => window.colonia.ui.console.run('ground off'));
-      // Waited for, not timed: the stats are the last frame's, and under a software GL with more of
-      // the city drawn as models (the demo's barber and physician are models now)
-      // the 400 ms once waited here read a frame from before the switch (ground "low", 0 objects).
-      await gq.waitForFunction(() => { const s = window.colonia.renderer.stats; return s.ground === 'off' && s.objects > 0; }, null, { timeout: 20000, polling: 100 }).catch(() => {});
-      const off = await gq.evaluate(() => ({ ground: window.colonia.renderer.stats.ground, backend: window.colonia.renderer.stats.backend, objects: window.colonia.renderer.stats.objects, flora: window.colonia.renderer.stats.flora }));
+      // The plain ground: at once (nothing to compile or paint), the city still on it.
+      await gq.evaluate(() => window.colonia.ui.console.run('ground plain'));
+      await gq.waitForFunction(() => window.colonia.renderer.stats.ground === 'plain', null, { timeout: 20000, polling: 100 }).catch(() => {});
       await frames(3);
-      const farmsOff = await gq.evaluate(() => window.colonia.renderer.stats.modelPass?.byType || {});
-      check("3D farms: with the ground's sprites the farms keep their sprites (which draw their fields), the granary stays a model",
-        !(farmsOff.farm_olive > 0) && !(farmsOff.farm_wheat > 0) && farmsOff.granary >= 1, JSON.stringify(farmsOff));
-      check('3D ground: "ground off" goes back to the flat sprites (the trees and rocks too)', off.ground === 'off' && off.backend === 'webgl' && off.objects > 50 && !off.flora, JSON.stringify(off));
+      const plain = await gq.evaluate(() => {
+        const r = window.colonia.renderer;
+        const d = r.composedImage().data;
+        const seen = new Set();
+        for (let i = 0; i < d.length; i += 4 * 997) seen.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+        return { ground: r.stats.ground, models: r.stats.models, granary: r.stats.modelPass?.byType?.granary || 0, colours: seen.size };
+      });
+      if (shots) await gq.screenshot({ path: path.join(shots, 'smoke-ground-plain.png') });
+      check('3D ground: "ground plain" draws the city on flat colours', plain.ground === 'plain' && plain.granary >= 1 && plain.colours > 50, JSON.stringify(plain));
       check('3D ground: no page errors', qerrors.length === 0, qerrors.join(' | '));
       await gq.close();
 

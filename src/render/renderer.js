@@ -1,70 +1,43 @@
 /**
  * renderer.js
  * ----------------------------------------------------------------------------
- * Draws the city every frame.
+ * Works out what is on the screen each frame and hands it to the WebGL back
+ * end (render3d/webglBackend.js), which draws it: the 3D ground, the models of
+ * buildings, trees, walls, people, soldiers and ships, and over them the few
+ * things still painted (render/items.js).
  *
- * Passes:
- *   1. Ground: terrain tiles, shorelines, roads, plazas, bridges, rubble and
- *      overlay tints. Flat things never overlap each other, so order is free.
- *   2. Objects: trees, rocks, aqueducts, walls, buildings, walkers, soldiers,
- *      raiders, ships of war, missiles, rally flags, flames, overlay columns. Sorted
- *      back-to-front by "depth" (x + y of their front point).
+ * A frame:
+ *   1. The visible tiles, row by row of the view: overlay tints, and what
+ *      stands on them (buildings, walls, aqueducts, bridges, roadblocks, fires).
+ *   2. The moving things: walkers, soldiers, raiders, ships, missiles, the
+ *      forts' standards, the gateways at the map's ends. Each has a draw depth
+ *      (the view's x + y of its front point); what is painted is sorted by it,
+ *      and tested against the depth the models wrote.
+ *   3. What lies over the scene and under the night (`post`): particles, gulls,
+ *      cloud shade and birds, then the night's tint with its pools and glows
+ *      of light (lighting.js), and the lightning's flash.
+ *   4. On a transparent 2D canvas over the WebGL one (`mountLayers`): rain and
+ *      snow, the no-road and sickness signs, the tool's previews, coverage
+ *      areas, hover and selection. #view stays on top of both, see-through,
+ *      and takes the input.
  *
- * Multi-tile buildings are drawn as vertical strips half a tile wide. Each
- * strip is sorted by the front-most footprint tile it covers. This is the
- * classic trick that lets walkers pass correctly in front of and behind
- * big buildings with a simple depth sort.
+ * Until the models' programs are compiled (a second or two on a cold GPU
+ * cache) a building shows as its flat footprint and the people not at all.
+ * Without a WebGL 2 back end nothing is drawn: the app says so
+ * (App.startRenderer).
  *
- *   3. Tool previews (ghost building, green/red tiles), hover and selection.
- *      A building placed where no road would touch it is drawn in the
- *      warning color, with the edge tiles where a road would serve it
- *      picked out. Just before this pass, a red "no road" sign floats over
- *      every building that has no road to use (drawn over the night and the
- *      weather, at a size that stays readable when zoomed far out).
- *      Water buildings show their supply area: the one being placed or the
- *      one clicked in dark blue, existing coverage of that kind in pale blue.
- *   4. Particles (dust, smoke).
- *
- * Life in the picture (all visual only): buildings cast soft shadows to the
- * lower right, new buildings rise out of a puff of dust, forests sway in
- * gusts that roll across the map, water glints, fountains spray, fires glow
- * and throw embers, and (ambient.js) cloud shadows drift over the city while
- * birds fly past. `ambientOn` / `motionOn` switch the optional parts off
- * (Settings, or the system's reduced-motion preference).
- *
- * The world around the city (all optional, see Settings):
- *   - day and night (lighting.js, `dayNightOn`): the scene is tinted by the
- *     time of day, and after dusk windows, torches, lanterns and fires light
- *     it up. Drawn after the particles, before tool previews, so previews
- *     and selection outlines always stay easy to read.
- *   - seasons (weather.js, `seasonsOn`): ground and tree colors follow the
- *     month; last month's sprites are dropped as the month turns.
- *   - weather (weather.js, `weatherOn`): overcast dims the scene and hides
- *     sun shadows; rain, snow and lightning are drawn over the world.
- * Where two kinds of ground meet, blend sprites soften the edge (the codes
- * are cached per tile until the map changes).
+ * Life in the picture (all visual only): new buildings rise out of a puff of
+ * dust, fires glow and throw embers, cloud shadows drift over the city while
+ * birds fly past (ambient.js). `ambientOn` / `motionOn` switch the optional
+ * parts off (Settings, or the system's reduced-motion preference). Day and
+ * night (`dayNightOn`), seasons (`seasonsOn`) and weather (`weatherOn`) are
+ * Settings too.
  *
  * The view turn (view.js, `camera.turn`): the city can be seen from any of
- * its four sides. Everything here is drawn in view tiles: the ground pass
+ * its four sides. Everything here is worked out in view tiles: the tile pass
  * walks the view's rows and finds each map tile through `tileAxes`, depth is
- * the view's x + y, neighbour masks (roads, shores, walls, aqueducts, blends)
- * are worked out on the map and rotated (`rotMask`), so the sprites and their
- * keys are those of a turn-0 tile of that shape, and a building is drawn with
- * its art turned by `b.turn + view turn` (render/turn.js) at its footprint's
- * view corner (`viewFoot`).
- *
- * Back ends: this file works out WHAT to draw (the visible range, the ground
- * sprites, the depth-sorted items with their sprites and strips, render/
- * items.js) and hands it to a back end that draws it: the Classic one on the
- * 2D canvas (canvasBackend.js, the default), or the WebGL one (render3d/
- * webglBackend.js), which can draw a building as a 3D model. With Classic,
- * everything after the sorted objects (particles, gulls, clouds, the night,
- * the weather, the signs, tool previews and selection outlines) is drawn
- * here on #view. The WebGL one draws on its own canvas on the page and is
- * handed the layers under the night (`post`: particles to the flash) to
- * draw itself; the rest is drawn here on a transparent 2D canvas over it
- * (`mountLayers`, `useLayers`), and #view stays on top, see-through,
- * taking the input.
+ * the view's x + y, masks are worked out on the map and rotated (`rotMask`),
+ * and a building's model is turned by `b.turn + view turn`.
  * ----------------------------------------------------------------------------
  */
 
@@ -72,40 +45,33 @@ import { CONFIG, HALF_W, HALF_H } from '../config.js';
 import { Terrain, Road, WaterBits } from '../world/map.js';
 import { BUILDINGS } from '../data/buildings.js';
 import { UNIT_TYPES } from '../data/units.js';
-import { wallHpOf, TOWER_RANGE } from '../sim/military.js';
+import { TOWER_RANGE } from '../sim/military.js';
 import { waterOf, shoreBerth } from '../sim/navy.js';
-import { farmDormant } from '../sim/production.js';
-import { wallSpec, drawUnit, drawUnitMarks, drawProjectile, drawRallyFlag, drawStandardNumber } from './militaryArt.js';
+import { drawUnitMarks, drawRallyFlag, drawStandardNumber } from './marks.js';
 import { wallModelPlace, wallCoverKey, wallCoverSpec, wallGhosts, gateTorchPoints, noteWalls } from '../render3d/walls/wallGame.js';
 import { aqueductModelPlace, aqueductGhosts, noteAqueducts } from '../render3d/aqueducts/aqueductGame.js';
 import { roman } from '../sim/fortNumbers.js';
 import { rallyTarget } from '../sim/rallyPoints.js';
 import { Camera, tileOfWorld } from './camera.js';
 import { SpriteCache } from './sprites.js';
-import { groundTileSpec, groundBlendSpec, waterTileSpec, shoreSpec, roadSpec, plazaSpec, bridgeSpec, bridgeFootSpec, lowBridgeSpec, rubbleSpec, treesSpec, rocksSpec, aqueductSpec, BLEND_RANK, roadblockSpec, BRIDGE_DECK_Z } from './terrainArt.js';
-import { bridgeLook, footLook, bridgeFeet, deckLift, mastClip } from './bridgeProfile.js';
-import { buildingSpec, artState, drawWarehouseStock, drawGranaryStock, shadowLength, flagsFor, templeAltar, FARM_BARE } from './buildingArt.js';
-import { drawFlag, drawShoppers, drawCrowd, drawAltarFlame, drawMapGate, GATE_H, drawNoRoadSign, drawSickSign, NO_ROAD_SIGN_R } from './liveArt.js';
+import { bridgeSpec, bridgeFootSpec, lowBridgeSpec, roadblockSpec, BRIDGE_DECK_Z } from './bridgeArt.js';
+import { bridgeLook, footLook, bridgeFeet, deckLift } from './bridgeProfile.js';
+import { drawMapGate, GATE_H, drawNoRoadSign, drawSickSign, NO_ROAD_SIGN_R } from './liveArt.js';
 import { lacksRoad, accessEdgeTiles } from '../sim/roadAccess.js';
-import { drawWalker, drawChariot } from './walkerArt.js';
-import { isWagon } from './cargoArt.js';
-import { drawGulls } from './waterArt.js';
-import { Effects, drawFlames, drawSpray, drawGlint } from './effects.js';
+import { Effects, drawFlames } from './effects.js';
 import { Ambient } from './ambient.js';
-import { NightLights, NOON, skyAt, dayTime, lightsOf, isLit } from './lighting.js';
+import { NightLights, NOON, skyAt, dayTime } from './lighting.js';
 import { Weather, seasonPalette } from './weather.js';
 import { hash01 } from './draw.js';
-import { modelCoverKey, modelCoverSpec, flatSprite } from './coverArt.js';
-import { turnUV, turnDir } from './turn.js';
-import { toView, viewTileOf, viewSize, tileAxes, viewFoot, viewDir, rotMask, rotNibbles, rotBlend, viewAxis, mapRectOfView } from './view.js';
-import { spanOrigin } from '../sim/entities.js';
+import { modelCoverKey, modelCoverSpec } from './coverArt.js';
+import { turnUV } from './turn.js';
+import { toView, viewTileOf, viewSize, tileAxes, viewFoot, viewDir, viewAxis, mapRectOfView } from './view.js';
 import { overlayByKey, columnColor } from './overlays.js';
 import { THERMAE_REACH } from '../data/monuments.js';
-import { K_STRIP, K_WALKER, K_FIRE, K_COLUMN, K_EXTRA, K_UNIT, K_PROJ, K_FLAG, K_GATE, spriteRect } from './items.js';
-import { CanvasBackend } from './canvasBackend.js';
+import { K_STRIP, K_WALKER, K_FIRE, K_COLUMN, K_FOOTPRINT, K_UNIT, K_PROJ, K_FLAG, K_GATE, spriteRect } from './items.js';
 
-/** Where a chimney's smoke leaves its sprite: footprint (u, v) and a height in px (the kiln's vent, the forge's flue, the bloomery's stack). */
-const SMOKE_AT = { pottery_ws: [1.5875, 1.3625, 12], weapons_ws: [1.5875, 0.25, 27], iron_mine: [1.225, 1.575, 10] };
+/** Where a workshop's smoke leaves it: footprint (u, v) and a height in px (the kiln's vent, the forge's flue). */
+const SMOKE_AT = { pottery_ws: [1.5875, 1.3625, 12], weapons_ws: [1.5875, 0.25, 27] };
 
 /** A fort's or naval station's color: its rally standard and the ghost one while deploying. */
 function forceColor(b) {
@@ -115,28 +81,9 @@ function forceColor(b) {
 
 /** The build ghost on a spot with no road it could use: the warning color. */
 const NO_ROAD_FILL = 'rgba(245,140,30,0.55)';
-const NO_ROAD_TINT = 'rgba(255,120,20,0.42)';
 /** Edge tiles where a road would serve the building being placed. */
 const ROAD_EDGE_FILL = 'rgba(255,226,120,0.34)';
 const ROAD_EDGE_LINE = 'rgba(255,214,80,0.95)';
-
-/**
- * A sprite spec drawn as `spec` and then washed over in `color`, only where
- * the art itself drew (the ghost of a building with no road in reach).
- */
-export function tintedSpec(spec, color) {
-  return {
-    ...spec,
-    draw(ctx) {
-      spec.draw(ctx);
-      ctx.save();
-      ctx.globalCompositeOperation = 'source-atop';
-      ctx.fillStyle = color;
-      ctx.fillRect(-spec.ax, -spec.ay, spec.w, spec.h);
-      ctx.restore();
-    },
-  };
-}
 
 /**
  * Where a map gate's pillars stand: the world offset (px) from the road tile's
@@ -163,56 +110,9 @@ export function mapGateOffset(map, end, dir = null, turn = 0) {
   return { ox: (a - b) * HALF_W * r, oy: (a + b) * HALF_H * r };
 }
 
-/**
- * Where a temple's live altar flame goes, in world px at zoom 1 from the
- * building's anchor: on the altar templeArt draws (templeAltar), its fire
- * about 5 px up. (It was once placed at the front left, where the god's own
- * piece stands since each god got its look, so it burned over a herm or a
- * rose bush.)
- */
-export function altarFlameOffset(S, turn = 0) {
-  const [u, v] = templeAltar(S, turn);
-  return [(u - v) * HALF_W, (u + v) * HALF_H - 5];
-}
-
-/**
- * One step of a look change (a season palette, or a snow level): the look is
- * `cur`, `prev` the complete look still drawn while `cur` is prepared (null
- * when no change is in progress) and `next` the look that just became due.
- * Returns the look to keep drawing meanwhile and the looks whose sprites can
- * go. The complete old look always stays the stand-in: when changes overlap
- * (snow 0 -> 1 -> 2 a few frames apart) the half-made middle look is dropped,
- * and a change back to `prev` simply ends the change.
- * `hard` (a new or loaded game) switches at once and keeps no stand-in.
- * @returns {{prev: string|null, drop: string[]}}
- */
-export function lookStep(cur, prev, next, hard = false) {
-  if (hard) return { prev: null, drop: prev !== null && prev !== next ? [prev, cur] : [cur] };
-  if (prev !== null) return { prev: prev === next ? null : prev, drop: [cur] };
-  return { prev: cur, drop: [] };
-}
-
-/**
- * A building sprite's cache key (before the snow suffix, `~n{level}`, which
- * must stay last so a look change can drop sprites by suffix). A turned
- * building (render/turn.js) adds `:t{turn}` after the art state (turn 0
- * adds nothing, so its keys are as they always were). A sick home
- * (sim/disease.js) is drawn with a sign of its own, so it has a key of its
- * own: `:sick`, after those.
- */
-export function buildingKey(b, variant, state, viewTurn = 0) {
-  const sick = b.house && b.house.pop > 0 && b.house.sick > 0;
-  return `b:${b.type}:${b.size}:${variant}:${state}${turnKey(artTurn(b, viewTurn))}${sick ? ':sick' : ''}`;
-}
-
 /** The turn a building's art is drawn at: its own turn plus the view's (view.js). */
 export function artTurn(b, viewTurn = 0) {
   return ((b.turn || 0) + viewTurn) & 3;
-}
-
-/** The sprite key part for a turn: `:t1`..`:t3`, nothing for turn 0. */
-export function turnKey(turn) {
-  return turn ? `:t${turn & 3}` : '';
 }
 
 /**
@@ -226,50 +126,6 @@ export function ghostOrder(items, t = 0, W = 0, H = 0) {
     return vx + vy;
   };
   return items.map((it, k) => [it, k, depth(it)]).sort((a, b) => a[2] - b[2] || a[1] - b[1]).map((e) => e[0]);
-}
-
-/**
- * Where a point of the hippodrome's track (U along its 15 tiles, v across,
- * as hippodromeArt.js draws it) is on the map, for a hippodrome whose main
- * section is `b`, turned as its sections are (render/turn.js turnUV for
- * each 5 x 5 section, laid out by sim/entities.js spanLayout). Also which
- * way +U looks on the screen at view turn `viewTurn` (1 right, -1 left), so
- * a chariot faces the way it runs. @returns [x, y, dir]
- */
-export function raceSpot(b, U, v, viewTurn = 0) {
-  const t = (b.turn || 0) & 3;
-  const o = spanOrigin(b.def, b.x, b.y, t);
-  const L = b.size * (b.def.span || 1);
-  const S = b.size;
-  // +U on the map, then on the screen (x - y) as the view sees it.
-  const [du, dv] = turnDir(1, 0, t + viewTurn);
-  const dir = du - dv > 0 ? 1 : -1;
-  if (t === 1) return [o.x + S - v, o.y + U, dir];
-  if (t === 2) return [o.x + L - U, o.y + S - v, dir];
-  if (t === 3) return [o.x + v, o.y + L - U, dir];
-  return [o.x + U, o.y + v, dir];
-}
-
-/**
- * Aqueduct connections of tile (x, y), bits 1=N 2=E 4=S 8=W: other aqueducts
- * or reservoirs; the same bits shifted up 4 mark the reservoirs (the channel
- * steps down to their rim, see aqueductSpec).
- */
-export function aqueductMaskAt(map, buildings, x, y) {
-  const what = (tx, ty) => {
-    if (!map.inBounds(tx, ty)) return 0;
-    const i = map.idx(tx, ty);
-    if (map.aqueduct[i]) return 1;
-    const b = buildings.get(map.building[i]);
-    return b && b.def.kind === 'reservoir' ? 2 : 0;
-  };
-  let mask = 0;
-  [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([dx, dy], k) => {
-    const w = what(x + dx, y + dy);
-    if (w) mask |= 1 << k;
-    if (w === 2) mask |= 16 << k;
-  });
-  return mask;
 }
 
 /** Pennant colors of the map gates: where people arrive, and where they leave. */
@@ -361,59 +217,6 @@ export function meadowHintLayer(tool) {
 export function waterHintOf(bits, layers) {
   for (let k = layers.length - 1; k >= 0; k--) if (bits & layers[k].bit) return k;
   return -1;
-}
-
-/** Does a market have anything on its stalls? */
-function hasStock(b) {
-  if (!b.stock) return false;
-  for (const key in b.stock) if (b.stock[key] > 0) return true;
-  return false;
-}
-
-/** Is a show on at this venue? (Same test as services.js: any booked performance.) */
-function showOn(b) {
-  const s = b.shows;
-  return !!s && (s.theater > 0 || s.amphitheater > 0 || s.colosseum > 0);
-}
-
-/** Neighbour offsets: edges N E S W, then corners NE SE SW NW. */
-const EDGE_NB = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-const CORNER_NB = [[1, -1], [1, 1], [-1, 1], [-1, -1]];
-
-/**
- * Which stronger ground borders tile (x, y), and on which edges/corners.
- * Only the strongest neighbouring type blends (two different ones at the
- * same tile are rare). @returns packed code, 0 = none.
- */
-export function blendCode(map, x, y) {
-  const own = BLEND_RANK[map.terrain[map.idx(x, y)]];
-  if (!own) return 0; // water (shorelines have their own art)
-  let best = -1;
-  let bestRank = own;
-  const look = (dx, dy) => {
-    const tx = x + dx;
-    const ty = y + dy;
-    if (!map.inBounds(tx, ty)) return -1;
-    return map.terrain[map.idx(tx, ty)];
-  };
-  for (const [dx, dy] of EDGE_NB.concat(CORNER_NB)) {
-    const t = look(dx, dy);
-    const r = BLEND_RANK[t] || 0;
-    if (r > bestRank) { best = t; bestRank = r; }
-  }
-  if (best < 0) return 0;
-  let edges = 0;
-  for (let s = 0; s < 4; s++) if (look(EDGE_NB[s][0], EDGE_NB[s][1]) === best) edges |= 1 << s;
-  let corners = 0;
-  for (let c = 0; c < 4; c++) {
-    // A corner only needs its own blob when neither edge next to it blends.
-    const e1 = 1 << c; // NE touches N(0)+E(1), SE: E(1)+S(2), SW: S(2)+W(3), NW: W(3)+N(0)
-    const e2 = 1 << ((c + 1) % 4);
-    if (edges & (e1 | e2)) continue;
-    if (look(CORNER_NB[c][0], CORNER_NB[c][1]) === best) corners |= 1 << c;
-  }
-  if (!edges && !corners) return 0;
-  return (best << 8) | (edges << 4) | corners;
 }
 
 /**
@@ -514,9 +317,6 @@ function coveredAt(strips, p) {
 
 /** How far past its tile's depth a bridge deck is drawn: after a ship under it (+0.003, +0.004), before a walker on it. */
 const BRIDGE_DEPTH = 0.006;
-/** From a ship's depth under a deck to the piece of it come out in front (mastClip): after the deck and the people on it. */
-const SHIP_IN_FRONT = 0.009;
-
 /**
  * A figure on a bridge tile: a ship (or boat) passes under the deck, drawn
  * just before it; anyone else walks on the deck, lifted to it and drawn
@@ -543,24 +343,14 @@ export function bridgeSpan(map, fx, fy, onWater, turn = 0) {
 /** A facing (N E S W, as the view sees it) as a step in the view's tiles. */
 const FACING = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
-/**
- * How far ahead of a carter (world px, at zoom 1) his cart reaches: a hand
- * cart's far end, or a farm wagon and its ox (walkerArt.js drawCart).
- */
-export function cartReach(originDef) {
-  return isWagon(originDef) ? 30 : 15;
-}
-
 export class Renderer {
   /** @param {HTMLCanvasElement} canvas */
   constructor(canvas) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false });
-    // #view's own context (Classic draws everything there); `ctx` is the
-    // one drawn on this frame: #view's, or the overlay's over a composed
-    // WebGL scene (useLayers). The overlay canvas is made with the first
-    // back end that composes.
-    this.mainCtx = this.ctx;
+    this.mainCtx = canvas.getContext('2d', { alpha: false });
+    // What is drawn on this frame: the overlay's context over the WebGL scene, or #view's own
+    // while there is no scene to lay it over (useLayers).
+    this.ctx = this.mainCtx;
     this.over = null;
     this.overCtx = null;
     this.overDirty = false;
@@ -568,11 +358,9 @@ export class Renderer {
     this.lastAlpha = 0;
     this.camera = new Camera();
     this.sprites = new SpriteCache();
-    // The sprites of buildings drawn as 3D models: never drawn, only read for what hides a figure
-    // (coverStrips) and where a sign stands, both in world px. Made at one world px a pixel
-    // whatever the zoom: at WebGL's closest zooms a farm's sprite at the zoom's scale was 3.5 MB.
+    // What hides a figure from a click (coverStrips): a box as high as each building's model, never
+    // drawn, at one world px a pixel whatever the zoom.
     this.coverSprites = new SpriteCache();
-    this.flatSprites = new Map(); // the flat footprints drawn for a frame when the sprite budget is spent (coverArt.js)
     this.effects = new Effects();
     this.game = null;
     this.overlay = overlayByKey('none');
@@ -607,8 +395,7 @@ export class Renderer {
     this.motionOn = true; // swaying trees, glints, construction animation (off with reduced motion)
     this.appear = new Map(); // building id -> time it was placed (rise-in animation)
     this.puffBudget = 0; // dust puffs allowed this frame (a demo city appears all at once)
-    this.spriteBudgetMs = 8; // ms per frame for drawing new sprites before borrowing another zoom level's
-    this.lookBudgetMs = 4; // the same while a new month or snow level is prepared (the old look shows meanwhile)
+    this.spriteBudgetMs = 8; // ms per frame for painting new sprites (bridges, roadblocks) before borrowing another zoom level's
     // The world around the city (Settings).
     this.dayNightOn = true;
     this.seasonsOn = true;
@@ -617,73 +404,36 @@ export class Renderer {
     this.weather = new Weather();
     this.sky = NOON; // light of the last frame (see lighting.js skyAt)
     this.pal = seasonPalette(null); // season palette of the last frame
-    this.palPrev = null; // last palette's key while the new look is prepared (its sprites are still drawn)
-    this.snowKey = ''; // snow suffix of building and rock sprite keys ('' = no snow)
-    this.snowPrev = null; // last snow suffix while the new one is prepared
-    this.lookHard = false; // next look change switches at once (set by attach)
+    this.snowKey = ''; // snow suffix of a bridge's sprite key ('' = no snow)
     this.fixedTime = null; // set 0..1 to freeze the time of day (screenshots, console)
     this.lastTicks = 0; // sim ticks seen last frame (weather runs on game time)
-    this.blendCodes = null; // per tile: packed edge-blend code, -1 = not computed yet
-    this.blendRev = -1;
     this.gates = []; // wall gate tiles in view this frame (they get torches at night)
     this.mapGates = []; // map entrance/exit gateways in view this frame (torches too)
-    // The last way each soldier, raider or ship moved on the map (unit id ->
-    // [dx, dy]): the sim keeps only which way it faces on the unturned
-    // screen, so a turned view works its facing out from this (unitFace).
-    this.headings = new Map();
-    // Who draws the scene (see the header): the Classic back end, unless
-    // setBackend() gave another. `be` is the one drawing this frame (the
-    // Classic one stands in while another cannot draw: a lost WebGL context).
-    this.canvasBackend = new CanvasBackend(this);
-    this.backend = this.canvasBackend;
-    this.be = this.canvasBackend;
-    // Where live art lands on its canvas, from screen device px: [0, 0] on
-    // the 2D canvas; the WebGL back end paints live art into cells of a
-    // texture and shifts it there (drawExtra's warehouse stock needs it).
-    this.liveOrigin = [0, 0];
+    // Who draws the scene (render3d/webglBackend.js), once the app has made it; null without WebGL.
+    this.backend = null;
     this.frameInfo = { tick: 0, selFort: 0, motion: true, pal: this.pal };
   }
 
-  /**
-   * Draw with another back end (render3d/webglBackend.js), or null for the
-   * Classic one. The one replaced is disposed.
-   */
+  /** Draw with back end `be` (render3d/webglBackend.js; null: none). The one replaced is disposed. */
   setBackend(be) {
-    const next = be || this.canvasBackend;
-    if (next === this.backend) return;
-    if (this.backend !== this.canvasBackend) {
+    if (be === this.backend) return;
+    if (this.backend) {
       if (this.backend.canvas && this.backend.canvas.parentNode) this.backend.canvas.remove();
       this.backend.dispose();
     }
-    if (!next.composes && this.over) {
-      // (Back to Classic: the overlay's full-size bitmap goes too; mountLayers makes it again.)
-      if (this.over.parentNode) this.over.remove();
-      this.over.width = 1;
-      this.over.height = 1;
-      this.over = null;
-      this.overCtx = null;
-      this.layered = null;
-    }
-    this.backend = next;
-    this.be = next.ready ? next : this.canvasBackend;
-    // Its zoom levels (WebGL has closer ones: config.js ZOOM_LEVELS_3D); a level the new one
-    // lacks becomes its closest.
-    this.camera.setLevels(next.zoomLevels || CONFIG.ZOOM_LEVELS);
-    if (next.composes) this.mountLayers(next);
+    this.backend = be;
+    if (be) this.mountLayers(be);
     this.useLayers(false);
   }
 
   /**
-   * The page's canvases for a back end that composes (WebGL): its own
+   * The page's canvases: the back end's own
    * canvas under #view, and a transparent 2D canvas between them for what
    * is drawn after the scene (weather, signs, previews, outlines). #view
    * stays on top and takes the input as it always did; while the WebGL
    * picture shows, it is see-through (opacity 0, which still takes clicks
    * and shows the cursor) and nothing is drawn on it. Neither canvas under
    * it takes pointer events, so input and picking are as before.
-   * Before, the WebGL picture was copied onto #view every frame: at a pixel
-   * ratio of 2 a full-screen copy, and the 2D passes over it, cost more
-   * than the drawing.
    */
   mountLayers(be) {
     const parent = this.canvas.parentNode;
@@ -703,10 +453,10 @@ export class Renderer {
   }
 
   /**
-   * Draw this frame on the composed layers (true: the WebGL canvas and the
-   * overlay show, #view is see-through and `ctx` is the overlay's) or on
-   * #view alone (Classic, or WebGL's context lost). Changes the page only
-   * when it changes.
+   * Draw this frame on the layers (true: the WebGL canvas and the overlay
+   * show, #view is see-through and `ctx` is the overlay's) or on #view alone
+   * (no game yet, no WebGL, or its context lost). Changes the page only when
+   * it changes.
    */
   useLayers(composed) {
     const on = composed && !!this.over;
@@ -714,7 +464,7 @@ export class Renderer {
     if (on === this.layered) return;
     this.layered = on;
     this.canvas.style.opacity = on ? '0' : '';
-    const gl = this.backend.canvas;
+    const gl = this.backend?.canvas;
     if (gl && gl.style) gl.style.visibility = on ? '' : 'hidden';
     if (this.over) {
       this.over.style.visibility = on ? '' : 'hidden';
@@ -756,7 +506,7 @@ export class Renderer {
       this.over.style.width = css[0];
       this.over.style.height = css[1];
     }
-    const gl = this.backend.canvas;
+    const gl = this.backend?.canvas;
     if (gl && gl.style) {
       gl.style.width = css[0];
       gl.style.height = css[1];
@@ -765,7 +515,7 @@ export class Renderer {
 
   /**
    * The picture as the player sees it, device px (x, y, w, h) of the view:
-   * #view's own pixels with Classic; with WebGL a frame drawn now, its
+   * a frame drawn now, the WebGL
    * canvas and the overlay over it composed into a scratch canvas. For the
    * smoke test's reads of the screen (the WebGL canvas keeps no picture
    * between frames, and #view is blank under it).
@@ -818,36 +568,6 @@ export class Renderer {
     return { wx: (vx - vy) * HALF_W, wy: (vx + vy) * HALF_H, vx, vy };
   }
 
-  /**
-   * Which way a soldier, raider or ship looks on the screen (1 right, -1
-   * left). Unturned it is the sim's own `u.facing`. Turned, the way it last
-   * looked on the map, seen from the view's side: the way it moved, or,
-   * standing with a foe to fight (`u.target`), toward the foe, as the sim
-   * turns it to strike. A heading that no longer agrees with `u.facing`
-   * (it turned to strike a building without moving) gives way to one that
-   * does.
-   */
-  unitFace(u, turn) {
-    const dx = u.x - u.px;
-    const dy = u.y - u.py;
-    let h = this.headings.get(u.id);
-    const foe = u.target ? this.game?.units.get(u.target) : null;
-    if (Math.abs(dx) + Math.abs(dy) > 1e-6) {
-      h = [dx, dy];
-      this.headings.set(u.id, h);
-    } else if (foe && Math.abs(foe.x - u.x) + Math.abs(foe.y - u.y) > 1e-6) {
-      // (A 1-bit facing cannot say which of two sides a foe is on once the view turns a quarter.)
-      h = [foe.x - u.x, foe.y - u.y];
-      this.headings.set(u.id, h);
-    }
-    if (!turn) return u.facing;
-    const f = u.facing < 0 ? -1 : 1;
-    if (!h || (Math.abs(h[0] - h[1]) > 0.01 && Math.sign(h[0] - h[1]) !== f)) h = [f, 0];
-    const [a, b] = viewDir(h[0], h[1], turn);
-    const s = a - b;
-    return Math.abs(s) > 0.01 ? Math.sign(s) : f;
-  }
-
   /** Point the renderer at a (new) game. */
   attach(game) {
     for (const u of this.unsub) u();
@@ -860,7 +580,6 @@ export class Renderer {
     this.flagSpots = [];
     this.flagDrag = null;
     this.selectedUnit = 0;
-    this.headings.clear();
     // (The 3D units' pass forgets the last game's figures and its fallen.)
     if (this.backend && this.backend.unitsReset) this.backend.unitsReset();
     // A new or loaded game opens unturned (a save's camera state turns it back, Camera.restore).
@@ -870,13 +589,8 @@ export class Renderer {
     this.effects = new Effects();
     this.ambient.reset(game.map.w, game.map.h);
     this.appear.clear();
-    this.blendCodes = null;
     this.lastTicks = game.time.totalTicks;
     this.weather.reset(); // a new or loaded game opens with clear skies (and no snow cover)
-    // A new or loaded game switches look at once: preparing it behind the
-    // last game's look would only delay the first picture of the new map.
-    this.finishLookChange();
-    this.lookHard = true;
     this.unsub.push(game.events.on('buildingAdded', (b) => {
       if (!this.motionOn) return;
       this.appear.set(b.id, this.time);
@@ -970,45 +684,37 @@ export class Renderer {
     const { camera: cam, game } = this;
     cam.smooth = this.motionOn;
     cam.update(dt);
-    // The back end drawing this frame (the Classic one while WebGL cannot),
-    // and the page's canvases for it: a back end that composes (WebGL) draws
-    // on its own canvas, and what follows the scene goes on the transparent
-    // canvas over it; Classic draws everything on #view (useLayers).
-    const be = game && this.backend.ready ? this.backend : this.canvasBackend;
-    const composed = !!be.composes;
-    this.useLayers(composed);
+    const be = this.backend;
+    const live = !!(game && be && be.ready);
+    this.useLayers(live);
     const ctx = this.ctx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (!composed) {
+    if (!live) {
       ctx.fillStyle = '#2a241c';
       ctx.fillRect(0, 0, cam.viewW, cam.viewH);
+      // (The GPU was reset: the browser gives the context back by itself, as a rule within a second.)
+      if (game && be) {
+        ctx.fillStyle = '#e8dcc0';
+        ctx.font = `${Math.round(16 * cam.dpr)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('The graphics were reset. The city comes back in a moment.', cam.viewW / 2, cam.viewH / 2);
+        this.stats.backend = 'lost';
+      }
+      return;
     }
-    if (!game) return;
     if (this.follow) this.followWalker(alpha);
     const k = cam.scale;
     const env = this.updateEnvironment(dt);
-    this.env = env; // (the WebGL back end's 3D ground reads the weather and the light from it)
+    this.env = env; // (the back end's ground reads the weather and the light from it)
     const pal = env.pal;
     // Sprites are drawn for the zoom LEVEL; while the zoom eases they are scaled a little.
-    const changing = this.palPrev !== null || this.snowPrev !== null;
-    const budget = changing ? Math.min(this.spriteBudgetMs, this.lookBudgetMs) : this.spriteBudgetMs;
-    this.sprites.beginFrame(cam.spriteScale, budget);
-    // (The models' cover sprites share the budget: a snow change redraws every one in view, at one
-    // world px a pixel, four times the pixels of the main cache's at 0.5x on a plain screen.)
-    this.coverSprites.beginFrame(1, budget);
-    this.be = be;
+    this.sprites.beginFrame(cam.spriteScale, this.spriteBudgetMs);
+    this.coverSprites.beginFrame(1, this.spriteBudgetMs);
     this.stats.backend = be.kind;
     be.begin();
-    // The WebGL back end may draw the ground itself, in 3D (render3d/ground/):
-    // then the ground's sprites (terrain, shores, roads, plazas, rubble,
-    // glints) are left out, and only what lies over the ground is told.
-    const ownGround = !!be.drawsGround;
-    // It may draw the trees and rocks too, as 3D models (render3d/flora/): their sprites are left out.
-    const ownFlora = !!be.drawsFlora;
     const { map } = game;
     const ov = this.overlay;
     const overlayOn = ov.key !== 'none';
-    const pp = this.palPrev; // last look, still drawn while the new one is prepared
 
     // --- visible tile range (view tiles; view.js) ---------------------------
     const vt = cam.turn & 3;
@@ -1035,19 +741,15 @@ export class Renderer {
     noteWalls(map, this.time);
     noteAqueducts(map, this.time);
     const motion = this.motionOn;
-    const glints = motion && cam.zoom >= 1 && env.sun > 0.5 && env.overcast < 0.5;
     const visibleBuildings = [];
     this.coverStrips = [];
     this.noRoadMarks = [];
-    const waterFrame = Math.floor(this.time * 2.5) % 4;
 
     const items = [];
     const seenBuildings = new Set();
     let tiles = 0;
 
-    const drawSpr = (spr, wx, wy) => be.ground(spr, wx, wy);
-
-    // --- pass 1: ground -----------------------------------------------------
+    // --- pass 1: tiles ------------------------------------------------------
     // Row by row of the view; (x, y) is the map tile seen at view tile (vx, vy).
     for (let vy = vy0; vy <= vy1; vy++) {
       for (let vx = vx0; vx <= vx1; vx++) {
@@ -1057,43 +759,9 @@ export class Renderer {
         const x = ax.ox + ax.xx * vx + ax.xy * vy;
         const y = ax.oy + ax.yx * vx + ax.yy * vy;
         const i = y * map.w + x;
-        const terr = map.terrain[i];
-        const variant = map.variant[i] & 3;
         const bid = map.building[i];
         if (wy <= groundBottom) {
           tiles++;
-          if (ownGround) {
-            // (The 3D ground has it all.)
-          } else if (terr === Terrain.WATER) {
-            drawSpr(this.sprites.get(`w${variant}.${waterFrame}`, () => waterTileSpec(variant, waterFrame)), wx, wy);
-            const mask = rotMask(this.shoreMask(x, y), vt);
-            if (mask) drawSpr(this.sprites.get(`sh${mask}`, () => shoreSpec(mask)), wx, wy);
-            if (glints && !mask && (Math.imul(i, 2654435761) >>> 0) % 6 === 0) {
-              // Sun glints: brief flashes at a fixed spot per tile.
-              const h = (Math.imul(i, 40503) >>> 0) % 997;
-              const a = Math.sin(this.time * 2.1 + h);
-              if (a > 0.82) {
-                const gx = (wx + ((h % 30) - 15) - cam.x) * k;
-                const gy = (wy + HALF_H + (((h >> 3) % 12) - 6) - cam.y) * k;
-                be.groundLive((c) => drawGlint(c, gx, gy, k, (a - 0.82) * 4.5), [gx - 3 * k, gy - 2 * k, gx + 3 * k, gy + 2 * k]);
-              }
-            }
-          } else {
-            const gv = map.variant[i] & 7;
-            // Where a different kind of ground borders this tile, the sprite
-            // has a soft edge painted in (one draw either way; see groundBlendSpec).
-            const code = bid ? 0 : rotBlend(this.blendAt(i, x, y), vt);
-            if (code > 0) drawSpr(this.sprites.get(`g${terr}.${gv}.${code}~${pal.key}`, () => groundBlendSpec(terr, gv, code, pal), pp === null ? null : `g${terr}.${gv}.${code}~${pp}`), wx, wy);
-            else drawSpr(this.sprites.get(`g${terr}.${gv}~${pal.key}`, () => groundTileSpec(terr, gv, pal), pp === null ? null : `g${terr}.${gv}~${pp}`), wx, wy);
-          }
-          const road = ownGround ? Road.NONE : map.road[i];
-          if (road === Road.ROAD) {
-            const mask = rotMask(this.roadMask(x, y), vt);
-            drawSpr(this.sprites.get(`r${mask}.${variant}`, () => roadSpec(mask, variant)), wx, wy);
-          } else if (road === Road.PLAZA) {
-            drawSpr(this.sprites.get(`pz${variant & 1}`, () => plazaSpec(variant & 1)), wx, wy);
-          }
-          if (map.rubble[i] && !bid && !ownGround) drawSpr(this.sprites.get(`rb${variant}`, () => rubbleSpec(variant)), wx, wy);
           if (overlayOn && ov.tile) {
             const c = ov.tile(game, i);
             if (c) be.groundFill(wx, wy, c);
@@ -1110,31 +778,16 @@ export class Renderer {
               visibleBuildings.push(b);
             }
           }
-        } else if (terr === Terrain.TREES && !map.road[i] && !ownFlora) {
-          // Wind: 5 cached sway frames; the phase rolls across the map in gusts.
-          const tv = map.variant[i] & 7;
-          const sway = motion ? Math.round(Math.sin(this.time * 1.7 - (x * 0.45 + y * 0.25)) * 2) : 0;
-          items.push({ d: depth - 0.01, kind: K_STRIP, spr: this.sprites.get(`t${tv}.${sway}~${pal.key}`, () => treesSpec(tv, sway, pal), pp === null ? null : `t${tv}.${sway}~${pp}`), wx, wy, full: true });
-        } else if (terr === Terrain.ROCK && !ownFlora) {
-          items.push({ d: depth - 0.01, kind: K_STRIP, spr: this.sprites.get(`k${variant}${this.snowKey}`, () => rocksSpec(variant, pal.snow), this.snowPrev === null ? null : `k${variant}${this.snowPrev}`), wx, wy, full: true });
         }
-        if (map.wall[i] && be.hasModel?.('wall')) {
-          // The WebGL back end draws walls, gates and their towers as 3D models (render3d/walls/
-          // wallGame.js); a sprite as tall as the model is kept, not drawn, for clicks (coverDepthAt).
+        if (map.wall[i]) {
+          // Walls, gates and their towers (render3d/walls/wallGame.js); a box as tall as the model is
+          // kept, not drawn, for clicks (coverDepthAt).
           if (map.wall[i] === 2) this.gates.push(i);
-          const w3 = wallModelPlace(this, x, y, i, vx, vy);
-          be.model(w3.b, w3.place);
-          this.coverStrips.push({ d: depth, kind: K_STRIP, spr: this.coverSprites.get(wallCoverKey(w3.piece), () => wallCoverSpec(w3.piece)), wx, wy, full: true });
-        } else if (map.wall[i]) {
-          const gate = map.wall[i] === 2;
-          if (gate) this.gates.push(i);
-          let mask = this.wallMask(x, y);
-          // A gate with no wall beside it spans across its road.
-          if (gate && !mask) mask = map.hasRoad(x, y - 1) || map.hasRoad(x, y + 1) ? 10 : 5;
-          mask = rotMask(mask, vt);
-          const hp = wallHpOf(game, i);
-          const damaged = hp.hp < hp.max * 0.5;
-          items.push({ d: depth, kind: K_STRIP, spr: this.sprites.get(`wl${mask}.${gate ? 1 : 0}.${damaged ? 1 : 0}`, () => wallSpec(mask, gate, damaged)), wx, wy, full: true });
+          if (be.hasModel('wall')) {
+            const w3 = wallModelPlace(this, x, y, i, vx, vy);
+            be.model(w3.b, w3.place);
+            this.coverStrips.push({ d: depth, kind: K_STRIP, spr: this.coverSprites.get(wallCoverKey(w3.piece), () => wallCoverSpec(w3.piece)), wx, wy, full: true });
+          }
         }
         if (map.roadblock[i]) {
           const axis = viewAxis(map.hasRoad(x + 1, y) || map.hasRoad(x - 1, y) ? 'u' : 'v', vt);
@@ -1152,7 +805,7 @@ export class Renderer {
           if (low) spr = this.sprites.get(`brl${axis}${h0}.${hm}.${h1}`, () => lowBridgeSpec(axis, h0, hm, h1));
           else {
             const key = `br${axis}${h0}.${hm}.${h1}${abut ? 'a' : ''}${open ? `o${open}` : ''}`;
-            spr = this.sprites.get(`${key}${this.snowKey}`, () => bridgeSpec(axis, h0, hm, h1, abut, pal.snow, open), this.snowPrev === null ? null : `${key}${this.snowPrev}`);
+            spr = this.sprites.get(`${key}${this.snowKey}`, () => bridgeSpec(axis, h0, hm, h1, abut, pal.snow, open));
           }
           items.push({ d: depth + BRIDGE_DEPTH, kind: K_STRIP, spr, wx, wy, full: true });
         } else if (map.road[i]) {
@@ -1161,19 +814,14 @@ export class Renderer {
           for (const f of bridgeFeet(map, x, y)) {
             const { axis, sign } = footLook(f, vt);
             const key = `brf${axis}${sign > 0 ? '+' : '-'}${f.h}`;
-            const spr = this.sprites.get(`${key}${this.snowKey}`, () => bridgeFootSpec(axis, sign, f.h, pal.snow), this.snowPrev === null ? null : `${key}${this.snowPrev}`);
+            const spr = this.sprites.get(`${key}${this.snowKey}`, () => bridgeFootSpec(axis, sign, f.h, pal.snow));
             items.push({ d: depth + BRIDGE_DEPTH, kind: K_STRIP, spr, wx, wy, full: true });
           }
         }
-        if (map.aqueduct[i] && be.hasModel?.('aqueduct')) {
-          // The WebGL back end draws aqueducts as 3D models (render3d/aqueducts/aqueductGame.js).
+        if (map.aqueduct[i] && be.hasModel('aqueduct')) {
+          // (render3d/aqueducts/aqueductGame.js).
           const a3 = aqueductModelPlace(this, x, y, i, vx, vy);
           be.model(a3.b, a3.place);
-        } else if (map.aqueduct[i]) {
-          const mask = rotNibbles(this.aqueductMask(x, y), vt);
-          const filled = map.aqueduct[i] === 2;
-          const overRoad = map.road[i] ? 1 : 0; // a bridge over the road
-          items.push({ d: depth, kind: K_STRIP, spr: this.sprites.get(`aq${mask}.${filled ? 1 : 0}.${overRoad}`, () => aqueductSpec(mask, filled, !!overRoad)), wx, wy, full: true });
         }
         if (game.fires.size && game.fires.has(i)) {
           items.push({ d: depth + 0.002, kind: K_FIRE, wx, wy: wy + HALF_H, seed: i });
@@ -1183,20 +831,18 @@ export class Renderer {
     }
 
     // --- building shadows (on the ground, under every object) --------------
+    // (Painted only where the sun casts no real ones: the ground at Low or Plain, be.modelShadows.)
     // Sun shadows fade at night and under a cloudy sky.
     const shadowA = env.sun * (1 - env.overcast * 0.75);
-    // (A building with a 3D model casts its own shadow on the 3D ground: be.modelShadows.)
-    if (!overlayOn && shadowA > 0.03) {
-      for (const b of visibleBuildings) if (!(be.modelShadows && be.hasModel(b.type, b))) this.drawBuildingShadow(b, shadowA);
+    if (!overlayOn && shadowA > 0.03 && !be.modelShadows) {
+      for (const b of visibleBuildings) this.drawBuildingShadow(b, shadowA);
     }
 
     // --- walkers ------------------------------------------------------------
     this.walkerSpots = [];
-    // (The WebGL back end drawing the buildings as models draws the walkers as 3D people,
-    // render3d/walkers/: those are handed to it, not drawn as sprites. Their items are kept
-    // here for the night's lanterns and the selected one's ring.)
-    (this.walkers3d ||= []).length = 0;
-    const w3 = !!be.drawsWalkers;
+    // (Drawn by the back end as 3D people, render3d/walkers/. Their items are kept here for the
+    // night's lanterns and the selected one's ring.)
+    this.walkers3d.length = 0;
     for (const w of game.walkers.values()) {
       if (overlayOn && ov.walkers && !ov.walkers.includes(w.type)) continue;
       if (!walkerMayShow(w, vt, map.w, map.h, x0w, x1w, y0w, vr.y + vr.h + 30)) continue;
@@ -1206,42 +852,30 @@ export class Renderer {
       if (wx < x0w || wx > x1w || wy < y0w || wy > vr.y + vr.h + 30) continue;
       // Its step on the screen: the map step turned with the view.
       const [sdx, sdy] = viewDir(w.tx - w.x, w.ty - w.y, vt);
-      const ddx = sdx - sdy;
-      const ddy = sdx + sdy;
       // Standing still it faces the way it last stepped (directions N E S W, turned with the view).
       const last = w.lastDir >= 0 ? (w.lastDir + vt) & 3 : -1;
       const stride = w.walked + (w.moving ? alpha * w.speed : 0); // tiles walked, for the leg animation
       // A cart's look depends on who sent it (a farm's wagon, a warehouse's single lot).
       const origin = w.type === 'cart' ? game.buildings.get(w.origin)?.def || null : null;
-      let dirX = ddx === 0 ? (last === 1 || last === 0 ? 1 : -1) : Math.sign(ddx);
-      // A prefect putting out a fire faces it and throws his water at it:
-      // `aim` is the burning tile's middle from his feet, in world px.
-      let aim = null;
+      // A prefect putting out a fire faces it and throws his water at it: `aimTiles` from his feet.
       let aimTiles = null;
       if (w.state === 'extinguish' && w.fireTile !== undefined && game.fires.has(w.fireTile)) {
         const [fdx, fdy] = viewDir(map.xOf(w.fireTile) - w.x, map.yOf(w.fireTile) - w.y, vt);
-        if (fdx !== fdy) dirX = Math.sign(fdx - fdy);
-        aim = { x: (fdx - fdy) * HALF_W, y: (fdx + fdy) * HALF_H };
         aimTiles = [fdx, fdy];
       }
-      // A carter's cart (and a wagon's ox) is drawn ahead of him and is most
-      // of what the eye sees: clicks on it pick the carter (cartReach).
       // (Its depth goes with the spot: a click asks what was drawn over it, coverDepthAt.)
       const d = span.d ?? fd + 0.003;
-      if (w3 && this.walker3d(w, be, Object.assign(this.walkerAt, { fx, fy, lift: span.lift, stride, vt, W: map.w, H: map.h, aim: aimTiles }), origin, sdx, sdy, last, wx, wy, d)) {
-        const it = { d, kind: K_WALKER, w, wx, wy, stride, origin, dirX, dirY: Math.sign(ddy), aim, clipY: null };
-        this.walkers3d.push(it);
-        // (Its figure is the GPU's; the ring at the feet of the selected one is still painted.)
-        if (w.id === this.selectedWalker) items.push({ ...it, ringOnly: true });
+      const it = { d, kind: K_WALKER, w, wx, wy, stride };
+      if (w.kind === 'ship') {
+        // A boat or merchant ship: the back end's ships take it from the items (render3d/ships/pass.js).
+        this.walkerSpots.push({ id: w.id, wx, wy, d, ship: true });
+        items.push(it);
         continue;
       }
-      this.walkerSpots.push({ id: w.id, wx, wy, d, ship: w.kind === 'ship', ahead: w.type === 'cart' ? dirX * cartReach(origin) : 0 });
-      // A ship under a bridge's deck is cut off at its far parapet, and
-      // coming out in front is drawn in two pieces (mastClip).
-      const cut = w.kind === 'ship' && span.d !== undefined ? mastClip(map, fx, fy, vt) : null;
-      const it = { d, kind: K_WALKER, w, wx, wy, stride, origin, dirX, dirY: Math.sign(ddy), aim, clipY: null };
-      if (!cut) items.push(it);
-      else for (const c of cut) items.push({ ...it, d: c.front ? d + SHIP_IN_FRONT : d, clipY: c.region, front: c.front });
+      if (!this.walker3d(w, be, Object.assign(this.walkerAt, { fx, fy, lift: span.lift, stride, vt, W: map.w, H: map.h, aim: aimTiles }), origin, sdx, sdy, last, wx, wy, d)) continue;
+      this.walkers3d.push(it);
+      // (Its figure is the GPU's; the ring at the feet of the selected one is painted.)
+      if (w.id === this.selectedWalker) items.push({ ...it, ringOnly: true });
     }
 
     // --- soldiers, raiders, missiles, rally flags ---------------------------
@@ -1249,12 +883,10 @@ export class Renderer {
     const inView = (wx, wy) => wx >= x0w && wx <= x1w && wy >= y0w && wy <= vr.y + vr.h + 40;
     this.shipSpots = [];
     this.unitSpots = [];
-    // (The WebGL back end drawing the buildings as models draws the land units as 3D figures,
-    // render3d/units/: those are handed to it; their item keeps the ring, the health bar and the torch.)
-    const u3 = !!be.drawsUnits;
-    (this.units3d ||= []).length = 0;
+    // (Drawn by the back end as 3D figures, render3d/units/: their item keeps the ring, the health bar and the torch.)
+    this.units3d.length = 0;
     const selFortNow = this.selectedId && game.buildings.get(this.selectedId)?.def.kind === 'fort' ? this.selectedId : 0;
-    if (u3) be.unitsFrame(tick + alpha, game.units.values(), { vt, W: map.w, H: map.h, x0: x0w, x1: x1w, y0: y0w, y1: vr.y + vr.h + 40 });
+    be.unitsFrame(tick + alpha, game.units.values(), { vt, W: map.w, H: map.h, x0: x0w, x1: x1w, y0: y0w, y1: vr.y + vr.h + 40 });
     for (const u of game.units.values()) {
       const fx = u.px + (u.x - u.px) * alpha;
       const fy = u.py + (u.y - u.py) * alpha;
@@ -1266,27 +898,22 @@ export class Renderer {
       const wy = (ux + uy) * HALF_H - span.lift;
       // u.walked already includes this tick's step; the drawing is (1 - alpha) of it behind.
       const stride = u.walked - (1 - alpha) * Math.hypot(u.x - u.px, u.y - u.py);
-      const face = this.unitFace(u, vt); // (before the view test: it keeps the heading of units out of view too)
       if (!inView(wx, wy) && !(naval && inView(wx, wy - 60))) continue;
       const d = this.yardDepth(u, fx, fy) ?? span.d ?? ux + uy + 0.004;
-      if (u3 && !naval && this.unit3d(u, be, fx, fy, span.lift, stride, vt)) {
-        const it = { d, kind: K_UNIT, u, wx, wy, stride, face, clipY: null, marks: be.unitTop(u) };
-        // (Its item paints only a ring or a health bar: queued only then, so a battle of 3D units takes no
-        // cell of the live art each; the night's torches read the kept list.)
-        this.units3d.push(it);
-        it.queued = u.hp < u.maxHp || u.id === this.selectedUnit || (selFortNow !== 0 && u.fort === selFortNow);
-        if (it.queued) items.push(it);
-        this.unitSpots.push({ id: u.id, wx, wy, d });
+      if (naval) {
+        // (The back end's ships take it: render3d/ships/pass.js.)
+        items.push({ d, kind: K_UNIT, u, wx, wy, stride });
+        this.shipSpots.push({ id: u.id, wx, wy });
         continue;
       }
-      const cut = naval && span.d !== undefined ? mastClip(map, fx, fy, vt) : null; // (a ship under a deck, as a walker's)
-      if (!cut) items.push({ d, kind: K_UNIT, u, wx, wy, stride, face, clipY: null });
-      else for (const c of cut) items.push({ d: c.front ? d + SHIP_IN_FRONT : d, kind: K_UNIT, u, wx, wy, stride, face, clipY: c.region, front: c.front });
-      if (naval) this.shipSpots.push({ id: u.id, wx, wy });
-      else this.unitSpots.push({ id: u.id, wx, wy, d });
-    }
-    if (this.headings.size > game.units.size + 64) {
-      for (const id of this.headings.keys()) if (!game.units.has(id)) this.headings.delete(id);
+      if (!this.unit3d(u, be, fx, fy, span.lift, stride, vt)) continue;
+      const it = { d, kind: K_UNIT, u, wx, wy, stride, marks: be.unitTop(u) };
+      // (Its item paints only a ring or a health bar: queued only then, so a battle takes no cell of
+      // the live art each; the night's torches read the kept list.)
+      this.units3d.push(it);
+      it.queued = u.hp < u.maxHp || u.id === this.selectedUnit || (selFortNow !== 0 && u.fort === selFortNow);
+      if (it.queued) items.push(it);
+      this.unitSpots.push({ id: u.id, wx, wy, d });
     }
     for (const p of game.projectiles) {
       const [px, py] = toView(p.x, p.y, vt, map.w, map.h);
@@ -1333,12 +960,8 @@ export class Renderer {
     // A building being placed that the back end draws as a 3D model: its ghost is that model.
     this.placeGhostModels(be);
 
-    // What lies over the scene and under the night: particles, gulls, cloud
-    // shade and birds, then the night's tint with its pools and glows of
-    // light. Classic paints them on its canvas after the scene (below); a
-    // back end that composes (WebGL) draws them itself, in that order, so
-    // the night darkens them as on the 2D canvas and nothing of the scene
-    // is ever copied (be.post).
+    // What lies over the scene and under the night: particles, gulls, cloud shade and birds, then
+    // the night's tint with its pools and glows of light, drawn by the back end in that order (be.post).
     this.effects.update(dt);
     if (this.ambientOn) {
       // Cloud shade needs sunshine; birds stay home at night and in the rain.
@@ -1355,44 +978,30 @@ export class Renderer {
     this.stats.lights = !overlayOn && env.lamps > 0.01 ? this.lights.nPools + this.lights.nGlows : 0;
     // (Not with reduced motion: no falling particles and no lightning flashes.)
     const weather = this.weatherOn && motion && (env.rain > 0.01 || env.snow > 0.01 || this.weather.flash > 0.01 || this.weather.drops.length || this.weather.flakes.length);
-    if (composed) {
-      be.post({
-        particles: this.effects.particles,
-        gulls: this.fishingSpots(motion),
-        puffs: this.ambientOn ? this.ambient.puffs(cam, vr) : [],
-        flocks: this.ambientOn ? this.ambient.flocks : [],
-        night: night ? { tint, lights: this.lights } : null,
-        flash: weather ? this.weather.flashAlpha() : 0,
-      });
-    }
+    be.post({
+      particles: this.effects.particles,
+      gulls: this.fishingSpots(motion),
+      puffs: this.ambientOn ? this.ambient.puffs(cam, vr) : [],
+      flocks: this.ambientOn ? this.ambient.flocks : [],
+      night: night ? { tint, lights: this.lights } : null,
+      flash: weather ? this.weather.flashAlpha() : 0,
+    });
 
-    // The scene is whole (WebGL: drawn now, on its own canvas).
+    // The scene is whole: drawn now, on the back end's own canvas.
     const tPresent = performance.now();
     this.stats.copyMs = null;
     this.stats.gpuMs = null;
     be.present();
     const tScene = performance.now();
-    // Stage times for the performance readout (render/perf.js). Classic draws as it collects: its draw is in `collect`.
+    // Stage times for the performance readout (render/perf.js).
     this.stats.collectMs = tPresent - t0;
     this.stats.drawMs = Math.max(0, tScene - tPresent - (this.stats.copyMs || 0));
-    // The 2D layers over a composed scene: drawn only when there is something to draw.
-    if (composed) this.clearOverlay(weather);
-
-    if (!composed) {
-      // --- particles (dust, smoke), under the night and the weather --------
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      this.effects.draw(ctx, cam);
-      // --- gulls over the fishing grounds (where wharves' boats go) --------
-      this.drawFishingGrounds(motion);
-      // --- ambient: cloud shadows and birds over the city ------------------
-      if (this.ambientOn) this.ambient.draw(ctx, cam, vr, this.time);
-      // --- night and cloud cover: tint the scene, then light it up ---------
-      if (night) this.lights.apply(ctx, cam.viewW, cam.viewH, env);
-    }
+    // The 2D layers over the scene: drawn only when there is something to draw.
+    this.clearOverlay(weather);
 
     // --- rain, snow, lightning ---------------------------------------------
-    // (A composed scene has had the flash added already: it brightens the scene, not the overlay.)
-    if (weather) this.weather.draw(ctx, cam.viewW, cam.viewH, cam.dpr, dt, this.time, !composed);
+    // (The flash is the scene's: be.post.)
+    if (weather) this.weather.draw(ctx, cam.viewW, cam.viewH, cam.dpr, dt, this.time, false);
 
     // --- no-road signs: over the night and the weather, so always readable --
     this.drawNoRoadMarks();
@@ -1427,10 +1036,6 @@ export class Renderer {
     this.stats.tiles = tiles;
     this.stats.objects = items.length;
     this.stats.borrowed = this.sprites.borrowed;
-    this.stats.pending = this.sprites.pending + this.coverSprites.pending;
-    // Every sprite of the new look is ready: drop the old look, so the next
-    // frame shows the new one whole.
-    if (this.sprites.pending + this.coverSprites.pending === 0) this.finishLookChange();
     const tEnd = performance.now();
     this.stats.overlayMs = tEnd - tScene;
     this.stats.ms = tEnd - t0;
@@ -1461,24 +1066,15 @@ export class Renderer {
       w.flash = 0;
       w.clearCover();
     }
-    // Season and snow cover: a new month or a new snow level brings new
-    // ground/tree art (and snow on roofs). The old sprites stand in until the
-    // new ones are drawn (a few frames at most), then they are dropped.
+    // Season and snow cover: the models and the ground take them from the weather; a bridge's sprite is
+    // painted again for a new snow level.
     const snowLevel = this.weatherOn && this.seasonsOn ? w.coverLevel : 0;
     const pal = seasonPalette(month, snowLevel);
-    const hard = this.lookHard; // first frame of a new game: no preparing
-    this.lookHard = false;
-    if (pal.key !== this.pal.key) {
-      const step = lookStep(this.pal.key, this.palPrev, pal.key, hard);
-      for (const k of step.drop) this.dropSuffix(`~${k}`);
-      this.palPrev = step.prev;
-      this.pal = pal;
-    }
+    this.pal = pal;
     const snowKey = snowLevel ? `~n${snowLevel}` : '';
     if (snowKey !== this.snowKey) {
-      const step = lookStep(this.snowKey, this.snowPrev, snowKey, hard);
-      for (const k of step.drop) if (k) this.dropSuffix(k); // '' = the snowless art, always kept
-      this.snowPrev = step.prev;
+      const old = this.snowKey;
+      if (old) this.sprites.invalidateWhere((key) => key.endsWith(old));
       this.snowKey = snowKey;
     }
     const on = this.weatherOn;
@@ -1498,53 +1094,9 @@ export class Renderer {
     };
   }
 
-  /** Forget sprites whose key ends with a suffix (an old season look or snow level). */
-  dropSuffix(suffix) {
-    this.sprites.invalidateWhere((key) => key.endsWith(suffix));
-    this.coverSprites.invalidateWhere((key) => key.endsWith(suffix));
-  }
-
-  /** The new look is fully drawn: drop the sprites of the old one. */
-  finishLookChange() {
-    if (this.palPrev !== null) {
-      this.dropSuffix(`~${this.palPrev}`);
-      this.palPrev = null;
-    }
-    if (this.snowPrev !== null) {
-      if (this.snowPrev) this.dropSuffix(this.snowPrev); // '' = the snowless art, kept
-      this.snowPrev = null;
-    }
-  }
-
-  /**
-   * Edge-blend code of a land tile: (ground type << 8) | (edges << 4) | corners,
-   * or 0 when no stronger ground borders it (see terrainArt.js blendSpec).
-   * Cached per tile until the map changes.
-   */
-  blendAt(i, x, y) {
-    const map = this.game.map;
-    const n = map.w * map.h;
-    if (!this.blendCodes || this.blendCodes.length !== n || this.blendRev !== map.revision) {
-      if (!this.blendCodes || this.blendCodes.length !== n) this.blendCodes = new Int32Array(n);
-      this.blendCodes.fill(-1);
-      this.blendRev = map.revision;
-    }
-    let c = this.blendCodes[i];
-    if (c < 0) {
-      c = blendCode(map, x, y);
-      this.blendCodes[i] = c;
-    }
-    return c;
-  }
-
-  /** Art variant of a building (houses get more looks than other buildings). */
-  artVariant(b) {
-    return b.house ? b.id % 8 : b.variant;
-  }
-
   /** Pools and glows of a model's lamps (modelLamps), fading in with the night as a building's do. */
   modelLampLights(b, lamps, tile, flick) {
-    const pts = this.be.modelLamps ? this.be.modelLamps(b, artTurn(b, this.viewTurn)) : [];
+    const pts = this.backend.modelLamps(b, artTurn(b, this.viewTurn));
     if (!pts.length) return;
     const k = this.camera.scale;
     const cam = this.camera;
@@ -1562,8 +1114,7 @@ export class Renderer {
   }
 
   /**
-   * Queue this frame's night lights: lit homes and public buildings (window
-   * glows, torches), wall gates, fires, and lanterns carried by walkers,
+   * Queue this frame's night lights: the buildings' own lamps, wall gates, fires, and lanterns carried by walkers,
    * soldiers, raiders and ships.
    */
   collectLights(visibleBuildings, items, env) {
@@ -1573,52 +1124,9 @@ export class Renderer {
     const tile = HALF_W * k; // half a tile's width in device px
     const t = this.time;
     const flick = (seed) => 0.84 + 0.09 * Math.sin(t * 9.1 + seed) + 0.07 * Math.sin(t * 23.7 + seed * 1.7);
-    const windowsToo = k >= 0.7; // window glows are lost when zoomed far out
-    const vt = this.viewTurn;
     if (lamps > 0.01) {
-      for (const b of visibleBuildings) {
-        // A 3D model's own lamps (render3d/models.js modelLamps: the granary's lanterns, the forum's by
-        // its door, a warehouse's at its gate), whatever its kind's windows do; with a model only, so
-        // Classic's night is as it was. Its sprite's windows and torches are not where the model's
-        // walls are: a model's lamps are its only lights.
-        if (this.be?.hasModel(b.type, b)) {
-          this.modelLampLights(b, lamps, tile, flick);
-          continue;
-        }
-        if (!isLit(b, lamps)) continue;
-        const variant = this.artVariant(b);
-        const state = artState(b, farmDormant(game, b));
-        const T = artTurn(b, vt);
-        const info = lightsOf(`${b.type}:${b.size}:${variant}:${state}${turnKey(T)}`, b.type, b.size, variant, state, T);
-        const foot = this.footAt(b.x, b.y, b.size);
-        const ox = (foot.wx - cam.x) * k;
-        const oy = (foot.wy - cam.y) * k;
-        // Each building fades in over a little while after its turn comes.
-        const on = b.house ? 0.1 + hash01(b.id, 7) * 0.5 : 0.05 + hash01(b.id, 7) * 0.2;
-        const a = Math.min(1, (lamps - on) / 0.15);
-        if (a <= 0) continue;
-        const bright = b.house ? 0.16 + b.house.tier * 0.015 : 0.4;
-        L.pool(ox + info.cx * k, oy + info.cy * k, tile * (0.9 + b.size * 0.75), a * bright);
-        if (windowsToo) {
-          const share = b.house ? 0.55 : 0.8;
-          for (let n = 0; n < info.windows.length; n++) {
-            if (hash01(b.id, n, 11) > share) continue;
-            const [x, y, r] = info.windows[n];
-            L.glow(ox + x * k, oy + y * k, r * k * 2.4, a * 0.8);
-          }
-          for (let n = 0; n < info.doors.length; n++) {
-            if (hash01(b.id, n, 12) > 0.5) continue;
-            const [x, y, r] = info.doors[n];
-            L.glow(ox + x * k, oy + y * k, r * k * 2.8, a * 0.5);
-          }
-        }
-        for (let n = 0; n < info.torches.length; n++) {
-          const [x, y] = info.torches[n];
-          const f = flick(b.id * 3 + n);
-          L.pool(ox + x * k, oy + (y + 10) * k, tile * 2, a * 0.5 * f, true);
-          L.glow(ox + x * k, oy + y * k, 7 * k * f, a * 0.95 * f, true);
-        }
-      }
+      // The lamps of the buildings in view (render3d/models.js modelLamps).
+      for (const b of visibleBuildings) if (this.backend.hasModel(b.type)) this.modelLampLights(b, lamps, tile, flick);
       // Torches on both sides of each wall gate.
       const map = game.map;
       for (const i of this.gates) {
@@ -1627,15 +1135,10 @@ export class Renderer {
         const sy = (c.y - cam.y) * k;
         const f = flick(i);
         L.pool(sx, sy, tile * 2.2, 0.6 * lamps * f, true);
-        if (this.be?.hasModel('wall')) {
-          // The 3D gatehouse's torches, on the face the view sees (render3d/walls/wallGame.js).
-          for (const [u, v, z] of gateTorchPoints(this, map.xOf(i), map.yOf(i))) {
-            L.glow(((u - v) * HALF_W - cam.x) * k, ((u + v) * HALF_H - z - cam.y) * k, 6 * k * f, 0.9 * lamps * f, true);
-          }
-          continue;
+        // The gatehouse's torches, on the face the view sees (render3d/walls/wallGame.js).
+        for (const [u, v, z] of gateTorchPoints(this, map.xOf(i), map.yOf(i))) {
+          L.glow(((u - v) * HALF_W - cam.x) * k, ((u + v) * HALF_H - z - cam.y) * k, 6 * k * f, 0.9 * lamps * f, true);
         }
-        L.glow(sx - 12 * k, sy - 20 * k, 6 * k * f, 0.9 * lamps * f, true);
-        L.glow(sx + 12 * k, sy - 20 * k, 6 * k * f, 0.9 * lamps * f, true);
       }
       // A torch on each pillar of the map entrance and exit gateways.
       for (const mg of this.mapGates) {
@@ -1645,13 +1148,12 @@ export class Renderer {
         L.pool(sx, sy, tile * 2.2, 0.55 * lamps * f, true);
         for (const side of [1, -1]) L.glow(sx + side * mg.ox * k, sy + (side * mg.oy - GATE_H - 2) * k, 5.5 * k * f, 0.9 * lamps * f, true);
       }
-      // Lanterns and torches on the move (the walkers drawn in 3D too).
-      for (const it of this.walkers3d.length || this.units3d.length ? items.concat(this.walkers3d, this.units3d.filter((q) => !q.queued)) : items) {
+      // Lanterns and torches on the move.
+      for (const it of items.concat(this.walkers3d, this.units3d.filter((q) => !q.queued))) {
         if (it.kind === K_WALKER && !it.ringOnly) {
           const w = it.w;
           const ship = w.type === 'ship';
           if (!ship && w.id % 3) continue;
-          if (it.clipY != null) continue; // a ship under a bridge's deck: its lantern is behind the stone
           const sx = (it.wx - cam.x) * k;
           const sy = (it.wy - cam.y) * k;
           L.pool(sx, sy, tile * (ship ? 2.4 : 1.2), (ship ? 0.6 : 0.4) * lamps);
@@ -1661,7 +1163,6 @@ export class Renderer {
         } else if (it.kind === K_UNIT) {
           const u = it.u;
           if (!it.lamp && (u.side === 'wild' || (u.side === 'enemy' ? u.id % 2 : u.id % 4))) continue; // (wolves carry no torch; every ship in 3D its stern lantern)
-          if (it.clipY != null) continue; // a ship under a bridge's deck
           const sx = (it.wx - cam.x) * k;
           const sy = (it.wy - cam.y) * k;
           const f = flick(u.id);
@@ -1689,97 +1190,78 @@ export class Renderer {
     }
   }
 
-  /**
-   * Draw a cached sprite with its anchor at world (wx, wy). A sprite made for
-   * another scale (a zoom still easing, or one borrowed from the previous
-   * zoom level) is stretched to fit.
-   */
+  /** Draw a cached sprite on the overlay with its anchor at world (wx, wy) (a roadblock's ghost). */
   blit(spr, wx, wy) {
     const r = spriteRect(spr, wx, wy, this.camera);
     if (r.exact) this.ctx.drawImage(spr.canvas, r.dx, r.dy);
     else this.ctx.drawImage(spr.canvas, r.dx, r.dy, r.dw, r.dh);
   }
 
-  /** Draw strip j of n (a vertical slice) of a building sprite; see blit() and items.js spriteRect. */
-  blitStrip(spr, wx, wy, j, n) {
-    const r = spriteRect(spr, wx, wy, this.camera, j, n);
-    if (r) this.ctx.drawImage(spr.canvas, r.sx, 0, r.sw, spr.h, r.dx, r.dy, r.dw, r.dh);
-  }
-
   /**
-   * Draw one sorted item that is painted live each frame (anything but a
-   * cached sprite: walkers, soldiers, ships, fires, missiles, standards,
-   * gateways, a building's live details, an overlay's columns) onto `ctx`
-   * in screen device px. The Classic back end gives the 2D canvas; the
-   * WebGL one a cell of its texture of live art (with `liveOrigin` set).
+   * Paint one sorted item that is painted anew each frame (fires, standards,
+   * gateways, an overlay's columns and flat footprints, the ring and health
+   * bar of a 3D figure) onto `ctx` in screen device px: the back end gives a
+   * cell of its texture of live art.
    */
   drawLive(ctx, it) {
     const cam = this.camera;
     const k = cam.scale;
     const { tick, selFort, motion, pal } = this.frameInfo;
+    const sx = (it.wx - cam.x) * k;
+    const sy = (it.wy - cam.y) * k;
     switch (it.kind) {
       case K_WALKER:
-        if (it.ringOnly) { this.drawWalkerRing(it, ctx); break; } // (a walker drawn in 3D: its ring alone)
-        if (it.w.id === this.selectedWalker && !it.front) this.drawWalkerRing(it, ctx); // (once for a ship in two pieces)
-        if (it.clipY != null) this.clipTo(it.clipY, ctx);
-        drawWalker(ctx, it.w, Math.round((it.wx - cam.x) * k), Math.round((it.wy - cam.y) * k), k, this.time, it.dirX, it.dirY, it.stride, it.origin, it.aim);
-        if (it.clipY != null) ctx.restore();
+        this.drawWalkerRing(it, ctx);
         break;
       case K_FIRE:
-        drawFlames(ctx, (it.wx - cam.x) * k, (it.wy - cam.y) * k, k, this.time, it.seed);
+        drawFlames(ctx, sx, sy, k, this.time, it.seed);
         break;
       case K_COLUMN:
         this.drawColumn(it, ctx);
         break;
-      case K_EXTRA:
-        this.drawExtra(it, ctx);
+      case K_FOOTPRINT:
+        this.fillDiamond(it.wx, it.wy, it.color, it.S, ctx);
         break;
       case K_UNIT:
-        // (A unit drawn in 3D: its ring and its health bar alone.)
-        if (it.marks !== undefined) { drawUnitMarks(ctx, it.u, Math.round((it.wx - cam.x) * k), Math.round((it.wy - cam.y) * k), k, tick, (selFort !== 0 && it.u.fort === selFort) || it.u.id === this.selectedUnit, it.marks); break; }
-        if (it.clipY != null) this.clipTo(it.clipY, ctx);
-        drawUnit(ctx, it.u, Math.round((it.wx - cam.x) * k), Math.round((it.wy - cam.y) * k), k, this.time, tick, (selFort !== 0 && (it.u.fort === selFort || it.u.station === selFort)) || it.u.id === this.selectedUnit, it.stride, it.face);
-        if (it.clipY != null) ctx.restore();
-        break;
-      case K_PROJ:
-        drawProjectile(ctx, it.p, (it.wx - cam.x) * k, (it.wy - cam.y) * k, k, it.vel[0], it.vel[1]);
+        drawUnitMarks(ctx, it.u, Math.round(sx), Math.round(sy), k, tick, (selFort !== 0 && it.u.fort === selFort) || it.u.id === this.selectedUnit, it.marks);
         break;
       case K_FLAG: {
         // The flag being dragged stays where it is, faded, until it is dropped.
         const dragged = this.flagDrag && this.flagDrag.id === it.id;
         if (dragged) ctx.globalAlpha = 0.35;
-        const fx = Math.round((it.wx - cam.x) * k);
-        const fy = Math.round((it.wy - cam.y) * k);
-        drawRallyFlag(ctx, fx, fy, k, it.color, this.time);
-        if (it.num) drawStandardNumber(ctx, fx, fy, k, it.num, cam.dpr);
+        drawRallyFlag(ctx, Math.round(sx), Math.round(sy), k, it.color, this.time);
+        if (it.num) drawStandardNumber(ctx, Math.round(sx), Math.round(sy), k, it.num, cam.dpr);
         if (dragged) ctx.globalAlpha = 1;
         break;
       }
       case K_GATE:
-        drawMapGate(ctx, Math.round((it.wx - cam.x) * k), Math.round((it.wy - cam.y) * k), k, it.ox * k, it.oy * k, it.color, motion ? this.time : 0, it.seed, it.part, pal.snow);
+        drawMapGate(ctx, Math.round(sx), Math.round(sy), k, it.ox * k, it.oy * k, it.color, motion ? this.time : 0, it.seed, it.part, pal.snow);
         break;
       default:
         break;
     }
   }
 
-  /** Queue a building's strips (or its overlay stand-in). */
+  /** Queue a building: its model, or in an overlay that hides it (and until the models are ready) its flat footprint. */
   collectBuilding(b, items, overlayOn) {
     const ov = this.overlay;
-    // Anchored at its footprint's top corner as the view sees it, its art turned with the view.
+    const be = this.backend;
+    // Anchored at its footprint's top corner as the view sees it, its model turned with the view.
     const foot = this.footAt(b.x, b.y, b.size);
-    const wx = foot.wx;
-    const wy = foot.wy;
-    const vt = this.viewTurn;
-    const T = artTurn(b, vt);
+    const { wx, wy } = foot;
     const depths = this.stripsFor(b);
     const front = Math.max(...depths);
-    if (overlayOn && ov.show && !ov.show(b)) {
-      if (lacksRoad(b)) this.noRoadMarks.push({ b, H: 0 });
-      if (b.house && b.house.pop > 0 && b.house.sick > 0) this.noRoadMarks.push({ b, H: 0, sick: true }); // (the overlays show it too)
-      // Flat footprint + optional info column.
-      const color = b.house ? 'rgba(214,190,140,0.9)' : 'rgba(150,145,135,0.85)';
-      items.push({ d: front - 0.5, kind: K_EXTRA, b, flat: color, wx, wy });
+    const hidden = overlayOn && ov.show && !ov.show(b);
+    const model = !hidden && be.hasModel(b.type);
+    const T = artTurn(b, this.viewTurn);
+    const place = { T, state: 0, snow: this.pal.snow, vx: foot.vx, vy: foot.vy, rise: 0 };
+    // How high it stands (world px; 0 flat, or its kit not built yet): where a sign floats, what it hides from a click.
+    const H = (model && be.modelCoverPx(b, place)) || 0;
+    if (lacksRoad(b)) this.noRoadMarks.push({ b, H });
+    if (b.house && b.house.pop > 0 && b.house.sick > 0) this.noRoadMarks.push({ b, H, sick: true }); // (the green sign: drawNoRoadMarks)
+    if (!model) items.push({ d: front - 0.5, kind: K_FOOTPRINT, S: b.size, color: b.house ? 'rgba(214,190,140,0.9)' : 'rgba(150,145,135,0.85)', wx, wy });
+    if (hidden) {
+      // The overlay's info column.
       let v = null;
       let tint = null; // the overlay's own column color
       if (ov.column) {
@@ -1793,72 +1275,24 @@ export class Renderer {
       }
       return;
     }
-    // A farm whose field the 3D ground draws: its sprite keeps only what stands up (buildingArt.js FARM_BARE).
-    const bareField = b.type.startsWith('farm_') && !!this.be?.drawsGround;
-    const state = artState(b, farmDormant(this.game, b)) + (bareField ? FARM_BARE : 0);
-    const variant = this.artVariant(b);
-    const key = buildingKey(b, variant, state, vt);
-    const sick = key.endsWith(':sick');
-    // `true`: live flags (the sprite has bare poles; drawExtra adds fluttering cloth).
-    const snow = this.pal.snow;
-    // A building the back end draws as a 3D model (render3d/models.js): its
-    // strips are not drawn, but they are still kept for clicks, so a figure
-    // behind it is hidden where its sprite would be (coverDepthAt).
-    // (`be` is missing on a renderer made without its constructor, as some tests do: no model then.)
-    const model = !!this.be?.hasModel(b.type, b);
-    const spec = () => buildingSpec(b.type, b.size, variant, state, true, snow, sick, T);
-    // (A model's sprite from the small cover cache, its look changed as the drawn ones are: the old
-    // one kept while the new one waits for the frame's budget.)
-    const was = this.snowPrev === null ? null : key + this.snowPrev;
-    let spr;
-    // (The model's own height, once its kit is built: a box that high over the footprint. Until then,
-    // for a frame, and for a back end that cannot say, the art's cover. Classic never takes this path.)
-    const coverPx = model ? this.be.modelCoverPx?.(b, { T, state, snow }) : undefined;
-    if (coverPx !== undefined && coverPx !== null) {
-      spr = this.coverSprites.get(modelCoverKey(b.size, coverPx), () => modelCoverSpec(b.size, coverPx));
-    } else if (model) {
-      spr = this.coverSprites.get(key + this.snowKey, spec, was);
-    } else {
-      // (Over the budget with nothing to borrow, a flat footprint rather than every building's sprite in one frame.)
-      spr = this.sprites.get(key + this.snowKey, spec, was, (sp) => flatSprite(this.flatSprites, sp));
-    }
-    if (lacksRoad(b)) this.noRoadMarks.push({ b, H: spr && spr.s ? spr.ay / spr.s : 0 });
-    if (sick) this.noRoadMarks.push({ b, H: spr && spr.s ? spr.ay / spr.s : 0, sick: true }); // (the green sign: drawNoRoadMarks)
-    const n = depths.length;
-    // Just built: rise out of the ground and fade in (half a second).
-    let alpha;
-    let rise = 0;
+    if (!model) return;
+    // Just built: rise out of the ground (half a second).
     const t0 = this.appear.get(b.id);
     if (t0 !== undefined) {
       const p = (this.time - t0) / 0.5;
       if (p >= 1) this.appear.delete(b.id);
-      else {
-        const e = 1 - (1 - p) ** 3; // ease out
-        alpha = Math.max(0.05, e);
-        rise = (1 - e) * 14;
-      }
+      else place.rise = (1 - p) ** 3 * 14; // ease out
     }
-    // (Each strip is kept for clicks too: coverDepthAt reads what it painted.)
-    if (b.size === 1) {
-      const it = { d: front, kind: K_STRIP, spr, wx, wy: wy + rise, full: true, alpha };
-      if (!model) items.push(it);
-      this.coverStrips.push(it);
-    } else {
-      for (let j = 0; j < n; j++) {
-        const it = { d: depths[j], kind: K_STRIP, spr, wx, wy: wy + rise, j, n, alpha };
-        if (!model) items.push(it);
-        this.coverStrips.push(it);
-      }
+    be.model(b, place);
+    if (H) {
+      // A box as high as the model, strip by strip, for clicks: coverDepthAt reads what it covers.
+      const spr = this.coverSprites.get(modelCoverKey(b.size, H), () => modelCoverSpec(b.size, H));
+      if (b.size === 1) this.coverStrips.push({ d: front, kind: K_STRIP, spr, wx, wy: wy + place.rise, full: true });
+      else depths.forEach((d, j) => this.coverStrips.push({ d, kind: K_STRIP, spr, wx, wy: wy + place.rise, j, n: depths.length }));
     }
-    if (model) this.be.model(b, { T, state, snow, vx: foot.vx, vy: foot.vy, rise });
-    const kind = b.def.kind;
-    // (A store drawn as a 3D model shows its stock itself: a granary in its portico, a warehouse in its court.)
-    if ((kind === 'warehouse' || kind === 'granary') && !model) {
-      items.push({ d: front + 0.0005, kind: K_EXTRA, b, wx, wy, stock: true });
-    }
-    if ((b.type === 'pottery_ws' || b.type === 'weapons_ws' || b.type === 'iron_mine') && b.efficiency > 0 && b.progress > 0 && Math.random() < 0.03 && !(model && b.type === 'iron_mine')) {
-      // Where the smoke leaves: the kiln's vent, the forge's flue, the bloomery's stack (buildingArt.js industry art), turned with the building.
-      const at = SMOKE_AT[b.type];
+    const at = SMOKE_AT[b.type];
+    if (at && b.efficiency > 0 && b.progress > 0 && Math.random() < 0.03) {
+      // Where the smoke leaves (the kiln's vent, the forge's flue), turned with the building.
       const [u, v] = turnUV(at[0], at[1], b.size, T);
       this.effects.smoke(wx + (u - v) * HALF_W, wy + (u + v) * HALF_H - at[2]);
     }
@@ -1866,58 +1300,11 @@ export class Renderer {
     if (b.house && b.house.pop > 0 && b.house.tier >= 4 && b.house.tier <= 12 && this.camera.zoom >= 1 && Math.random() < 0.0015) {
       this.effects.smoke(wx + (Math.random() - 0.5) * 8, wy + b.size * HALF_H - 14 - b.size * 10);
     }
-    // (A fountain drawn as a 3D model runs its own water: no sprite's spray over it.)
-    if (kind === 'fountain' && b.hasWater && b.efficiency > 0 && this.motionOn && !model) {
-      items.push({ d: front + 0.0006, kind: K_EXTRA, b, wx, wy, spray: true });
-    }
-    // Live details. Flag cloth always (the sprite only has the poles).
-    // (A model has no flag poles for the cloth: its sprite's would fly in the air beside it.)
-    const flags = model ? [] : flagsFor(b.type, b.size, T);
-    if (flags.length) items.push({ d: front + 0.0007, kind: K_EXTRA, b, wx, wy: wy + rise, flags });
-    if (this.camera.zoom < 0.75 || rise) return; // the rest is too small to see when zoomed out
-    if (kind === 'market' && b.efficiency > 0 && hasStock(b)) {
-      items.push({ d: front + 0.0004, kind: K_EXTRA, b, wx, wy, live: 'market' });
-    } else if (kind === 'venue' && b.def.venue === 'hippodrome') {
-      // (Drawn as a model with the units' pass on, the race is the back end's 3D chariots: render3d/models/venueShow.js.)
-      if (this.motionOn && b.shows && b.shows.hippodrome > 0 && b.efficiency > 0 && !(model && this.be.drawsUnits)) this.raceItems(b, items);
-    } else if (kind === 'venue' && model) {
-      // (A venue drawn as a model seats its own crowd: render3d/models/venues.js.)
-    } else if (kind === 'venue' && showOn(b)) {
-      items.push({ d: front + 0.0003, kind: K_EXTRA, b, wx, wy, live: 'crowd' });
-    } else if (b.type.startsWith('temple_')) {
-      // (A temple drawn as a model burns its own fire on its altar: the sprite's flame would hang beside it.)
-      if (!model) items.push({ d: front + 0.0004, kind: K_EXTRA, b, wx, wy, live: 'altar' });
-    } else if (b.type === 'weapons_ws' && b.efficiency > 0 && b.progress > 0 && this.motionOn && Math.random() < 0.035) {
+    if (b.type === 'weapons_ws' && b.efficiency > 0 && b.progress > 0 && this.motionOn && this.camera.zoom >= 0.75 && Math.random() < 0.035) {
       // The smith hammers: sparks fly from the hearth's front edge, under its hood.
       const [u, v] = turnUV(1.5875, 0.4125, b.size, T);
       this.effects.sparks(wx + (u - v) * HALF_W, wy + (u + v) * HALF_H - 7, 4 + Math.floor(Math.random() * 4));
     }
-  }
-
-  /** Neighbor road mask: 1=N 2=E 4=S 8=W */
-  roadMask(x, y) {
-    const m = this.game.map;
-    return (m.hasRoad(x, y - 1) ? 1 : 0) | (m.hasRoad(x + 1, y) ? 2 : 0) | (m.hasRoad(x, y + 1) ? 4 : 0) | (m.hasRoad(x - 1, y) ? 8 : 0);
-  }
-
-  /** Land neighbors of a water tile. */
-  shoreMask(x, y) {
-    const m = this.game.map;
-    const land = (tx, ty) => m.inBounds(tx, ty) && m.terrain[m.idx(tx, ty)] !== Terrain.WATER;
-    return (land(x, y - 1) ? 1 : 0) | (land(x + 1, y) ? 2 : 0) | (land(x, y + 1) ? 4 : 0) | (land(x - 1, y) ? 8 : 0);
-  }
-
-  /** Wall connections: other walls/gates or watchtowers. 1=N 2=E 4=S 8=W */
-  wallMask(x, y) {
-    const { map, buildings } = this.game;
-    const conn = (tx, ty) => {
-      if (!map.inBounds(tx, ty)) return false;
-      const i = map.idx(tx, ty);
-      if (map.wall[i]) return true;
-      const b = map.building[i] ? buildings.get(map.building[i]) : null;
-      return !!b && b.def.kind === 'tower';
-    };
-    return (conn(x, y - 1) ? 1 : 0) | (conn(x + 1, y) ? 2 : 0) | (conn(x, y + 1) ? 4 : 0) | (conn(x - 1, y) ? 8 : 0);
   }
 
   /**
@@ -2023,22 +1410,6 @@ export class Renderer {
     return best;
   }
 
-  /**
-   * Draw only inside the world polygon `pts` until the caller's
-   * ctx.restore(): a piece of a ship under a bridge's deck
-   * (bridgeProfile.js mastClip). On whole device px, so two pieces that
-   * share an edge leave no seam between them.
-   */
-  clipTo(pts, ctx = this.ctx) {
-    const cam = this.camera;
-    const k = cam.scale;
-    ctx.save();
-    ctx.beginPath();
-    for (const p of pts) ctx.lineTo(Math.round((p.x - cam.x) * k), Math.round((p.y - cam.y) * k));
-    ctx.closePath();
-    ctx.clip();
-  }
-
   /** Dashed line from a deployed fort to its standard. */
   drawRallyLine(b) {
     const { ctx, camera: cam } = this;
@@ -2067,7 +1438,8 @@ export class Renderer {
    * never darkened (flat farms and plazas stay bright).
    */
   drawBuildingShadow(b, strength = 1) {
-    const L = shadowLength(b) * 1.25;
+    const H = this.backend.hasModel(b.type) ? this.backend.modelCoverPx(b, { T: artTurn(b, this.viewTurn), state: 0, snow: 0 }) || 0 : 0;
+    const L = Math.min(1.4, H / 60); // (tiles, by how high its model stands)
     if (L <= 0.03) return;
     const cam = this.camera;
     const k = cam.scale;
@@ -2079,7 +1451,7 @@ export class Renderer {
       const dv = len * 0.4;
       // (Star-shaped from its last point, the footprint's front corner, as back ends' fill() asks.)
       const pts = [pt(S, 0), pt(S + len, dv), pt(S + len, S + dv), pt(len, S + dv), pt(0, S), pt(S, S)];
-      this.be.fill(pts, `rgba(16,22,10,${(alpha * strength).toFixed(3)})`);
+      this.backend.fill(pts, `rgba(16,22,10,${(alpha * strength).toFixed(3)})`);
     }
   }
 
@@ -2251,15 +1623,6 @@ export class Renderer {
     }
   }
 
-  /**
-   * Aqueduct connections (bits 1=N 2=E 4=S 8=W): other aqueducts or
-   * reservoirs; the same bits shifted up 4 mark the reservoirs (the channel
-   * steps down to their rim, see aqueductSpec).
-   */
-  aqueductMask(x, y) {
-    return aqueductMaskAt(this.game.map, this.game.buildings, x, y);
-  }
-
   /** Fill a tile diamond (world coords of its top corner) with a color. */
   fillDiamond(wx, wy, color, S = 1, ctx = this.ctx) {
     const cam = this.camera;
@@ -2315,60 +1678,6 @@ export class Renderer {
     ctx.fill();
   }
 
-  /** Flat overlay footprints, stock displays, fountain spray and other live details. */
-  /**
-   * Races at the hippodrome (looks only): three chariots lapping the spina.
-   * Each is drawn just after the strip of its section's sprite that holds
-   * it (a strip is a screen column, drawn at its front tile's depth), so the
-   * track does not paint over it.
-   * Track coordinates as in hippodromeArt.js (U along the 15 tiles, v across),
-   * laid on the map the way the hippodrome is turned (raceSpot).
-   */
-  raceItems(b, items) {
-    const A = 2.9;
-    const B = 12.1;
-    const R = 0.8;
-    const straight = B - A;
-    const arc = Math.PI * R;
-    const L = 2 * straight + 2 * arc;
-    const colors = ['#2f6db5', '#b8573a', '#3f8f5a'];
-    for (let n = 0; n < 3; n++) {
-      let s = ((this.time * (1.9 - n * 0.12) + n * 3.1) % L + L) % L;
-      let U;
-      let v;
-      let face;
-      if (s < straight) { U = B - s; v = 2.5 + R; face = -1; } else if ((s -= straight) < arc) {
-        const a = Math.PI / 2 + s / R;
-        U = A + Math.cos(a) * R * 1.2; v = 2.5 + Math.sin(a) * R; face = Math.sin(a) > 0 ? -1 : 1;
-      } else if ((s -= arc) < straight) { U = A + s; v = 2.5 - R; face = 1; } else {
-        const a = -Math.PI / 2 + (s - straight) / R;
-        U = B + Math.cos(a) * R * 1.2; v = 2.5 + Math.sin(a) * R; face = Math.sin(a) < 0 ? 1 : -1;
-      }
-      const vt = this.viewTurn;
-      const map = this.game.map;
-      const [x, y, dir] = raceSpot(b, U, v, vt);
-      face *= dir;
-      const sec = this.game.buildings.get(map.buildingAt(Math.floor(x), Math.floor(y))) || b;
-      const depths = this.stripsFor(sec);
-      // Its screen column among the section's strips (in view tiles, as stripsFor counts them).
-      const [tx, ty] = viewTileOf(Math.floor(x), Math.floor(y), vt, map.w, map.h);
-      const sf = this.footAt(sec.x, sec.y, sec.size);
-      const j = tx - ty - (sf.vx - sf.vy - sec.size);
-      const d = Math.max(depths[Math.max(0, Math.min(depths.length - 1, j - 1))], depths[Math.max(0, Math.min(depths.length - 1, j))]);
-      const at = this.worldAt(x, y);
-      items.push({ d: d + 0.0008, kind: K_EXTRA, b, wx: at.x, wy: at.y, race: { face, color: colors[n], n } });
-    }
-  }
-
-  /** Gulls wheeling over each fishing ground in view (still with reduced motion). */
-  drawFishingGrounds(motion) {
-    const spots = this.fishingSpots(motion);
-    if (!spots.length) return;
-    const ctx = this.ctx;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    for (const g of spots) drawGulls(ctx, g.sx, g.sy, g.k, g.t, g.seed);
-  }
-
   /**
    * The fishing grounds in view and their gulls' place, device px: { sx, sy,
    * k, t, seed, box } (box: where drawGulls paints, for the WebGL back end's
@@ -2391,62 +1700,9 @@ export class Renderer {
     return out;
   }
 
-  drawExtra(it, ctx = this.ctx) {
-    const cam = this.camera;
-    const k = cam.scale;
-    const b = it.b;
-    const t = this.motionOn ? this.time : 0; // reduced motion: everything holds still
-    const T = artTurn(b, this.viewTurn); // the turn its art is drawn at
-    if (it.race) {
-      const phase = Math.sin(t * 16 + it.race.n * 2);
-      drawChariot(ctx, Math.round((it.wx - cam.x) * k), Math.round((it.wy - cam.y) * k), k * 0.9, it.race.face, phase, it.race.color, b.id + it.race.n);
-      return;
-    }
-    if (it.flags) {
-      const ox = (it.wx - cam.x) * k;
-      const oy = (it.wy - cam.y) * k;
-      it.flags.forEach((f, n) => drawFlag(ctx, ox + f.x * k, oy + f.y * k, k, f, t, b.id * 1.3 + n * 2.1));
-      return;
-    }
-    if (it.live) {
-      const ox = (it.wx - cam.x) * k;
-      const oy = (it.wy - cam.y) * k;
-      if (it.live === 'market') drawShoppers(ctx, ox, oy, k, b.size, t, b.id);
-      else if (it.live === 'crowd') drawCrowd(ctx, ox, oy, k, b.type, b.size, t, b.id, b.type === 'theater' ? 0.2 : 0.5, T);
-      else if (it.live === 'altar') {
-        const [fx, fy] = altarFlameOffset(b.size, T);
-        drawAltarFlame(ctx, ox + fx * k, oy + fy * k, k, t, b.id);
-      }
-      return;
-    }
-    if (it.spray) {
-      // Spout top of fountainArt: local P(0.5, 0.5, 4) raised 10 px.
-      drawSpray(ctx, (it.wx - cam.x) * k, (it.wy + HALF_H * 1 - 14 - cam.y) * k, k, this.time, b.id);
-      return;
-    }
-    if (it.flat) {
-      this.fillDiamond(it.wx, it.wy, it.flat, b.size, ctx);
-      return;
-    }
-    if (it.stock) {
-      ctx.save();
-      // (liveOrigin: [0, 0] on the 2D canvas, a texture cell's offset under WebGL.)
-      ctx.setTransform(k, 0, 0, k, Math.round((it.wx - cam.x) * k) + this.liveOrigin[0], Math.round((it.wy - cam.y) * k) + this.liveOrigin[1]);
-      // (Turned with the building: its own walls drawn again over what they hide.)
-      if (b.def.kind === 'warehouse') drawWarehouseStock(ctx, b.stock, T, this.pal.snow);
-      else {
-        let used = 0;
-        for (const key in b.stock) used += b.stock[key];
-        drawGranaryStock(ctx, b.size, used / CONFIG.GRANARY_CAPACITY, T, this.pal.snow);
-      }
-      ctx.restore();
-    }
-  }
-
   /**
-   * Hand walker `w` to a back end that draws walkers as 3D people
-   * (render3d/walkers/), if it can draw this one now (its pieces built; else
-   * its sprite this frame): `at` where walkerWorld puts it, `origin` a
+   * Hand walker `w` to the back end's 3D people (render3d/walkers/), if it
+   * can draw this one now (its pieces built; else not shown this frame): `at` where walkerWorld puts it, `origin` a
    * cart's sender, (sdx, sdy) its step and `last` its facing in the view.
    * Its click spot reaches over what goes with it (the cart before him, the
    * wagon, the team or the family behind), so a click there picks him.
@@ -2467,9 +1723,8 @@ export class Renderer {
   }
 
   /**
-   * Hand land unit `u` to a back end that draws units as 3D figures
-   * (render3d/units/), if it can draw this one now (its pieces built; else its
-   * sprite this frame): (fx, fy) where it is between ticks, `lift` a bridge's
+   * Hand land unit `u` to the back end's 3D figures (render3d/units/), if it
+   * can draw this one now (its pieces built; else not shown this frame): (fx, fy) where it is between ticks, `lift` a bridge's
    * deck, `stride` the tiles it has walked. Its foe (whom it fights: a unit,
    * a wolf's prey) turns it to face him; its people (the raid it came with)
    * dress it. True: drawn in 3D.
@@ -2511,9 +1766,9 @@ export class Renderer {
       const bottom = generous ? Math.max(5, 6 * css) : Math.max(4, 3 * css);
       const dx = p.x - s.wx;
       const dy = p.y - s.wy;
-      // The box runs from the figure to the far end of its cart, if it has one: along the
-      // screen's x (a sprite's), or any way (a 3D walker's cart, wagon, team or family: reachX, reachY).
-      const rx = s.reachX ?? (s.ahead || 0);
+      // The box runs from the figure to the far end of what goes with it (a cart, a wagon, a team
+      // or a family: reachX, reachY).
+      const rx = s.reachX || 0;
       const ry = s.reachY || 0;
       const L2 = rx * rx + ry * ry;
       const k = L2 ? Math.max(0, Math.min(1, (dx * rx + dy * ry) / L2)) : 0;
@@ -2619,26 +1874,23 @@ export class Renderer {
   }
 
   /**
-   * The build ghost as a 3D model (the WebGL back end, for a type it draws
-   * as one): each spot of the plan that can be built hands the back end its
-   * footprint, turn and whether it is fine (green) or not (red: no road in
-   * reach); drawToolPreview then leaves the sprite out and keeps the tint
-   * under it. The spots it took are kept in `modelGhosts`.
+   * The build ghost as its model: each spot of the plan that can be built
+   * hands the back end its footprint, turn and whether it is fine (green) or
+   * not (red: no road in reach); drawToolPreview tints the ground under it.
    */
   placeGhostModels(be) {
-    this.modelGhosts = null;
     const plan = this.plan;
     // A dragged wall: its pieces as they would stand (render3d/walls/wallGame.js), over the tiles' tint.
-    if (plan && plan.tool === 'wall' && be.ghostModel && be.hasModel('wall')) {
+    if (plan && plan.tool === 'wall' && be.hasModel('wall')) {
       for (const g of wallGhosts(this, plan)) be.ghostModel(g);
       return;
     }
     // A dragged aqueduct likewise (render3d/aqueducts/aqueductGame.js).
-    if (plan && plan.tool === 'aqueduct' && be.ghostModel && be.hasModel('aqueduct')) {
+    if (plan && plan.tool === 'aqueduct' && be.hasModel('aqueduct')) {
       for (const g of aqueductGhosts(this, plan)) be.ghostModel(g);
       return;
     }
-    if (!plan || plan.kind !== 'building' || !be.ghostModel) return;
+    if (!plan || plan.kind !== 'building') return;
     const type = plan.items[0]?.type || plan.tool;
     if (!be.hasModel(type)) return;
     const vt = this.viewTurn;
@@ -2648,7 +1900,6 @@ export class Renderer {
       const foot = this.footAt(it.x, it.y, S);
       // (A hippodrome's other sections carry their place in the row as their state: sim/construction.js.)
       be.ghostModel({ type: it.type || plan.tool, x: it.x, y: it.y, size: S, T: ((it.turn || 0) + vt) & 3, vx: foot.vx, vy: foot.vy, ok: !it.noRoad, snow: this.pal.snow, section: it.part ? it.state : 0 });
-      (this.modelGhosts ??= new Set()).add(it);
     }
   }
 
@@ -2734,31 +1985,9 @@ export class Renderer {
         this.ctx.globalAlpha = 0.8;
         this.blit(this.sprites.get(`rbk${axis}`, () => roadblockSpec(axis)), wx, wy);
         this.ctx.globalAlpha = 1;
-      } else if (def && plan.kind === 'building' && it.ok) {
-        // Same sprite (and cache key) as a placed building of variant 0: live flags.
-        // With no road in reach it is washed over in the warning color
-        // (its own key, before the snow suffix that must stay last).
-        // `type`, `state`: a hippodrome's other sections, a waterside building's turn.
-        const snow = this.pal.snow;
-        // `turn`: as the player turned it (R), the same key as once built;
-        // drawn, like every building, turned with the view too.
-        const type = it.type || plan.tool;
-        const st = it.state || 0;
-        const turn = it.turn || 0;
-        const T = (turn + vt) & 3;
-        const tk = turnKey(T);
-        const spr = it.noRoad
-          ? this.sprites.get(`b:${type}:${it.size}:0:${st}${tk}:noroad${this.snowKey}`, () => tintedSpec(buildingSpec(type, it.size, 0, st, true, snow, false, T), NO_ROAD_TINT))
-          : this.sprites.get(`b:${type}:${it.size}:0:${st}${tk}${this.snowKey}`, () => buildingSpec(type, it.size, 0, st, true, snow, false, T));
-        this.stats.ghostTurn = turn;
-        this.fillDiamond(wx, wy, color, it.size);
-        // (Drawn as a 3D model by the WebGL back end: placeGhostModels.)
-        if (!this.modelGhosts || !this.modelGhosts.has(it)) {
-          this.ctx.globalAlpha = 0.72;
-          this.blit(spr, wx, wy);
-          this.ctx.globalAlpha = 1;
-        }
       } else {
+        // (The building itself is its model's ghost: placeGhostModels.)
+        if (def && plan.kind === 'building' && it.ok) this.stats.ghostTurn = it.turn || 0;
         this.fillDiamond(wx, wy, color, it.size);
       }
     }

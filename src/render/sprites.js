@@ -1,7 +1,8 @@
 /**
  * sprites.js
  * ----------------------------------------------------------------------------
- * Sprite cache. Every piece of art is drawn ONCE per zoom level into an
+ * Sprite cache, for what is still painted (bridges, roadblocks) and for the
+ * boxes that stand for the models in clicks (coverArt.js). Each is drawn ONCE per zoom level into an
  * offscreen canvas and reused every frame with drawImage (fast).
  *
  * A sprite spec describes the art in world pixels:
@@ -19,19 +20,12 @@
  * frame (`beginFrame`): past it, the same art from the other kept zoom level
  * is borrowed (drawn scaled) and the sharp one is made on a later frame.
  *
- * A change of look (a new month, snow settling) is prepared, then swapped:
- * get() with a `fallback` key keeps returning the OLD art while the new
- * sprites are drawn within the budget in the background, counting what is
- * still missing in `pending`. Once a frame ends with nothing pending, the
- * renderer drops the old look and the next frame shows the new one whole
- * (no patchwork of old and new tiles, no one-frame hitch).
- *
  * Memory: `bytes` counts the canvases kept (4 bytes a pixel). It grows with
  * the square of the scale, which is why the camera caps the scale sprites
  * are drawn at (camera.js spriteScale, config.js SPRITE_SCALE_MAX).
  *
  * `onDrop(spr)`, when set, hears of every sprite the cache lets go of (a
- * zoom level dropped, an old look, a cleared cache): the WebGL back end
+ * zoom level dropped, an old snow level, a cleared cache): the WebGL back end
  * keeps a texture per sprite and frees it then.
  * ----------------------------------------------------------------------------
  */
@@ -48,7 +42,6 @@ export class SpriteCache {
     this.budgetMs = Infinity; // time allowed for drawing new sprites this frame
     this.spentMs = 0;
     this.borrowed = 0; // sprites borrowed from another zoom level this frame
-    this.pending = 0; // new-look sprites still missing this frame (their old look was drawn)
     this.onDrop = null; // (spr) => void: a sprite the cache let go of (see the header)
     this.bytes = 0; // the kept sprites' canvases, 4 bytes a pixel
   }
@@ -67,7 +60,6 @@ export class SpriteCache {
     this.budgetMs = budgetMs;
     this.spentMs = 0;
     this.borrowed = 0;
-    this.pending = 0;
   }
 
   setScale(s) {
@@ -129,40 +121,15 @@ export class SpriteCache {
     return best;
   }
 
-  /**
-   * Get (or render) a sprite.
-   * @param {string} key unique id for this art at any scale
-   * @param {() => {w:number,h:number,ax:number,ay:number,draw:(ctx:CanvasRenderingContext2D)=>void}} specFn
-   * @param {string|null} fallback the key of the old look, while a look change runs
-   * @param {((spec:object) => object)|null} standIn a cheap sprite (made once, kept by the caller) to
-   *   draw when the budget is spent and there is nothing to borrow. Without it the sprite is made
-   *   anyway (something must show), which is right for a few but not for a whole screen of
-   *   buildings at once: after a fall back from WebGL the cache holds none of them at its zoom.
-   *   The real sprite is made on a later frame with time, so the stand-in sharpens into it.
-   * @returns {{canvas:HTMLCanvasElement, ax:number, ay:number, w:number, h:number, s:number}}
-   */
-  get(key, specFn, fallback = null, standIn = null) {
-    let spr = this.current.get(key);
-    if (fallback !== null) {
-      // A look change in progress: draw the old look wherever it exists and
-      // only prepare the new sprite, within the budget (see the header).
-      const old = this.current.get(fallback) || this.borrow(fallback);
-      if (old) {
-        if (!spr && this.spentMs <= this.budgetMs) spr = this.make(key, specFn);
-        if (!spr) this.pending++;
-        return old;
-      }
-    }
+  /** The sprite of `key` at this frame's scale: cached, borrowed from another scale when the budget is spent, or drawn now. */
+  get(key, specFn) {
+    const spr = this.current.get(key);
     if (spr) return spr;
     if (this.spentMs > this.budgetMs) {
       const alt = this.borrow(key);
       if (alt) {
         this.borrowed++;
         return alt;
-      }
-      if (standIn) {
-        this.pending++;
-        return standIn(specFn());
       }
     }
     return this.make(key, specFn);

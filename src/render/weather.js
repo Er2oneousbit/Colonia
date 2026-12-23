@@ -38,31 +38,9 @@
  * ----------------------------------------------------------------------------
  */
 
-import { mix } from './draw.js';
 import { SEASONS, SEASON_NAMES, seasonOf } from '../sim/time.js';
 
 export { SEASONS, SEASON_NAMES, seasonOf };
-
-/** The four looks (winter, spring, summer, autumn); MONTH_LOOK places each month among them. */
-const LOOKS = [
-  { // winter
-    grass: '#7b935d', meadow: '#9fa16d', forest: '#667f4c', sand: '#d2c092',
-    // Many Mediterranean trees are evergreen: a third stand bare, the rest go dark and dull.
-    leaves: ['#4f6a40', '#65704a', '#465f3b', '#6d7452'], bare: 0.35, blossom: 0, flowers: 0.08,
-  },
-  { // spring
-    grass: '#7ca94e', meadow: '#a3b65a', forest: '#6a9a45', sand: '#d8c38e',
-    leaves: ['#4f903a', '#60a246', '#46833a', '#6aa950'], bare: 0, blossom: 0.4, flowers: 1.7,
-  },
-  { // summer (the original colors)
-    grass: '#7ea34d', meadow: '#a7ad55', forest: '#6f9644', sand: '#d8c38e',
-    leaves: ['#3e7a34', '#4b8a3a', '#356b2e', '#58914a'], bare: 0, blossom: 0, flowers: 1,
-  },
-  { // autumn
-    grass: '#8b9a4f', meadow: '#b1a457', forest: '#7a8946', sand: '#d8c38e',
-    leaves: ['#c47a2e', '#d4a23c', '#a8532f', '#6f8a3c'], bare: 0.12, blossom: 0, flowers: 0.25,
-  },
-];
 
 /**
  * Where each month sits among the looks: 0 winter, 1 spring, 2 summer,
@@ -98,21 +76,9 @@ export function seasonPalette(month, snow = 0) {
   const ck = `${key}|${season}`;
   let p = paletteCache.get(ck);
   if (p) return p;
-  const i = Math.floor(pos) % 4; // look before this month
-  const f = pos - Math.floor(pos); // how far toward the next look
-  const a = LOOKS[i];
-  const b = LOOKS[(i + 1) % 4];
   p = Object.freeze({
     key,
     season,
-    grass: mix(a.grass, b.grass, f),
-    meadow: mix(a.meadow, b.meadow, f),
-    forest: mix(a.forest, b.forest, f),
-    sand: mix(a.sand, b.sand, f),
-    leaves: a.leaves.map((c, k) => mix(c, b.leaves[k], f)),
-    bare: a.bare + (b.bare - a.bare) * f,
-    blossom: a.blossom + (b.blossom - a.blossom) * f,
-    flowers: a.flowers + (b.flowers - a.flowers) * f,
     snowLevel: lvl,
     snow: SNOW_AMOUNT[lvl],
   });

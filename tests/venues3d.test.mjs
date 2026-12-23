@@ -35,7 +35,6 @@ import { actorBounds } from '../src/render3d/people/actors.js';
 import { buildPiece } from '../src/render3d/people/pieces.js';
 import { unitLook } from '../src/render3d/units/look.js';
 import { buildUnitPiece } from '../src/render3d/units/pieces.js';
-import { raceSpot } from '../src/render/renderer.js';
 import { BUILDINGS } from '../src/data/buildings.js';
 import { CONFIG } from '../src/config.js';
 
@@ -212,10 +211,16 @@ test('venues3d: the shows\' figures stand on the venue\'s own tiles at every tur
   assert.deepEqual(localToMap(b, 0, 0), [b.x + 2.5, b.y + 2.5]);
 });
 
-test('venues3d: the race runs on the track as the 2D race lays it, at every turn; the chariots never run into each other', () => {
+test('venues3d: the race runs on the track at every turn; the chariots never run into each other', () => {
   for (let turn = 0; turn < 4; turn++) {
     const { b, game } = scene('hippodrome', { turn });
-    for (const [U, v] of [[0.5, 0.5], [7.5, 2.5], [14.2, 4.1]]) assert.deepEqual(trackToMap(b, U, v), raceSpot(b, U, v).slice(0, 2), `turn ${turn}`);
+    // The track's first five tiles are the main section's own ground, whichever way the circus lies, and it runs on fifteen.
+    for (const [U, v] of [[0.5, 0.5], [2.5, 2.5], [4.6, 4.1]]) {
+      const [x, y] = trackToMap(b, U, v);
+      assert.ok(x > b.x && y > b.y && x < b.x + b.size && y < b.y + b.size, `turn ${turn}: (${U}, ${v}) at ${x}, ${y}`);
+    }
+    const [p, q] = [trackToMap(b, 0, 2.5), trackToMap(b, 15, 2.5)];
+    assert.equal(Math.hypot(p[0] - q[0], p[1] - q[1]), 15);
     for (const tick of [0, 100, 777]) {
       const list = venueShowList(b, game, tick);
       assert.equal(list.length, 4, 'four chariots');

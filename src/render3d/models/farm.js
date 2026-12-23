@@ -230,7 +230,6 @@ const KEEP = 600;
 export function farmModel(type) {
   return Object.freeze({
     // (Its field is the 3D ground's: with the ground's sprites, the farm keeps its sprite.)
-    needsGround: true,
     // Programs to compile before the first farm draws (every material of a farm is in these).
     warm: type === 'farm_wheat' ? ['farmstead:n', 'dress:wheat:0:n', 'dress:flax:0:i', 'tree:apple:0:leaf:2', 'pig:0:stand'] : [],
     variant(b, place, ctx) {

@@ -588,7 +588,6 @@ const MEETING_ENTRY = Object.freeze({
 
 const CROPS_ENTRY = Object.freeze({
   // (Its soil is the 3D ground's, as a farm's field is: with the ground's sprites the plot keeps its sprite.)
-  needsGround: true,
   warm: ['arvum:ligurian:spelt:green', 'arvum:native:beans:green'],
   variant(b, place, ctx) {
     const game = ctx ? ctx.game : null;

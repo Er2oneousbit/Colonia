@@ -15,7 +15,7 @@
 
 import { HALF_W } from '../config.js';
 import { viewSize, toView, tileAxes } from './view.js';
-import { MINIMAP_TERRAIN } from './terrainArt.js';
+import { Terrain } from '../world/map.js';
 import { MAX_TIER } from '../data/housing.js';
 import { mainOf } from '../sim/entities.js';
 
@@ -37,6 +37,16 @@ const CATEGORY_COLORS = {
 
 const SLOW_REFRESH_MS = 10000;
 const SIG_CHECK_MS = 500;
+
+/** Minimap colors per terrain type. */
+const MINIMAP_TERRAIN = {
+  [Terrain.GRASS]: [126, 163, 77],
+  [Terrain.MEADOW]: [175, 176, 88],
+  [Terrain.TREES]: [62, 110, 50],
+  [Terrain.ROCK]: [140, 132, 118],
+  [Terrain.WATER]: [58, 119, 168],
+  [Terrain.SAND]: [216, 195, 142],
+};
 
 /**
  * A number that changes when what the minimap paints from the sim (a

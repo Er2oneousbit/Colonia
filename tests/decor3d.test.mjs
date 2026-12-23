@@ -34,7 +34,6 @@ import { gardenSeason, DESIGNS } from '../src/render3d/models/hortus.js';
 import { SIGNA } from '../src/render3d/models/signa.js';
 import { TOPIARIA, HEDGE, yardActors } from '../src/render3d/models/topiaria.js';
 import { poseAt, BONE } from '../src/render3d/people/clips.js';
-import { artState } from '../src/render/buildingArt.js';
 import { BUILDINGS } from '../src/data/buildings.js';
 
 const TYPES = ['garden', 'statue_small', 'statue_medium', 'statue_large', 'gardener_yard', 'triumphal_arch'];
@@ -84,13 +83,11 @@ test('decor3d: the six have models; a ghost shows each as built', () => {
   assert.equal(MODELS.triumphal_arch.variant({ id: null, type: 'triumphal_arch', x: 5, y: 2, size: 3 }, { snow: 0 }, { game: g2 }).key, 'triumphal_arch:1');
 });
 
-test('decor3d: tended or neglected from the care step the sprite uses', () => {
+test('decor3d: tended or neglected by its care step', () => {
   for (const type of ['garden', 'statue_small', 'statue_medium', 'statue_large']) {
     for (let step = 0; step <= 4; step++) {
       const b = { type, def: BUILDINGS[type], careStep: step, x: 3, y: 3, size: BUILDINGS[type].size };
-      const sprite = artState(b);
-      assert.equal(decorState(b), sprite === 1 ? 'worn' : 'tended', `${type} step ${step}`);
-      assert.equal(decorState(b), step >= NEGLECT_STEP ? 'worn' : 'tended');
+      assert.equal(decorState(b), step >= NEGLECT_STEP ? 'worn' : 'tended', `${type} step ${step}`);
     }
   }
   // A statue's look changes with it; nothing else does.

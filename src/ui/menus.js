@@ -463,46 +463,21 @@ export function settingsMenu(app) {
     h('div', { class: 'field' }, h('label', {}, 'Theme'),
       h('select', { onchange: (e) => { s.theme = e.target.value; app.applySettings(); } },
         [['auto', 'Match system'], ['light', 'Marble (light)'], ['dark', 'Basalt (dark)']].map(([k, n]) => h('option', { value: k, selected: s.theme === k }, n)))),
-    rendererField(app),
     groundField(app),
     renderScaleField(app),
   ], [h('button', { class: 'btn primary', onclick: () => app.ui.closeModal() }, 'Done')], 'narrow', () => app.ui.closeModal());
 }
 
 /**
- * Settings > Renderer: the Classic 2D canvas, or WebGL (beta), which draws the
- * same city with the graphics card and nearly everything as 3D models. The URL's
- * renderer= flag gives way once the player picks here.
- */
-function rendererField(app) {
-  const s = app.settings;
-  const now = (app.flags.renderer || s.renderer) === 'webgl' ? 'webgl' : 'classic';
-  const note = h('div', { class: 'muted note' }, app.rendererNote || 'WebGL draws the same city with the graphics card, on 3D ground (see Ground below), with every building (all twenty home levels, the services, temples, venues, government, forts, harbour and industry buildings, the monuments), the people, walkers, soldiers and ships, and the trees and rocks of the countryside as 3D models. The Classic renderer stays the default while WebGL is in beta.');
-  return h('div', { class: 'field' }, h('label', {}, 'Renderer'),
-    h('select', {
-      'aria-label': 'Renderer',
-      onchange: (e) => {
-        s.renderer = e.target.value;
-        app.flags.renderer = null;
-        app.applySettings();
-        note.textContent = app.rendererNote || note.textContent;
-      },
-    }, [['classic', 'Classic (2D)'], ['webgl', 'WebGL (beta)']].map(([k, n]) => h('option', { value: k, selected: now === k }, n))),
-    note);
-}
-
-/**
- * Settings > Ground (WebGL renderer): the 3D ground at high or low quality,
- * or the ground's sprites as the Classic renderer draws them. Auto picks Low
- * on a phone or tablet or a GPU in the processor, and the flat ground with
- * no GPU at all; it also goes from High to Low once if frames stay slow at
- * the lowest render scale. The URL's ground= flag gives way once the player
- * picks here.
+ * Settings > Ground: how finely it is drawn. Auto picks Low on a phone or
+ * tablet or a GPU in the processor, and Plain with no GPU at all; it also goes
+ * from High to Low once if frames stay slow at the lowest render scale. The
+ * URL's ground= flag gives way once the player picks here.
  */
 function groundField(app) {
   const s = app.settings;
-  const now = app.flags.ground || s.ground || 'auto';
-  return h('div', { class: 'field' }, h('label', {}, 'Ground (WebGL renderer)'),
+  const now = app.flags.ground || (['high', 'low', 'plain'].includes(s.ground) ? s.ground : 'auto');
+  return h('div', { class: 'field' }, h('label', {}, 'Ground'),
     h('select', {
       'aria-label': 'Ground',
       onchange: (e) => {
@@ -510,12 +485,12 @@ function groundField(app) {
         app.flags.ground = null;
         app.applySettings();
       },
-    }, [['auto', 'Auto'], ['high', '3D, high quality'], ['low', '3D, low quality'], ['off', 'Flat (as Classic)']].map(([k, n]) => h('option', { value: k, selected: now === k }, n))),
-    h('div', { class: 'muted note' }, 'With the WebGL renderer the ground is drawn in 3D: lit by the sun, the season and the weather on it, water with depth and reflections, the trees and rocks standing on it in 3D. Low quality is much lighter: Auto picks it on phones, tablets and graphics built into the processor (most laptops), and if frames stay slow even at the lowest render scale; without a graphics chip at all Auto keeps the ground flat, which is faster there.'));
+    }, [['auto', 'Auto'], ['high', 'High'], ['low', 'Low'], ['plain', 'Plain (fastest)']].map(([k, n]) => h('option', { value: k, selected: now === k }, n))),
+    h('div', { class: 'muted note' }, 'High has moving water, puddles and the shadows of buildings and trees. Low is much lighter: Auto picks it on phones, tablets and graphics built into the processor (most laptops), and if frames stay slow even at the lowest render scale. Plain is flat colours, for a computer with no graphics chip.'));
 }
 
 /**
- * Settings > Render scale (WebGL renderer, render3d/renderScale.js): how
+ * Settings > Render scale (render3d/renderScale.js): how
  * many pixels the 3D scene is drawn with. Auto lowers it (the ground first)
  * when frames run long and raises it again with room to spare; the HUD,
  * menus and text are never affected. The URL's scale= flag gives way once
@@ -524,7 +499,7 @@ function groundField(app) {
 function renderScaleField(app) {
   const s = app.settings;
   const now = String(app.flags.scale || s.renderScale || 'auto');
-  return h('div', { class: 'field' }, h('label', {}, 'Render scale (WebGL renderer)'),
+  return h('div', { class: 'field' }, h('label', {}, 'Render scale'),
     h('select', {
       'aria-label': 'Render scale',
       onchange: (e) => {
@@ -533,7 +508,7 @@ function renderScaleField(app) {
         app.applySettings();
       },
     }, [['auto', 'Auto'], ['1', '100%'], ['0.75', '75%'], ['0.5', '50%']].map(([k, n]) => h('option', { value: k, selected: now === k }, n))),
-    h('div', { class: 'muted note' }, 'How sharp the 3D city is drawn, as a share of your screen\'s pixels. Lower is faster on a laptop or a high-resolution screen; the menus and text stay sharp. Auto draws the 3D ground with fewer pixels first, then the rest, only when frames run slow, and goes back up when there is room.'));
+    h('div', { class: 'muted note' }, 'How sharp the 3D city is drawn, as a share of your screen\'s pixels. Lower is faster on a laptop or a high-resolution screen; the menus and text stay sharp. Auto draws the ground with fewer pixels first, then the rest, only when frames run slow, and goes back up when there is room.'));
 }
 
 /**
@@ -557,7 +532,7 @@ export function creditsMenu(app) {
     h('p', {}, `${CONFIG.GAME_TITLE} is an original city builder inspired by the classic Roman city-building games of the late 1990s. All art is drawn procedurally in code, the sound effects and music are synthesized live (the music is composed as you play), and all text is original.`),
     h('p', {}, 'Developed with Claude (Anthropic) using Claude Code.'),
     h('p', {}, 'Roman gods, places and history belong to everyone.'),
-    h('p', {}, 'The WebGL renderer (beta) is built on three.js (MIT License, copyright the three.js authors).'),
+    h('p', {}, 'The 3D graphics are built on three.js (MIT License, copyright the three.js authors).'),
     h('p', { class: 'muted' }, FOOTER),
   ], [h('button', { class: 'btn primary', onclick: () => app.ui.closeModal() }, 'Close')], 'narrow', () => app.ui.closeModal());
 }

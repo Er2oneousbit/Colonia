@@ -1,25 +1,18 @@
 /**
  * items.js
  * ----------------------------------------------------------------------------
- * What a frame is made of, shared by the renderer (which collects it) and its
- * back ends (which draw it): the kinds of depth-sorted items, and where a
- * cached sprite lands on the screen.
- *
- * Renderer.render() works out WHAT to draw: the visible ground tiles, the
- * objects sorted back to front by depth (the view's x + y of their front
- * point), building strips with their columns of the sprite. A back end only
- * draws it: render/canvasBackend.js on the 2D canvas, render3d/webglBackend.js
- * with WebGL. Both place a sprite through `spriteRect`, so a sprite lands on
- * the same device pixels whichever draws it.
+ * What a frame has over its models: the kinds of depth-sorted items the
+ * renderer collects (Renderer.render) and the back end draws
+ * (render3d/webglBackend.js), and where a cached sprite lands on the screen.
  * ----------------------------------------------------------------------------
  */
 
 /** Item kinds; at equal depth the smaller kind is drawn first. */
-export const K_STRIP = 0; // a cached sprite: a building strip, a tree, rocks, a wall, a bridge deck...
+export const K_STRIP = 0; // a cached sprite: a bridge's deck or ramp, a roadblock (and, for clicks only, a building's cover)
 export const K_WALKER = 1;
 export const K_FIRE = 2;
 export const K_COLUMN = 3; // an overlay's info column
-export const K_EXTRA = 4; // live details over a building: flags, crowds, stock, spray, races, overlay footprints
+export const K_FOOTPRINT = 4; // a building's flat footprint (an overlay that hides it, a model not ready yet)
 export const K_UNIT = 5;
 export const K_PROJ = 6;
 export const K_FLAG = 7;

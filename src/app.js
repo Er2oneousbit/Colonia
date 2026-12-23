@@ -23,10 +23,11 @@ import { log } from './core/debug.js';
 import { Game } from './core/game.js';
 import { saveToSlot, readSlot, deserializeGame, exportToFile, exportSlotToFile, importFromFile, serializeGame, canDownloadFiles } from './core/save.js';
 import { Renderer } from './render/renderer.js';
-import { PerfMeter, perfLines, gpuOf } from './render/perf.js';
+import { PerfMeter, perfLines } from './render/perf.js';
 import { WebGLBackend } from './render3d/webglBackend.js';
 import { OVERLAYS } from './render/overlays.js';
 import { UI } from './ui/ui.js';
+import { nextIcon, giveIcon } from './ui/icons.js';
 import { h } from './ui/dom.js';
 import { victoryMenu, defeatMenu, briefing, latestSave } from './ui/menus.js';
 import { Input } from './input/input.js';
@@ -56,7 +57,7 @@ const FORT_KEY_DOUBLE_MS = 450;
 /** Input events that count as a user activation (HTML spec) in some browser. */
 const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
 
-const DEFAULT_SETTINGS = { volume: 0.5, muted: false, music: true, musicVolume: 0.35, edgeScroll: true, autosave: true, showFps: false, theme: 'auto', renderer: 'classic', ground: 'auto', renderScale: 'auto', fullscreen: true, ambient: true, dayNight: true, seasons: true, weather: true, difficulty: 'normal', seaRaids: true, autoPause: AUTO_PAUSE_DEFAULTS };
+const DEFAULT_SETTINGS = { volume: 0.5, muted: false, music: true, musicVolume: 0.35, edgeScroll: true, autosave: true, showFps: false, theme: 'auto', ground: 'auto', renderScale: 'auto', fullscreen: true, ambient: true, dayNight: true, seasons: true, weather: true, difficulty: 'normal', seaRaids: true, autoPause: AUTO_PAUSE_DEFAULTS };
 
 /** Does the player's system ask for less motion (accessibility setting)? */
 function prefersReducedMotion() {
@@ -86,6 +87,7 @@ const MENU_ORBIT_SPEED = 0.04;
 /** The menu backdrop's map: room around its town so the view stays on land. */
 const MENU_MAP_SIZE = 96;
 const MENU_ZOOM = 2; // CONFIG.ZOOM_LEVELS index: 1x
+const MENU_ZOOM_MAX = 4; // 2x: a tour of the town, not of a doorstep
 /**
  * Days of festival music after a festival (about a minute at 1x). It used to
  * play while the festival's mood boost lasted, but small festivals for each
@@ -281,7 +283,9 @@ export class App {
     r.dayNightOn = s.dayNight !== false;
     r.seasonsOn = s.seasons !== false;
     r.weatherOn = s.weather !== false;
-    this.applyRenderer();
+    this.startRenderer();
+    this.applyGround();
+    this.applyRenderScale();
     // Only touch the theme attribute if the player picked a theme; 'auto'
     // leaves whatever the page host (or the OS) decided.
     const root = document.documentElement;
@@ -296,56 +300,45 @@ export class App {
   }
 
   /**
-   * Who draws the city (render/renderer.js back ends): the Classic 2D canvas,
-   * or WebGL (beta, render3d/) when Settings or the URL (?renderer=3d, which
-   * wins until the player picks in Settings) ask for it. Where WebGL cannot
-   * start, the Classic one keeps drawing and Settings says why
-   * (`rendererNote`); it is tried again only when the choice changes.
+   * Start the WebGL renderer (render3d/webglBackend.js), once. Without WebGL 2
+   * there is no picture to give: the page says so, and what to do about it.
    */
-  applyRenderer() {
-    const want = (this.flags.renderer || this.settings.renderer) === 'webgl' ? 'webgl' : 'classic';
-    if (want === this.rendererWant) { this.applyGround(); this.applyRenderScale(); return; }
-    this.rendererWant = want;
-    const r = this.renderer;
-    this.rendererNote = '';
-    if (want === 'classic') { r.setBackend(null); return; }
+  startRenderer() {
+    if (this.rendererAsked) return;
+    this.rendererAsked = true;
     try {
-      r.setBackend(new WebGLBackend(r));
-      this.groundWant = null; // (a new back end starts with its ground off)
-      this.scaleWant = null;
-      this.applyGround();
-      this.applyRenderScale();
+      this.renderer.setBackend(new WebGLBackend(this.renderer));
     } catch (err) {
-      r.setBackend(null);
-      this.rendererNote = 'WebGL is not available in this browser, so the Classic renderer draws the city.';
-      log.warn(`WebGL renderer: ${err && err.message}`);
-      if (this.ui) this.ui.toastError(this.rendererNote);
+      log.error(`WebGL: ${err && err.message}`);
+      this.root.append(h('div', { class: 'no-webgl', role: 'alert' },
+        h('h2', {}, `${CONFIG.GAME_TITLE} needs WebGL 2`),
+        h('p', {}, 'This browser could not start it, so the city cannot be drawn. Turn on hardware acceleration in the browser\'s settings, or try a current Firefox, Chrome, Edge or Safari, then reload the page.')));
     }
   }
 
   /**
-   * The WebGL renderer's ground (render3d/ground/): 3D at high or low
-   * quality, or the ground's sprites ('off'); 'auto' lets the back end pick
-   * by the device. The URL's ground= flag wins until the player picks in
-   * Settings. Nothing to do for the Classic renderer.
+   * Settings > Ground (render3d/ground/): High, Low, Plain, or Auto by the
+   * graphics chip. The URL's ground= flag wins until the player picks.
    */
   applyGround() {
     const be = this.renderer.backend;
-    if (!be || be.kind !== 'webgl') return;
-    const want = this.flags.ground || this.settings.ground || 'auto';
+    if (!be) return;
+    // (A setting kept from when the flat 2D ground was a choice: Auto.)
+    const s = this.settings.ground;
+    const want = this.flags.ground || (['high', 'low', 'plain'].includes(s) ? s : 'auto');
     if (want === this.groundWant) return;
     this.groundWant = want;
     be.setGround(want);
   }
 
   /**
-   * The WebGL renderer's render scale (render3d/renderScale.js): Auto, or a
-   * share of the device pixels for the 3D scene (never the HUD or text).
-   * The URL's scale= flag wins until the player picks in Settings.
+   * Settings > Render scale (render3d/renderScale.js): Auto, or a share of the
+   * device pixels for the 3D scene (never the HUD or text). The URL's scale=
+   * flag wins until the player picks.
    */
   applyRenderScale() {
     const be = this.renderer.backend;
-    if (!be || be.kind !== 'webgl') return;
+    if (!be) return;
     const want = String(this.flags.scale || this.settings.renderScale || 'auto');
     if (want === this.scaleWant) return;
     this.scaleWant = want;
@@ -704,7 +697,7 @@ export class App {
     const cam = this.renderer.camera;
     const map = this.menuGame.map;
     o.sig = sig;
-    for (let z = MENU_ZOOM; z < CONFIG.ZOOM_LEVELS.length; z++) {
+    for (let z = MENU_ZOOM; z <= MENU_ZOOM_MAX; z++) {
       cam.zoomIndex = z;
       const halfW = cam.viewW / cam.scale / 2;
       const halfH = cam.viewH / cam.scale / 2;
@@ -1156,51 +1149,25 @@ export class App {
     this.debugHud = !this.debugHud;
   }
 
-  /**
-   * The graphics chip the browser draws with: the WebGL back end's, or with
-   * Classic a small WebGL context's made once to ask (and let go at once).
-   */
-  gpuInfo() {
-    const be = this.renderer.backend;
-    if (be.kind === 'webgl' && be.gpu) return be.gpu;
-    if (!this.gpuProbe) {
-      this.gpuProbe = { name: '', integrated: false, software: false };
-      try {
-        const c = document.createElement('canvas');
-        const gl = c.getContext('webgl2', { powerPreference: 'high-performance' }) || c.getContext('webgl');
-        if (gl) {
-          this.gpuProbe = gpuOf(gl);
-          gl.getExtension('WEBGL_lose_context')?.loseContext();
-        }
-      } catch {
-        // (No WebGL: no name.)
-      }
-    }
-    return this.gpuProbe;
-  }
-
   /** The performance readout's lines (render/perf.js): F3, the console's `perf`. */
   perfReport() {
     const r = this.renderer;
     const st = r.stats;
     const cam = r.camera;
-    const be = r.be;
-    const gpu = this.gpuInfo();
-    const webgl = be.kind === 'webgl';
+    const be = r.backend;
+    if (!be) return ['No WebGL 2 in this browser: nothing is drawn.'];
     const info = {
-      backend: be.kind,
       size: `${cam.viewW}x${cam.viewH}`,
       dpr: Math.round(cam.dpr * 100) / 100,
-      scene: webgl && be.sceneSize ? `${be.sceneSize} (${Math.round(be.sceneScale * 100)}%, ground ${Math.round(be.groundShare * 100)}%${be.auto ? ', Auto' : ''})` : '',
+      scene: be.sceneSize ? `${be.sceneSize} (${Math.round(be.sceneScale * 100)}%, ground ${Math.round(be.groundShare * 100)}%${be.auto ? ', Auto' : ''})` : '',
       drawCalls: st.drawCalls,
-      gpuTimer: webgl && be.timer && be.timer.available,
-      ground: webgl ? st.ground : '',
-      models: webgl && be.models ? `${be.models.status()}, ${be.models.kits.size} looks built, ${st.models || 0} drawn` : '',
+      gpuTimer: be.timer && be.timer.available,
+      ground: st.ground,
+      models: `${be.models.status()}, ${be.models.kits.size} looks built, ${st.models || 0} drawn`,
       zoom: `${cam.targetZoom}x`,
       sprites: `${((r.sprites.bytes + r.coverSprites.bytes) / 1048576).toFixed(1)} MB drawn at ${Math.round(cam.spriteScale * 100) / 100} px a world px`,
-      gpuName: gpu.name,
-      integrated: gpu.integrated,
-      hint: gpu.hint,
+      gpuName: be.gpu.name,
+      hint: be.gpu.hint,
     };
     return perfLines(this.perfMeter.last, info);
   }
@@ -1250,6 +1217,10 @@ export class App {
       // The auto-pause's note goes once the game runs again.
       if (this.pauseToast && !(this.game && this.isPaused())) { this.ui.messages.dismiss(this.pauseToast); this.pauseToast = null; }
       this.input.update(dt);
+      const be = this.renderer.backend;
+      // (One of the build menu's pictures a frame, as they are asked for, on the canvas the frame then covers.)
+      const icon = be && be.ready && be.models.ready ? nextIcon() : null;
+      if (icon) giveIcon(icon, be.icon(icon));
       this.renderer.render(alpha, dt);
       this.music.setMood(this.musicMood());
       const tUi = performance.now();
@@ -1259,8 +1230,8 @@ export class App {
       this.perfMeter.frame(dt, pageMs, {
         sim: simMs, collect: st.collectMs, draw: st.drawMs, copy: st.copyMs, overlay: st.overlayMs, ui: performance.now() - tUi, gpu: st.gpuMs,
       });
-      // The render scale's Auto learns from the frames as shown (WebGL only; render3d/renderScale.js).
-      if (this.renderer.be.tune) this.renderer.be.tune((now - prevFrame), pageMs, now);
+      // The render scale's Auto learns from the frames as shown (render3d/renderScale.js).
+      if (be) be.tune((now - prevFrame), pageMs, now);
       // performance counters
       const p = this.perf;
       p.frames++;

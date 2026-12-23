@@ -740,3 +740,10 @@ canvas.trend { display: block; margin: 2px 0; }
 /* On the active (bronze) category button the line goes dark in the dark theme, where bronze is light. */
 :root[data-theme="dark"] .cat-btn.active { color: #1f1b16; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cat-btn.active { color: #1f1b16; } }
+
+/* No WebGL 2: there is no city to draw, so the page says why (App.startRenderer). */
+.no-webgl {
+  position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px; text-align: center; background: #2a241c; color: #f1e8d2;
+}
+.no-webgl p { max-width: 46ch; line-height: 1.5; }

@@ -112,19 +112,6 @@ export function rotMask(m, t) {
   return t ? ((m << t) | (m >> (4 - t))) & 15 : m;
 }
 
-/** Each 4-bit group of a mask rotated (an aqueduct's links and reservoirs, a blend's edges and corners). */
-export function rotNibbles(m, t, groups = 2) {
-  if (!(t & 3)) return m;
-  let out = m & ~((1 << (4 * groups)) - 1);
-  for (let g = 0; g < groups; g++) out |= rotMask((m >> (4 * g)) & 15, t) << (4 * g);
-  return out;
-}
-
-/** A blend code (render/renderer.js blendCode: ground << 8 | edges << 4 | corners) as seen at view turn t. */
-export function rotBlend(code, t) {
-  return code > 0 ? rotNibbles(code, t, 2) : code;
-}
-
 /** A road-like axis ('u' along x, 'v' along y) as seen at view turn t. */
 export function viewAxis(axis, t) {
   return t & 1 ? (axis === 'u' ? 'v' : 'u') : axis;

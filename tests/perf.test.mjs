@@ -47,7 +47,7 @@ test('perf: the graphics chips in the processor are told apart from cards and so
 
 test('perf: the readout names the GPU, and with a chip in the processor says how to use the card', () => {
   const m = { fps: 31, interval: 32.2, slowest: 48, frame: 9, sim: 0.3, collect: 3, draw: 2, copy: null, overlay: 1, ui: 0.4, gpu: 25.5 };
-  const base = { backend: 'webgl', size: '3200x1800', dpr: 2, scene: '3200x1800 (100%, ground 50%, Auto)', drawCalls: 40, gpuTimer: true, ground: 'low', models: 'ready' };
+  const base = { size: '3200x1800', dpr: 2, scene: '3200x1800 (100%, ground 50%, Auto)', drawCalls: 40, gpuTimer: true, ground: 'low', models: 'ready' };
   const card = perfLines(m, { ...base, gpuName: 'NVIDIA GeForce RTX', integrated: false });
   assert.ok(card[0].startsWith('31 fps'));
   assert.ok(card.some((l) => /gpu 26 ms/.test(l)), card.join('\n'));
@@ -61,7 +61,4 @@ test('perf: the readout names the GPU, and with a chip in the processor says how
   const uhd = perfLines(m, { ...base, gpuName: 'Intel(R) UHD Graphics', integrated: true, hint: true });
   assert.ok(uhd.includes(INTEGRATED_HINT));
   assert.match(INTEGRATED_HINT, /High performance/);
-  const classic = perfLines({ ...m, gpu: null }, { backend: '2d', size: '1600x900', dpr: 1, gpuName: '' });
-  assert.ok(classic.some((l) => /^Classic/.test(l)));
-  assert.ok(!classic.some((l) => /^gpu/.test(l)));
 });

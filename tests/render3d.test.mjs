@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * Run:  npm test
  *
- * WebGL itself is checked by the browser smoke test (?renderer=3d); these
+ * WebGL itself is checked by the browser smoke test; these
  * cover what decides where things land:
  *   - the 3D camera (render3d/projection.js) puts every point on the device
  *     pixel the 2D camera does, at every zoom, view turn and scroll
@@ -32,7 +32,7 @@ import { SunRig } from '../src/render3d/sunRig.js';
 import { HALF_W, HALF_H, CONFIG } from '../src/config.js';
 import { Camera } from '../src/render/camera.js';
 import { SpriteCache } from '../src/render/sprites.js';
-import { spriteRect, K_WALKER, K_UNIT, K_FIRE, K_EXTRA } from '../src/render/items.js';
+import { spriteRect, K_WALKER, K_UNIT, K_FIRE, K_FOOTPRINT } from '../src/render/items.js';
 import { aimCamera, groundDepth, standDepth, depthOf, worldPxOf, ART_PX, KAPPA, TILE_LEN } from '../src/render3d/projection.js';
 import { MODELS, hasModel, modelMatrix, partShows, fountainState, TILE_M } from '../src/render3d/models.js';
 import { kitOf } from '../src/render3d/kit.js';
@@ -40,7 +40,6 @@ import { lodFor, LOD0_PX, LOD1_PX, ModelPass, allMeshes } from '../src/render3d/
 import { Group } from 'three';
 import { fountainTier, tierOf, TIER_FLOORS, HYSTERESIS } from '../src/render3d/fountainTier.js';
 import { triangles } from '../src/render3d/shapes.js';
-import { heightFor } from '../src/render/buildingArt.js';
 import { liveBox } from '../src/render3d/liveBox.js';
 import { parseFlags } from '../src/core/debug.js';
 
@@ -301,14 +300,10 @@ test('render3d: sprites land on whole pixels 1:1, and stretched strips meet with
 test('render3d: live-art boxes hold what the art paints (measured reaches, at any zoom)', () => {
   // Reaches measured by drawing the art at zoom 1 (liveBox.js header): a box must hold them.
   const measured = [
-    [{ kind: K_WALKER, w: { type: 'cart' } }, [-31, -19, 31, 6]],
-    [{ kind: K_WALKER, w: { type: 'ship' } }, [-26, -46, 26, 7]],
-    [{ kind: K_WALKER, w: { type: 'protester' } }, [-9, -29, 9, 6]],
-    [{ kind: K_WALKER, w: { type: 'caravan' } }, [-17, -19, 17, 6]],
-    [{ kind: K_UNIT, u: { type: 'elephant' } }, [-16, -28, 16, 4]],
-    [{ kind: K_UNIT, u: { type: 'liburnian' } }, [-32, -8, 32, 10]],
+    [{ kind: K_WALKER, w: { type: 'cart' }, ringOnly: true }, [-8, -4, 8, 4]],
+    [{ kind: K_UNIT, u: { type: 'elephant' }, marks: 28 }, [-16, -28, 16, 4]],
     [{ kind: K_FIRE }, [-29, -38, 29, 15]],
-    [{ kind: K_EXTRA, race: {} }, [-17, -18, 17, 2]],
+    [{ kind: K_FOOTPRINT, S: 4 }, [-4 * HALF_W, 0, 4 * HALF_W, 4 * CONFIG.TILE_H]],
   ];
   for (const k of [0.5, 1, 3]) {
     const cam = { x: 100, y: 200, scale: k, dpr: 1 };
@@ -320,11 +315,8 @@ test('render3d: live-art boxes hold what the art paints (measured reaches, at an
       assert.ok(b[0] <= sx + e[0] * k && b[1] <= sy + e[1] * k && b[2] >= sx + e[2] * k && b[3] >= sy + e[3] * k, `${JSON.stringify(it)} at zoom ${k}: ${b}`);
     }
   }
-  // A building's live details stay within its sprite's box (with room for flags).
-  const b = { type: 'senate', size: 4 };
-  const box = liveBox({ kind: K_EXTRA, b, wx: 0, wy: 0, flags: [] }, { x: 0, y: 0, scale: 1, dpr: 1 });
-  assert.ok(box[1] <= -heightFor('senate', 4) && box[0] <= -4 * HALF_W && box[2] >= 4 * HALF_W && box[3] >= 4 * CONFIG.TILE_H);
 });
+
 
 test('render3d: the sprite cache tells onDrop of every sprite it lets go (zoom levels, looks, a cleared cache)', () => {
   const realDoc = globalThis.document;
@@ -355,12 +347,10 @@ test('render3d: the sprite cache tells onDrop of every sprite it lets go (zoom l
   }
 });
 
-test('render3d: ?renderer=3d asks for WebGL, ?renderer=2d for Classic, nothing for what Settings say', () => {
-  assert.equal(parseFlags({ renderer: '3d' }).renderer, 'webgl');
-  assert.equal(parseFlags({ renderer: 'webgl' }).renderer, 'webgl');
-  assert.equal(parseFlags({ renderer: '2d' }).renderer, 'classic');
-  assert.equal(parseFlags({ renderer: 'vulkan' }).renderer, null);
-  assert.equal(parseFlags({}).renderer, null);
+test('render3d: the ground= flag picks its quality; anything else leaves Settings\' own', () => {
+  for (const g of ['auto', 'high', 'low', 'plain']) assert.equal(parseFlags({ ground: g }).ground, g);
+  assert.ok(!parseFlags({ ground: 'off' }).ground, 'the flat 2D ground is gone');
+  assert.ok(!parseFlags({}).ground);
 });
 
 test('render3d: the sun draws no shadow map while it gives no light', () => {

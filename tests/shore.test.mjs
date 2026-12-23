@@ -28,7 +28,6 @@ import { waterBeside } from '../src/sim/fishing.js';
 import { waterPath, stationSpots } from '../src/sim/navy.js';
 import { igniteBuilding } from '../src/sim/risk.js';
 import { serializeGame, deserializeGame } from '../src/core/save.js';
-import { artState } from '../src/render/buildingArt.js';
 import { newGame } from './helpers.mjs';
 
 log.setLevel('error');
@@ -75,8 +74,6 @@ test('every waterside building faces its water in the preview, once placed, and 
       const b = addBuilding(game, type, x, y, def.size);
       assert.equal(b.waterSide, side, `${type}: placed facing the same water`);
       assert.equal(b.waterRows, waterRowsFor(def.size));
-      assert.equal(artState(b) % 4, side, `${type}: drawn facing it`);
-      assert.ok(artState(b) >= OVER_WATER_ART, `${type}: drawn out over the water`);
     }
   }
   // An older-style save whose waterside buildings never had a ship or boat:
@@ -343,7 +340,7 @@ test('a save keeps the water under a waterside building closed', () => {
   assert.equal(dockBerth(loaded, b), map.idx(31, 30));
 });
 
-test('a waterside building on land in an older save stays, faces and berths as it did, and keeps its look', () => {
+test('a waterside building on land in an older save stays, faces and berths as it did', () => {
   for (const type of SHORE) {
     const game = riverGame();
     const def = BUILDINGS[type];
@@ -360,7 +357,6 @@ test('a waterside building on land in an older save stays, faces and berths as i
       const was = edge ? edge.water : first;
       assert.equal(shoreWaterAt(game.map, def, x, y), was, `${type} at ${x},${y}: the water it always had`);
       assert.equal(def.placement === 'shore' ? dockBerth(game, b) : waterBeside(game, b), was, `${type}: its berth`);
-      assert.ok(artState(b) < OVER_WATER_ART, `${type}: its old look`);
     }
     const data = JSON.parse(JSON.stringify(serializeGame(game)));
     data.version = 29;

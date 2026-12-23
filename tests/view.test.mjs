@@ -9,15 +9,12 @@
  *     and the turn kept with the camera state (none in an older save: 0)
  *   - depth: two buildings, a walker and a building, ghost order, each way
  *     round at the turns that put one behind the other
- *   - neighbour masks turned: roads, shores, walls and aqueducts, and the
- *     ground blends, against the same map turned for real
+ *   - neighbour masks and axes turned
  *   - picking a tile, a walker and a building's tile at every turn, and a
  *     tall building hiding a walker behind it as the view sees it, but
  *     only where a strip drawn after him is opaque (at every zoom too); a
  *     soldier in his fort's yard drawn after the fort and clicked there
- *   - sprite keys: a building's art turn is its own plus the view's, the
- *     look suffixes stay last; a unit's and a projectile's screen direction,
- *     the races' direction, the map gate's pillars
+ *   - the map gate's pillars
  *   - turning changes nothing in the sim
  * ----------------------------------------------------------------------------
  */
@@ -25,10 +22,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { toView, fromView, viewTileOf, viewSize, tileAxes, viewFoot, viewDir, rotMask, rotNibbles, rotBlend, viewAxis, mapRectOfView } from '../src/render/view.js';
+import { toView, fromView, viewTileOf, viewSize, tileAxes, viewFoot, viewDir, rotMask, viewAxis, mapRectOfView } from '../src/render/view.js';
 import { needleAngle } from '../src/ui/hud.js';
 import { Camera, worldOf } from '../src/render/camera.js';
-import { Renderer, coverDepthAt, walkerWorld, ghostOrder, blendCode, aqueductMaskAt, buildingKey, artTurn, raceSpot, mapGateOffset, bridgeSpan } from '../src/render/renderer.js';
+import { Renderer, coverDepthAt, walkerWorld, ghostOrder, artTurn, mapGateOffset, bridgeSpan } from '../src/render/renderer.js';
 import { GameMap, Terrain, Road } from '../src/world/map.js';
 import { turnDir } from '../src/render/turn.js';
 import { newGame, findFree, blockSprite } from './helpers.mjs';
@@ -40,6 +37,7 @@ import { serializeGame } from '../src/core/save.js';
 import { HALF_W, HALF_H, CONFIG } from '../src/config.js';
 import { Group } from 'three';
 import { ModelPass } from '../src/render3d/modelPass.js';
+import { K_FOOTPRINT } from '../src/render/items.js';
 import { modelCoverH, modelCoverKey, modelCoverSpec } from '../src/render/coverArt.js';
 import { BUILDINGS } from '../src/data/buildings.js';
 
@@ -56,6 +54,9 @@ function cameraAt(W, H, t, zoomIndex = 2) {
   cam.centerOnTile(W >> 1, H >> 1);
   return cam;
 }
+
+/** A back end whose every building is a model `H` px high. */
+const models = (H) => ({ hasModel: () => true, model() {}, modelCoverPx: () => H });
 
 /** A renderer good enough for the view helpers (no canvas): the map and a camera. */
 function rendererFor(map, t) {
@@ -285,37 +286,14 @@ test('view: depth order turns with the view (buildings, walkers and ghosts)', ()
   }
 });
 
-test('view: neighbour masks turned are those of the map turned for real (roads, shores, walls, aqueducts, blends)', () => {
-  const map = patchwork();
+test('view: a mask or an axis of the map turned as the view sees it; a building at its own turn plus the view\'s', () => {
   assert.equal(rotMask(0b0001, 1), 0b0010, 'north becomes east at turn 1');
   assert.equal(rotMask(0b1000, 1), 0b0001, 'west becomes north');
   assert.equal(rotMask(0b0101, 3), 0b1010);
   assert.equal(viewAxis('u', 1), 'v');
   assert.equal(viewAxis('u', 2), 'u');
-  for (const t of TURNS) {
-    const m = turnedMap(map, t);
-    const r0 = rendererFor(map, 0);
-    const rt = rendererFor(m, 0);
-    r0.game.buildings = new Map();
-    let blends = 0;
-    let reservoirs = 0;
-    for (let y = 0; y < map.h; y++) {
-      for (let x = 0; x < map.w; x++) {
-        const [vx, vy] = viewTileOf(x, y, t, map.w, map.h);
-        const at = `turn ${t} (${x}, ${y})`;
-        assert.equal(rotMask(r0.roadMask(x, y), t), rt.roadMask(vx, vy), `road ${at}`);
-        assert.equal(rotMask(r0.shoreMask(x, y), t), rt.shoreMask(vx, vy), `shore ${at}`);
-        assert.equal(rotMask(r0.wallMask(x, y), t), rt.wallMask(vx, vy), `wall ${at}`);
-        assert.equal(rotNibbles(aqueductMaskAt(map, RESERVOIRS, x, y), t), aqueductMaskAt(m, RESERVOIRS, vx, vy), `aqueduct ${at}`);
-        if (aqueductMaskAt(map, RESERVOIRS, x, y) > 15) reservoirs++;
-        const code = blendCode(map, x, y);
-        if (code) blends++;
-        assert.equal(rotBlend(code, t), blendCode(m, vx, vy), `blend ${at}`);
-      }
-    }
-    assert.ok(blends > 20, 'the patchwork has plenty of edges to blend');
-    assert.ok(reservoirs > 2, 'and aqueducts meeting reservoirs');
-  }
+  assert.equal(artTurn({ turn: 3 }, 1), 0);
+  assert.equal(artTurn({ turn: 3 }, 3), 2);
 });
 
 test('view: picking a tile, a walker and a building at every turn; a building in front hides a walker', () => {
@@ -369,10 +347,10 @@ test('view: a building hides a figure only where its strips drawn after him are 
       const rr = rendererFor(map, t);
       rr.camera = cameraAt(map.w, map.h, t, zoom);
       rr.camera.centerOnTile(B.x + 1, B.y + 1);
-      Object.assign(rr, { game, overlay: { key: 'none' }, pal: { snow: 0 }, snowKey: '', snowPrev: null, appear: new Map(), coverStrips: [], noRoadMarks: [], walkerSpots: [], unitSpots: [] });
-      // Its art: walls 20 px high over the footprint, open air above (a flag pole's).
+      Object.assign(rr, { game, overlay: { key: 'none' }, pal: { snow: 0 }, snowKey: '', backend: models(20), appear: new Map(), coverStrips: [], noRoadMarks: [], walkerSpots: [], unitSpots: [] });
+      // Its cover: walls 20 px high over the footprint, open air above.
       const spr = blockSprite(S, 20, rr.camera.scale);
-      rr.sprites = { get: () => spr };
+      rr.coverSprites = { get: () => spr };
       const items = [];
       rr.collectBuilding(B, items, false);
       assert.equal(rr.coverStrips.length, 2 * S, `${say}: its strips are kept for clicks`);
@@ -420,10 +398,10 @@ test('view: a soldier in his fort\'s yard is drawn after the fort and clicked th
   for (const t of TURNS) {
     const rr = rendererFor(map, t);
     rr.camera.centerOnTile(fort.x + 1, fort.y + 1);
-    Object.assign(rr, { game, overlay: { key: 'none' }, pal: { snow: 0 }, snowKey: '', snowPrev: null, appear: new Map(), coverStrips: [], noRoadMarks: [] });
+    Object.assign(rr, { game, overlay: { key: 'none' }, pal: { snow: 0 }, snowKey: '', backend: models(40), appear: new Map(), coverStrips: [], noRoadMarks: [] });
     // Walls and towers as tall as a man over the whole footprint: whatever the fort's strips drew after him would hide him.
     const spr = blockSprite(3, 40, rr.camera.scale);
-    rr.sprites = { get: () => spr };
+    rr.coverSprites = { get: () => spr };
     rr.collectBuilding(fort, [], false);
     const front = Math.max(...rr.stripsFor(fort));
     const cam = rr.camera;
@@ -445,63 +423,7 @@ test('view: a soldier in his fort\'s yard is drawn after the fort and clicked th
   }
 });
 
-test('view: sprite keys carry the art turn, the building\'s own plus the view\'s', () => {
-  const b = { type: 'school', size: 2, turn: 0, house: null };
-  assert.equal(buildingKey(b, 0, 0), 'b:school:2:0:0', 'unturned keys as they always were');
-  assert.equal(buildingKey(b, 0, 0, 0), 'b:school:2:0:0');
-  assert.equal(buildingKey(b, 0, 0, 1), 'b:school:2:0:0:t1');
-  b.turn = 3;
-  assert.equal(buildingKey(b, 0, 0, 1), 'b:school:2:0:0', 'turned 3 and seen at 1: the art as drawn');
-  assert.equal(buildingKey(b, 0, 0, 2), 'b:school:2:0:0:t1');
-  assert.equal(artTurn(b, 3), 2);
-  const sick = { type: 'house', size: 1, turn: 1, house: { pop: 5, sick: 3 } };
-  assert.equal(buildingKey(sick, 2, 4, 1), 'b:house:1:2:4:t2:sick', 'the turn before :sick, the look suffixes added after');
-});
-
-test('view: soldiers, ships and missiles face the way they go as the view sees it', () => {
-  const map = new GameMap(30, 30);
-  const r = rendererFor(map, 0);
-  // Marching east (+x): right on the unturned screen, left at turns 1 and 2, right at 3.
-  const u = { id: 1, x: 10.5, y: 10, px: 10, py: 10, facing: 1 };
-  assert.equal(r.unitFace(u, 0), 1);
-  assert.equal(r.unitFace(u, 1), -1);
-  assert.equal(r.unitFace(u, 2), -1);
-  assert.equal(r.unitFace(u, 3), 1);
-  // Standing still it keeps its last heading.
-  const still = { ...u, px: u.x, py: u.y };
-  assert.equal(r.unitFace(still, 1), -1);
-  // Turned to face a foe without moving (the sim's facing says left): a heading that disagrees gives way.
-  still.facing = -1;
-  assert.equal(r.unitFace(still, 0), -1);
-  assert.equal(r.unitFace(still, 2), 1, 'half a turn: the other way');
-  // A unit never seen moving faces as the sim says at turn 0, and the other way at turn 2.
-  const fresh = { id: 2, x: 5, y: 5, px: 5, py: 5, facing: -1 };
-  assert.equal(r.unitFace(fresh, 0), -1);
-  assert.equal(r.unitFace(fresh, 2), 1);
-  // Missiles: their velocity turned with the view.
-  assert.deepEqual(viewDir(1, 0, 1), [-0, 1]);
-  // A soldier who marched south, stopped and fights a foe to his west faces
-  // the foe at every turn (review: at a quarter turn the last step and the
-  // sim's 1-bit facing agreed, and he was drawn facing away).
-  const foe = { id: 8, x: 19, y: 20, px: 19, py: 20, facing: 1 };
-  const soldier = { id: 7, x: 20, y: 20, px: 20, py: 19, facing: -1, target: 0 };
-  r.game.units = new Map([[7, soldier], [8, foe]]);
-  r.unitFace(soldier, 0); // marching south (+y)
-  Object.assign(soldier, { px: 20, py: 20, target: 8 });
-  for (const t of TURNS) {
-    const [a, b] = viewDir(-1, 0, t); // the foe's side, seen at turn t
-    const want = a - b > 0 ? 1 : -1;
-    assert.equal(r.unitFace(soldier, t), t ? want : soldier.facing, `turn ${t}`);
-  }
-});
-
-test('view: the races, the map gate\'s pillars and the walker\'s step turn with the view', () => {
-  const hip = { def: BUILDINGS.hippodrome, x: 10, y: 10, size: 5, turn: 0 };
-  // +U along x: right at turns 0 and 3, left at 1 and 2; the spot itself is on the map, the same at every turn.
-  assert.deepEqual(TURNS.map((t) => raceSpot(hip, 4, 2.5, t)[2]), [1, -1, -1, 1]);
-  assert.deepEqual(raceSpot(hip, 4, 2.5, 2).slice(0, 2), raceSpot(hip, 4, 2.5, 0).slice(0, 2));
-  // A hippodrome laid north-south (turn 1): +U along y, left unturned, and left again at turn 3.
-  assert.deepEqual(TURNS.map((t) => raceSpot({ ...hip, turn: 1 }, 4, 2.5, t)[2]), [-1, -1, 1, 1]);
+test('view: the map gate\'s pillars turn with the view', () => {
   // The gate's pillars stand across the road at every turn: their offset turned with the view.
   const map = new GameMap(20, 20);
   for (let x = 0; x < 6; x++) map.road[map.idx(x, 10)] = Road.ROAD;
@@ -601,39 +523,33 @@ test('view: a building drawn as a model keeps a cover as high as the model, not 
   const S = B.size;
   for (const t of TURNS) {
     const rr = rendererFor(game.map, t);
-    Object.assign(rr, { game, overlay: { key: 'none' }, pal: { snow: 0 }, snowKey: '', snowPrev: null, appear: new Map(), coverStrips: [], noRoadMarks: [], walkerSpots: [], unitSpots: [] });
+    Object.assign(rr, { game, overlay: { key: 'none' }, pal: { snow: 0 }, snowKey: '', appear: new Map(), coverStrips: [], noRoadMarks: [], walkerSpots: [], unitSpots: [] });
     let height; // what the back end says
-    rr.be = { hasModel: () => true, model() {}, modelCoverPx: () => height };
-    const mainAsked = [];
-    rr.sprites = { get: (k) => { mainAsked.push(k); return blockSprite(S, 36, 1); } };
+    let drawn = 0;
+    rr.backend = { hasModel: () => true, model() { drawn++; }, modelCoverPx: () => height };
     const asked = [];
     rr.coverSprites = { get: (k) => { asked.push(k); return blockSprite(S, 36, 1); } };
-    // Not measured yet: the art's cover for a frame.
+    // Not measured yet (its kit is built by this frame's draw): no cover for a frame.
     rr.collectBuilding(B, [], false);
-    assert.equal(rr.coverStrips.length, 2 * S);
-    assert.ok(asked.length === 1 && !asked[0].startsWith('mcov'), `turn ${t}: no measure yet, the art's cover`);
+    assert.equal(rr.coverStrips.length, 0);
+    assert.equal(drawn, 1, 'but drawn');
     // Measured: a box that high.
     height = px;
-    asked.length = 0;
-    rr.coverStrips = [];
     rr.collectBuilding(B, [], false);
+    assert.equal(rr.coverStrips.length, 2 * S);
     assert.deepEqual(asked, [modelCoverKey(S, px)], `turn ${t}: the cover is the model's box`);
-    assert.equal(mainAsked.length, 0, `turn ${t}: the main sprite cache is never asked for a model's art`);
   }
 });
 
-test('view: classic keeps the art for the cover, with a stand-in for a spent budget', () => {
+test('view: until the models are ready a building shows as its flat footprint, and hides nobody', () => {
   const game = newGame({ seed: 'view-pick' });
   const at = findFree(game, 7, 7);
   const B = addBuilding(game, 'well', at.x + 2, at.y + 2);
   const rr = rendererFor(game.map, 0);
-  Object.assign(rr, { game, overlay: { key: 'none' }, pal: { snow: 0 }, snowKey: '', snowPrev: null, appear: new Map(), coverStrips: [], noRoadMarks: [], walkerSpots: [], unitSpots: [] });
-  rr.flatSprites = new Map();
-  rr.be = undefined;
-  const standIns = [];
-  rr.sprites = { get: (k, f, was, standIn) => { standIns.push(typeof standIn); return blockSprite(1, 24, 1); } };
+  Object.assign(rr, { game, overlay: { key: 'none' }, pal: { snow: 0 }, appear: new Map(), coverStrips: [], noRoadMarks: [] });
+  rr.backend = { hasModel: () => false, model() { assert.fail('no model to draw'); } };
   const items = [];
   rr.collectBuilding(B, items, false);
-  assert.deepEqual(standIns, ['function']);
-  assert.equal(items.length >= 1, true, 'its strip is drawn');
+  assert.deepEqual(items.map((it) => [it.kind, it.S]), [[K_FOOTPRINT, 1]]);
+  assert.equal(rr.coverStrips.length, 0);
 });
