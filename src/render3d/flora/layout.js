@@ -22,6 +22,10 @@
  *     (a big tree's crown fills a tile: 4 m) and some a shrub under them,
  *     all at WOOD_SCALE of their species' size.
  *
+ * Shrubland: the dry patches the ground shows as garrigue (groundMap.js
+ * kindOf SCRUB) carry the shrubs and field stones that make them so, most
+ * on some tiles and none on others, and open pasture a bush here and there.
+ *
  * Rocks: an outcrop, boulders and scree by the tile's byte; on a volcanic
  * province's map (Puteoli, Volsinii) some boulders are dark lava.
  *
@@ -129,6 +133,44 @@ export function treesOfTile(map, i, ctx) {
   if (habitatOf(map.waterDist[i]) !== 'wet' && ((vb >> 2) & 7) < 2 && clim.shrub) {
     const b = a + Math.PI * (0.5 + h(13));
     out.push(plant(clim.shrub, 0.5 + Math.cos(b) * 0.3, 0.5 + Math.sin(b) * 0.3, 0.7 + h(14) * 0.4, h(15), h(16)));
+  }
+  return out;
+}
+
+/** What a dry patch's shrubs are, by climate: the maquis's myrtle, wild olive and laurel, the north's laurel and oak scrub. */
+const GARRIGUE = Object.freeze({
+  tyrrhenian: { myrtle: 7, olive: 0.8, laurel: 0.8 },
+  adriatic: { myrtle: 5, olive: 1.5, almond: 0.5 },
+  padane: { laurel: 4, myrtle: 1 },
+  iberian: { myrtle: 4, olive: 2.5, holm: 0.6 },
+  narbonese: { myrtle: 5, olive: 1.5, holm: 0.6 },
+  desert: { olive: 2, myrtle: 3 },
+});
+
+/**
+ * What stands on open ground, tile i: `dry` a patch of garrigue, else
+ * pasture. Plants ({ sp, ... }) and stones ({ kind, ... }), often none.
+ */
+export function shrubsOfTile(map, i, ctx, dry) {
+  const vb = map.variant[i];
+  const h = (k) => hashUnit(i * 11 + vb, k, 0x3b77);
+  const out = [];
+  const mix = GARRIGUE[ctx.climate] || GARRIGUE.tyrrhenian;
+  // (Thickets and clearings, by the field the woods' stands follow: a bush on every tile read as an orchard.)
+  const thick = Math.min(1, Math.max(0, (standField(map, i % map.w, (i / map.w) | 0) - 0.32) / 0.36));
+  const n = dry ? Math.floor(thick * 2.4 + h(1) * 1.6) : h(1) < 0.035 ? 1 : 0;
+  const a = h(2) * Math.PI * 2;
+  for (let k = 0; k < n; k++) {
+    const sp = pickWeighted(mix, h(10 + k * 5));
+    // (A wild olive or a laurel of the garrigue is a bush: kept to a man's height or so.)
+    const s = (0.55 + h(11 + k * 5) * 0.55) * (SPECIES[sp].size.h > 3 ? 0.5 : 0.85);
+    const r = n === 1 ? 0.25 * h(12 + k * 5) : 0.2 + 0.14 * h(12 + k * 5);
+    const b = a + (k * Math.PI * 2) / n;
+    out.push({ sp, v: Math.floor(h(13 + k * 5) * TREE_VARIANTS) % TREE_VARIANTS, x: 0.5 + Math.cos(b) * r, z: 0.5 + Math.sin(b) * r, yaw: h(14 + k * 5) * Math.PI * 2, s });
+  }
+  // A stone the plough never moved.
+  if (h(40) < (dry ? 0.2 : 0.012)) {
+    out.push({ kind: 'boulder', v: Math.floor(h(41) * ROCKS.boulder.n) % ROCKS.boulder.n, x: 0.5 - Math.cos(a) * 0.3, z: 0.5 - Math.sin(a) * 0.3, yaw: h(42) * Math.PI * 2, s: 0.28 + h(43) * 0.32 });
   }
   return out;
 }

@@ -1704,7 +1704,9 @@ Classic does not change.
   Light through the leaves: a crown with the sun behind it glows at its rim.
   The date palm is its own: a ringed curving trunk, fronds as bent strips of the frond's texture, the dead ones hanging.
   Two shapes (seeds) a species; the tile's own scale and turn.
-* **Rocks** (`rockModel.js`): limestone beds of jointed blocks, each stepped back from the one under it, boulders split from them, scree, dark lava boulders; stones from a superellipsoid (boxy for a
+* **Open ground** (`layout.js shrubsOfTile`, on grass tiles with no road, building or rubble: `flora.js tileFlora` 3 and 4): on a dry patch (the ground's own SCRUB kind, `groundMap.js kindOf`) shrubs in thickets and clearings by the woods' stand field, and field stones; in pasture a bush on about one tile in thirty.
+  Scenery only: the sim knows nothing of them, and a tile built on loses them.
+* **Rocks** (`rockModel.js`): a crag of one leaning limestone block with others split from it along its joints, faceted where it broke, boulders split from them, scree, dark lava boulders; stones from a superellipsoid (boxy for a
   bed's blocks, rounder for lava) cut flat by a few planes where they split, worn round, uneven by noise; sunk into the ground, darker toward the foot (contact shade), moss low on the side away from the
   sun and on ledges, the `crag` texture's lichens (grey-green crusts, orange Xanthoria, black streaks).
   Snow and rain as on every model.
@@ -2134,7 +2136,7 @@ Classic does not change.
 | Open sea | water 6+ tiles deep somewhere | water over sand, blue, surf at the shore |
 | Shore | where land meets water (2D: shore masks) | the shore distance: a smooth coast, the wet band |
 | Natural edges | a kind beside another (2D: blend fringes) | bent, height-won blends: wandering |
-| Country road | `Road.ROAD`, no building beside | gravel, rounded junctions, a worn verge |
+| Country road | `Road.ROAD`, no building beside | gravel with two wheel ruts and a grassy crown, rounded bends, a worn verge |
 | Town street | a road with a building (not a farm) beside, the Imperial road's ends | basalt between limestone kerbs, a gravel margin |
 | Plaza | `Road.PLAZA` | travertine flagstones to its edges |
 | Bridge | `Road.BRIDGE` (the deck is a sprite) | the water under it |
@@ -2224,7 +2226,9 @@ Not on the map, so not drawn: marsh, wolves' dens (`sim/wildlife.js` keeps a den
   row, where the sprite stands them; a pen is mud and straw inside its fence; a paddock and a footing are grass worn through in patches.
   Burned rubble is ash and charred beams with the grass round it scorched in a wandering edge, its embers glowing (breathing, in the emissive) while the tile still burns.
   Roads from the pixel's own tile: a distance field of a centre square and an arm to each linked side (corners rounded, junctions filleted), so roads bend and meet as the 2D art's do, 76% of a tile
-  wide, with a worn verge (no wheel ruts: they read as streaks); a street's basalt has limestone kerbs and a gravel margin; a plaza is flagstones to its edges.
+  wide, with a worn verge.
+  Its two wheel ruts and the grass on the crown between them are measured from the line down the road's middle (`gRoadLine`: out from the tile's middle to each linked side), not from the shape's own depth, whose arms overlap and restart at every tile: that drew the ruts as a ladder.
+  A street's basalt has a dark gutter, limestone kerbs and a gravel margin; a plaza is flagstones to its edges.
   Rubble is read between tile middles like the kinds, so a fallen block's rubble is one heap.
   Water from the shore distance: the bed seen through the shallows fading into the water's colour (a river green-blue, the sea blue), two scales of ripples drifting, a broken line of foam lapping at the
   edge, the sky's colour by Fresnel on the rippled normal in place of the environment's reflection (a hazy horizon made the water milky), glitter (High); a wet band on the land.

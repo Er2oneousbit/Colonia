@@ -74,7 +74,7 @@ export const ENVELOPES = Object.freeze({
 /** How many times over the sprays cover the lobes at each level of detail, and their size against the species'. */
 const LOD_COVER = [1.9, 1.8];
 const LOD_SIZE = [1.35, 1.9];
-/** The most sprays a tree carries at each level (four and two triangles each). */
+/** The most sprays a tree carries at each level (four and two triangles each); a shrub about a third (dry ground is full of them). */
 const LOD_MAX = [800, 420];
 
 const V = (x, y, z) => new Vector3(x, y, z);
@@ -370,7 +370,7 @@ export function buildTree({ species = 'holm', variant = 0, look = 'leaf', lod = 
   const flowerCards = [];
   const size = s.leaf.card * k * LOD_SIZE[lod] * (fol.size || 1);
   const area = lobes.reduce((a, l) => a + l.r * l.r * 7, 0);
-  const cards = Math.min(LOD_MAX[lod], Math.max(12, Math.round((area * LOD_COVER[lod]) / (size * size))));
+  const cards = Math.min(LOD_MAX[lod] * (s.form === 'shrub' ? 0.35 : 1), Math.max(12, Math.round((area * LOD_COVER[lod]) / (size * size))));
   const place = (n, makeColour, into) => {
     for (let i = 0; i < n; i++) {
       const a = onLobes(lobes, area, rnd);

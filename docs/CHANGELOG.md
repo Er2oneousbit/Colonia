@@ -3,6 +3,18 @@
 Every release, newest first: what changed and why, with what was measured.
 The plan, the open lists and the decisions live in [ROADMAP.md](ROADMAP.md); the parity numbers (#n) there point at these entries.
 
+## v0.30.25
+
+Roads and the landscape.
+
+* **Country roads are cart roads**: two wheel ruts that follow every bend and meet at the crossings, grass on the crown between them, crumbling shoulders, edges that wander, rounded corners. They were straight ribbons of grit.
+* **Streets** are warmer lava stone with a darker gutter, and the kerbs no longer shout.
+* **Dry ground grows things**: myrtle, wild olive and laurel in thickets and clearings, field stones among them, and a bush here and there in open pasture. They are scenery only: build over them as before.
+* **Rocks are crags**: a leaning block with others split from it, broken faces, where they were stacks of rounded slabs.
+* **The sea** is green over the shelf and deepens in patches, with swells breaking as they come in; fewer sparkles.
+* The map's rim is a soft line, not a black one, and one kind of ground runs into the next more gently.
+* 1509 unit tests
+
 ## v0.30.24
 
 The first of the art's second pass: what every building stands in.

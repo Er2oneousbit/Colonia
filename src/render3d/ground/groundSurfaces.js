@@ -147,10 +147,10 @@ const scrub = {
     glsl: `
       float cav = cavity( F.x, B.x, 4.0 );
       float b = F.y;
-      col = mix( ${rgb('#94805e')}, ${rgb('#7f6c50')}, sstep( 0.4, 0.7, soilN ) );
+      col = mix( ${rgb('#8f7d58')}, ${rgb('#7a6a4a')}, sstep( 0.4, 0.7, soilN ) );
       // Dry grass over most of it, in tussocks (straw on top, still green at the base).
       float tuss = sstep( 0.3, 0.55, tussN );
-      col = mix( col, mix( ${rgb('#7c8448')}, ${rgb('#9c9558')}, sstep( 0.35, 0.7, blades ) ), tuss * 0.9 );
+      col = mix( col, mix( ${rgb('#75823f')}, ${rgb('#97984e')}, sstep( 0.35, 0.7, blades ) ), tuss * 0.9 );
       if ( F.z > 0.0 ) col = mix( col, ${rgb('#a59c88')}, F.z * 0.8 );
       if ( b > 0.0 ) {
         vec3 leaf[4] = ${rgbs(['#4a5530', '#56603a', '#5d5a35', '#3f4b2c'])};
@@ -235,8 +235,8 @@ const rock = {
       // A rounded stone round its point, its outline roughened.
       float r = hash2( int( rockC.id ), 1, uSeed );
       float boulder = 0.0;
-      if ( r <= 0.75 ) {
-        float R = 0.22 + r * 0.32;
+      if ( r <= 0.45 ) {
+        float R = 0.2 + r * 0.4;
         float x = clamp( 1.0 - rockC.f1 * ( 0.85 + rough * 0.3 ) / R, 0.0, 1.0 );
         boulder = sqrt( x ) * ( 0.6 + r * 0.5 );
       }
@@ -254,8 +254,8 @@ const rock = {
       float b = F.y;
       vec3 greys[5] = ${rgbs(['#8e897e', '#827d73', '#99927f', '#7d776d', '#9d9584'])};
       // Between the stones: brown stony soil, tufts of grass in its pockets.
-      col = mix( ${rgb('#86735a')}, ${rgb('#74644c')}, sstep( 0.4, 0.7, soilN ) );
-      float tuft = sstep( 0.6, 0.7, tuftN ) * ( 1.0 - sstep( 0.0, 0.1, b ) );
+      col = mix( ${rgb('#8a7857')}, ${rgb('#75674a')}, sstep( 0.4, 0.7, soilN ) );
+      float tuft = sstep( 0.5, 0.62, tuftN ) * ( 1.0 - sstep( 0.0, 0.1, b ) );
       col = mix( col, ${rgb('#66703a')}, tuft * 0.75 );
       if ( F.z > 0.0 ) col = mix( col, greys[int( hash2( int( screeC.id ), 2, uSeed ) * 5.0 )], sstep( 0.0, 0.15, F.z ) * 0.7 );
       if ( b > 0.0 ) {

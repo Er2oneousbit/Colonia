@@ -216,7 +216,7 @@ export const SPECIES = Object.freeze({
     twig: { branches: 3, twigs: 2 },
     leaf: { tex: 'leaf-ovate', card: 0.42, dens: 20, core: 0.9, rough: 0.45 },
     bark: { tex: 'bark-smooth', tint: 0x6e6050 },
-    colours: { leaf: [0x3c602c, 0x446a32, 0x345628], blossom: [0xf2efe4, 0xece6d6] },
+    colours: { leaf: [0x587838, 0x64823e, 0x4e6c32], blossom: [0xf2efe4, 0xece6d6] },
     looks: 'myrtle',
   },
   cherry: {

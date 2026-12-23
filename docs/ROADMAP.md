@@ -198,8 +198,8 @@ Ideas that would change the original's economy or rules; each would come as an o
   Since v0.30 nearly everything is 3D (every building, all twenty home levels, walkers, units, ships, trees and rocks); what is still flat (missiles in flight, overlays) would
   read as cards lying on the ground from low down, so those come first.
 * **The art, redone** (from v0.30.24): every model and surface gone over again for how it reads at the game's own distance, one group a patch release, the light and the shared surfaces first since every model stands in them.
-  Done: the day's light, the woods, the pasture and the forest floor (v0.30.24).
-  To do, in order: roofs and plaster (shared by nearly everything), roads and their edges, the twenty homes, temples and civic buildings, industry and farms, the waterside and ships, forts and walls, people and beasts, then the Classic sprites to match.
+  Done: the day's light, the woods, the pasture and the forest floor (v0.30.24); roads, streets, dry ground, rocks and the sea (v0.30.25).
+  To do, in order: roofs and plaster (shared by nearly everything), the twenty homes, temples and civic buildings, industry and farms, the waterside and ships, forts and walls, people and beasts, then the Classic sprites to match.
 * **The WebGL renderer, what is left** (status at v0.30.21):
   * Still flat: the missiles in flight (arrows, sling stones and fire pots are quads of shared textures) and the overlays. Every building the player can build is a model.
   * Period check: still to check that the 2D sprites of the other rebuilt monuments (render/monumentArt.js) match their models; the senate house, warehouse, forts, prefecture, engineer's post, baths and arena do.

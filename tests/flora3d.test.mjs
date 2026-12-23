@@ -27,7 +27,7 @@ import { Group, Box3 } from 'three';
 import { GameMap, Terrain, Road } from '../src/world/map.js';
 import { generateMap } from '../src/world/mapgen.js';
 import { SPECIES, SPECIES_IDS, CLIMATES, lookOf, looksOf, climateOf, ROCKS } from '../src/render3d/flora/species.js';
-import { treesOfTile, rocksOfTile, habitatOf, standField, WOOD_SCALE } from '../src/render3d/flora/layout.js';
+import { treesOfTile, rocksOfTile, shrubsOfTile, habitatOf, standField, WOOD_SCALE } from '../src/render3d/flora/layout.js';
 import { Flora, floraLod, tileFlora, FLORA_LOD0_PX, FLORA_LOD1_PX, CHUNK } from '../src/render3d/flora/flora.js';
 import { buildTree } from '../src/render3d/flora/treeModel.js';
 import { buildRock } from '../src/render3d/flora/rockModel.js';
@@ -145,7 +145,7 @@ test('flora3d: the province decides the mix: the desert\'s palms, the Po\'s popl
   assert.ok(volc.lava > 0, JSON.stringify(volc));
 });
 
-test('flora3d: a tile shows trees or rocks as the 2D renderer draws their sprites (not under a road or a building)', () => {
+test('flora3d: a tile shows trees or rocks as the 2D renderer draws their sprites, open grass its shrubs, and nothing under a road or a building', () => {
   const m = new GameMap(16, 16);
   m.terrain.fill(Terrain.TREES);
   m.terrain[m.idx(3, 3)] = Terrain.ROCK;
@@ -156,7 +156,12 @@ test('flora3d: a tile shows trees or rocks as the 2D renderer draws their sprite
   m.building[m.idx(7, 7)] = 8;
   assert.equal(tileFlora(m, m.idx(1, 1)), 1);
   assert.equal(tileFlora(m, m.idx(3, 3)), 2);
-  assert.equal(tileFlora(m, m.idx(4, 4)), 0);
+  assert.ok(tileFlora(m, m.idx(4, 4)) >= 3, 'open grass: its bushes and stones');
+  m.road[m.idx(4, 4)] = Road.ROAD;
+  assert.equal(tileFlora(m, m.idx(4, 4)), 0, 'none on a road');
+  m.road[m.idx(4, 4)] = Road.NONE;
+  m.rubble[m.idx(4, 4)] = 1;
+  assert.equal(tileFlora(m, m.idx(4, 4)), 0, 'none in rubble');
   assert.equal(tileFlora(m, m.idx(5, 5)), 0);
   assert.equal(tileFlora(m, m.idx(6, 6)), 0);
   assert.equal(tileFlora(m, m.idx(7, 7)), 0);
@@ -190,9 +195,11 @@ test('flora3d: clearing a forest tile takes its trees away at the next revision 
   m.revision++;
   assert.equal(f.sync(), true);
   assert.equal(f.version, v0 + 1);
-  assert.deepEqual(recsOf(t), []);
+  // (Its trees are gone; as open grass it may have a bush of its own.)
+  const open = shrubsOfTile(m, t, TYR, tileFlora(m, t) === 3);
+  assert.equal(recsOf(t).length, open.length);
   assert.deepEqual(around.map(recsOf), before);
-  assert.equal(f.counts().trees, total - treesOfTile(m, t, TYR).length);
+  assert.equal(f.counts().trees, total - treesOfTile(m, t, TYR).length + open.filter((p) => p.sp).length);
   // A building placed over a wood (its footprint's tiles) hides them too; taken away, they come back.
   const u = t + 2 * m.w;
   const had = recsOf(u);
@@ -270,6 +277,31 @@ test('flora3d: a crown in leaf has a closed body behind its sprays, so its limbs
     }
   }
   assert.ok(!body({ species: 'chestnut', look: 'bare', lod: 1 }));
+});
+
+test('flora3d: dry ground has thickets and clearings, pasture a bush here and there, the same every time', () => {
+  const m = new GameMap(48, 48);
+  for (let i = 0; i < m.size; i++) m.variant[i] = (i * 73 + 11) & 255;
+  const per = (dry) => {
+    const n = [];
+    for (let i = 0; i < m.size; i++) {
+      const list = shrubsOfTile(m, i, TYR, dry);
+      assert.deepEqual(shrubsOfTile(m, i, TYR, dry), list);
+      for (const p of list) {
+        assert.ok(p.x > 0 && p.x < 1 && p.z > 0 && p.z < 1);
+        // A bush, never a tree: it must not hide the ground a player wants to build on.
+        if (p.sp) assert.ok(p.s * SPECIES[p.sp].size.h < 3.4, `${p.sp} ${p.s}`);
+      }
+      n.push(list.filter((p) => p.sp).length);
+    }
+    return n;
+  };
+  const dry = per(true);
+  const bare = dry.filter((n) => n === 0).length / dry.length;
+  assert.ok(bare > 0.1 && bare < 0.7, `${bare} of the garrigue's tiles bare`);
+  assert.ok(dry.some((n) => n >= 2));
+  const open = per(false).filter((n) => n > 0).length / m.size;
+  assert.ok(open > 0.01 && open < 0.07, `${open} of the pasture's tiles with a bush`);
 });
 
 test('flora3d: rocks sit in the ground, each level lighter', () => {
