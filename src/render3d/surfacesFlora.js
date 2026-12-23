@@ -31,6 +31,9 @@
  *   leaf-blossom   five-petalled flowers along a twig, a few young leaves
  *                  (self-coloured: the cherry's and almond's blossom)
  *
+ *   leaf-mass      not a spray: small leaves layered thick with dark between
+ *                  them, opaque and tiling, for the body of a crown
+ *
  * Bark and rock:
  *   bark-plates    the stone pine's: thick plates between deep fissures
  *   bark-mottle    the plane's: smooth, flaking in jigsaw patches of three
@@ -492,7 +495,7 @@ const barkPlates = {
     noise: { tone: fbm(3, 3, 7), peel: fbm(12, 3, 8) },
     glsl: `
       float cav = cavity( F.x, B.x, 5.0 );
-      vec3 face = mix( ${rgb('#9a8a7a')}, ${rgb('#c49a7a')}, sstep( 0.45, 0.75, peel ) );
+      vec3 face = mix( ${rgb('#8c7f70')}, ${rgb('#a3876c')}, sstep( 0.45, 0.75, peel ) );
       face *= 0.88 + hash2( int( F.z ), 2, uSeed ) * 0.2;
       col = mix( ${rgb('#3a2c24')}, face, F.y );
       col = mix( col, col * 0.5, cav * 0.7 );
@@ -590,18 +593,53 @@ const crag = {
   normal: { depth: 0.03 / 2.0 },
 };
 
+/**
+ * The body of a crown: three layers of small leaves, each a low dome at its
+ * own turn, the gaps between them dark. In the sprays' pale neutral green,
+ * so the vertex colours give the species' and the season's.
+ */
+const leafMass = {
+  fields: {
+    noise: {
+      warp: fbm(6, 2, 4),
+      a: cells(11, 0, 0.95, { sy: 1.5, warp: { u: ['warp', 0.05, -0.5] } }),
+      b: cells(13, 7, 0.95, { sy: 0.7, warp: { v: ['warp', 0.05, -0.5] } }),
+      c3: cells(16, 13, 0.95, { warp: { u: ['warp', 0.05, -0.5] } }),
+      clump: fbm(4, 3, 2),
+    },
+    glsl: `
+      float x = sstep( 0.5, 0.16, a.f1 );
+      float y = sstep( 0.5, 0.16, b.f1 ) * 0.8;
+      float z = sstep( 0.5, 0.16, c3.f1 ) * 0.55;
+      float cover = max( x, max( y, z ) );
+      float id = x >= max( y, z ) ? a.id : y >= z ? b.id + 977.0 : c3.id + 1913.0;
+      return vec4( cover * 0.65 + clump * 0.3, cover, id, clump );`,
+  },
+  blur: [3],
+  colour: {
+    noise: { tone: fbm(4, 3, 9) },
+    glsl: `
+      float cav = cavity( F.x, B.x, 5.0 );
+      vec3 c = ${rgb('#d0d6c4')} * ( 0.8 + 0.32 * hash2( int( F.z ), 1, uSeed ) + ( tone - 0.5 ) * 0.15 );
+      col = mix( c, c * 0.2, max( cav * 0.6, ( 1.0 - F.y ) * 0.85 ) );
+      orm = vec3( 1.0 - max( cav * 0.6, ( 1.0 - F.y ) * 0.6 ), 0.8, 0.0 );`,
+  },
+  normal: { depth: 0.03 },
+};
+
 /** The countryside's flora and rock surfaces, in surfaces.js's form (metres a repeat, texture size, recipe). */
 export const FLORA_SURFACES = Object.freeze({
-  'leaf-ovate': { metres: 1, size: 512, ...spray(leafSpray({ leaves: 36, len: 0.23, pet: 0.1, half: '0.3 * pow( sin( 3.14159 * pow( s, 0.72 ) ), 0.85 )', angle: 0.85 })) },
-  'leaf-lobed': { metres: 1, size: 512, ...spray(leafSpray({ leaves: 21, len: 0.3, pet: 0.06, half: '0.36 * pow( sin( 3.14159 * pow( s, 0.85 ) ), 0.75 )', angle: 0.9, tipward: 0.7, lobes: 4.5 })) },
-  'leaf-lance': { metres: 1, size: 512, ...spray(leafSpray({ leaves: 39, len: 0.29, pet: 0.05, half: '0.12 * pow( sin( 3.14159 * s ), 1.1 )', angle: 0.55 })) },
-  'leaf-serrate': { metres: 1, size: 256, ...spray(leafSpray({ leaves: 18, len: 0.36, pet: 0.06, half: '0.17 * pow( sin( 3.14159 * pow( s, 0.9 ) ), 0.9 )', angle: 0.75, serr: 0.16, tipward: 0.3 })) },
-  'leaf-palmate': { metres: 1, size: 512, ...spray(palmateSpray()) },
-  'leaf-deltoid': { metres: 1, size: 256, ...spray(leafSpray({ leaves: 21, len: 0.24, pet: 0.32, half: '0.48 * min( 1.0, s * 4.0 ) * pow( 1.0 - s, 0.85 )', angle: 0.95 })) },
+  'leaf-ovate': { metres: 1, size: 512, ...spray(leafSpray({ leaves: 66, len: 0.155, pet: 0.1, half: '0.3 * pow( sin( 3.14159 * pow( s, 0.72 ) ), 0.85 )', angle: 0.85 })) },
+  'leaf-lobed': { metres: 1, size: 512, ...spray(leafSpray({ leaves: 48, len: 0.19, pet: 0.06, half: '0.36 * pow( sin( 3.14159 * pow( s, 0.85 ) ), 0.75 )', angle: 0.9, tipward: 0.7, lobes: 4.5 })) },
+  'leaf-lance': { metres: 1, size: 512, ...spray(leafSpray({ leaves: 60, len: 0.21, pet: 0.05, half: '0.12 * pow( sin( 3.14159 * s ), 1.1 )', angle: 0.55 })) },
+  'leaf-serrate': { metres: 1, size: 512, ...spray(leafSpray({ leaves: 42, len: 0.23, pet: 0.06, half: '0.17 * pow( sin( 3.14159 * pow( s, 0.9 ) ), 0.9 )', angle: 0.75, serr: 0.16, tipward: 0.3 })) },
+  'leaf-palmate': { metres: 1, size: 512, ...spray(palmateSpray({ leaves: 30, len: 0.21 })) },
+  'leaf-deltoid': { metres: 1, size: 512, ...spray(leafSpray({ leaves: 48, len: 0.165, pet: 0.32, half: '0.48 * min( 1.0, s * 4.0 ) * pow( 1.0 - s, 0.85 )', angle: 0.95 })) },
   'leaf-needle': { metres: 1, size: 512, ...spray(needleSpray(), LEAF_COLOUR, 0.008) },
   'leaf-scale': { metres: 1, size: 512, ...spray(scaleSpray(), LEAF_COLOUR, 0.01) },
   'leaf-frond': { metres: 1, size: 512, ...spray(frondSpray()) },
   'leaf-blossom': { metres: 1, size: 256, ...spray(blossomSpray(), BLOSSOM_COLOUR) },
+  'leaf-mass': { metres: 1.2, size: 512, ...leafMass },
   'bark-plates': { metres: 1.2, size: 256, ...barkPlates },
   'bark-mottle': { metres: 1.6, size: 256, ...barkMottle },
   'bark-smooth': { metres: 0.8, size: 256, ...barkSmooth },

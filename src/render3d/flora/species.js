@@ -101,8 +101,8 @@ export const SPECIES = Object.freeze({
     limbs: { n: 7, from: 0.8, rise: 0.85, bow: 0.3 },
     twig: { branches: 4, twigs: 3 },
     leaf: { tex: 'leaf-needle', card: 0.85, dens: 13, core: 0.25, rough: 0.7 },
-    bark: { tex: 'bark-plates', tint: 0xa0705a },
-    colours: { leaf: [0x41612f, 0x4a6b33, 0x3a5a2c, 0x557538] },
+    bark: { tex: 'bark-plates', tint: 0x8c6a52 },
+    colours: { leaf: [0x4a662c, 0x557230, 0x415c2a, 0x627e38] },
     looks: 'evergreen',
   },
   holm: {
@@ -113,7 +113,7 @@ export const SPECIES = Object.freeze({
     twig: { branches: 4, twigs: 3 },
     leaf: { tex: 'leaf-ovate', card: 0.62, dens: 11, core: 0.8, rough: 0.55 },
     bark: { tex: 'bark', tint: 0x5f5850 },
-    colours: { leaf: [0x2f4a26, 0x36522b, 0x2a4322, 0x3d5a2e], under: [0x7d8466, 0x8a9070] },
+    colours: { leaf: [0x46602e, 0x4e6832, 0x3e562a, 0x587038], under: [0x7d8466, 0x8a9070] },
     looks: 'evergreen',
   },
   oak: {
@@ -125,7 +125,7 @@ export const SPECIES = Object.freeze({
     leaf: { tex: 'leaf-lobed', card: 0.7, dens: 8, core: 0.35, rough: 0.7 },
     bark: { tex: 'bark', tint: 0x6e665a },
     colours: {
-      leaf: [0x4a6a2c, 0x547532, 0x42612a, 0x5c7a36], spring: [0x8fae4c, 0x9cb85a, 0x84a446],
+      leaf: [0x4a6a2c, 0x547532, 0x42612a, 0x5c7a36], spring: [0x76963c, 0x82a046, 0x6c8c38],
       autumn: [0x9a6a2c, 0x8a5426, 0xa87a34, 0x7a4a22], dead: [0x8a6a44, 0x7a5a3a, 0x967652],
     },
     looks: 'oak',
@@ -205,7 +205,7 @@ export const SPECIES = Object.freeze({
     twig: { branches: 3, twigs: 3 },
     leaf: { tex: 'leaf-ovate', card: 0.55, dens: 12, core: 0.85, rough: 0.45 },
     bark: { tex: 'bark-smooth', tint: 0x6a6658 },
-    colours: { leaf: [0x2e4e26, 0x34562a, 0x29452a, 0x3a5c30] },
+    colours: { leaf: [0x3a5e2a, 0x42662e, 0x34542a, 0x4a6e34] },
     looks: 'evergreen',
   },
   myrtle: {
@@ -216,7 +216,7 @@ export const SPECIES = Object.freeze({
     twig: { branches: 3, twigs: 2 },
     leaf: { tex: 'leaf-ovate', card: 0.42, dens: 20, core: 0.9, rough: 0.45 },
     bark: { tex: 'bark-smooth', tint: 0x6e6050 },
-    colours: { leaf: [0x2f5228, 0x375c2e, 0x2a4824], blossom: [0xf2efe4, 0xece6d6] },
+    colours: { leaf: [0x3c602c, 0x446a32, 0x345628], blossom: [0xf2efe4, 0xece6d6] },
     looks: 'myrtle',
   },
   cherry: {

@@ -12,6 +12,8 @@
  *            test, and alpha to coverage where the canvas is multisampled:
  *            soft edges, no sorting), both sides drawn with the crown's
  *            outward normal (LOOK_KIND.FOLIAGE), swaying and fluttering
+ *   mass     per species: the closed body of leaves inside each lobe of a crown
+ *            (treeModel.js lobeBody), opaque, swaying with the sprays over it
  *   rock     the limestone of outcrops and boulders (`crag`), and the dark
  *            lava of a volcanic province's boulders
  *
@@ -78,6 +80,14 @@ export function foliageMaterial(sp, tex = null, lite = false) {
   patchLook(m, { snow: 0.8, wet: 0.7, sway: swayOf(sp), swayH: s.size.h, kind: LOOK_KIND.FOLIAGE });
   CACHE.set(key, m);
   return m;
+}
+
+/** The leafy bodies of a species' crown. */
+export function massMaterial(sp) {
+  const s = SPECIES[sp];
+  return material(`flora-mass-${sp}`, {
+    surface: 'leaf-mass', vertexColors: true, snow: 0.8, wet: 0.7, sway: swayOf(sp), swayH: s.size.h, kind: LOOK_KIND.WOOD, normal: 1.4,
+  });
 }
 
 /** The rocks' materials: limestone (a warm tint on the desert's maps) and lava. */

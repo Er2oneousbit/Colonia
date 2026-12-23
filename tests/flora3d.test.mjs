@@ -255,6 +255,23 @@ test('flora3d: every species grows on the ground within reach of its tile; each 
   assert.ok(kitOf(buildTree({ species: 'cherry', look: 'blossom', lod: 1 }).group).parts.some((p) => /blossom/.test(p.material.name)));
 });
 
+test('flora3d: a crown in leaf has a closed body behind its sprays, so its limbs never show through; bare wood has none', () => {
+  const body = (o) => buildTree({ variant: 0, ...o }).meshes.find((m) => m.name === 'mass');
+  for (const sp of SPECIES_IDS) {
+    if (sp === 'palm') continue; // fronds, no crown
+    for (const lod of [0, 1]) {
+      const m = body({ species: sp, look: 'leaf', lod });
+      assert.ok(m, `${sp} at level ${lod}`);
+      assert.ok(!(m.material.alphaTest > 0) && !m.material.transparent, `${sp}: its body is opaque`);
+      // It fills most of the crown: a body a few twigs could hide would leave the holes open.
+      const box = new Box3().setFromObject(m);
+      const all = new Box3().setFromObject(buildTree({ species: sp, variant: 0, look: 'leaf', lod }).group);
+      assert.ok(box.max.x - box.min.x > (all.max.x - all.min.x) * 0.5, `${sp}: a body as wide as its crown`);
+    }
+  }
+  assert.ok(!body({ species: 'chestnut', look: 'bare', lod: 1 }));
+});
+
 test('flora3d: rocks sit in the ground, each level lighter', () => {
   const box = new Box3();
   for (const [kind, r] of Object.entries(ROCKS)) {

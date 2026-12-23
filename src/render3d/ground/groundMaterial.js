@@ -461,7 +461,7 @@ void groundSurface() {
   // Large soft variation across a field: tone, and patches drier or lusher.
   float macro = ${N.macro};
   float macro2 = ${N.macro2};
-  col *= 0.88 + 0.24 * macro;
+  col *= 0.8 + 0.4 * macro;
   // The season: living things take its colour (the soil between them keeps its own).
   {
     float l = gLum( col );
@@ -475,6 +475,13 @@ void groundSurface() {
     // wood's floor turn russet and gold in autumn, then brown into the litter.
     if ( decF > 0.0 ) col = mix( col, uGVeg * ( 0.1 / max( gLum( uGVeg ), 1e-3 ) ) * mix( 1.0, 0.75 + 0.5 * h, 0.5 ), decF * ( 1.0 - uGFlowers ) );
     if ( decL > 0.0 ) col = mix( col, mix( vec3( 0.42, 0.13, 0.03 ), vec3( 0.55, 0.32, 0.05 ), macro2 ) * ( 0.7 + 0.5 * h ), decL * uGLeaves );
+  }
+  // Pasture is never one green: sun-dried on the rises, deeper where the damp gathers, in drifts tens of metres across.
+  {
+    float drift = clamp( ( macro - 0.5 ) * 2.4 + ( macro2 - 0.5 ) * 0.7, -1.0, 1.0 );
+    vec3 sere = col * vec3( 1.5, 1.14, 0.8 );
+    vec3 lush = col * vec3( 0.66, 0.84, 0.7 );
+    col = mix( col, drift > 0.0 ? sere : lush, abs( drift ) * plants );
   }
 
   // How much of the surface's high relief stays clear of snow (a field's ridges, rubble's lumps:

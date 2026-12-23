@@ -3,6 +3,16 @@
 Every release, newest first: what changed and why, with what was measured.
 The plan, the open lists and the decisions live in [ROADMAP.md](ROADMAP.md); the parity numbers (#n) there point at these entries.
 
+## v0.30.24
+
+The first of the art's second pass: what every building stands in.
+
+* **Woods that look like woods.** A crown was loose cards a metre wide with some fifteen leaves on each, and the bare limbs showed through. It is now a heap of leafy boughs, each a solid body lit on top and dark beneath, dressed in sprays of leaves about two thirds the size. Stone pines read as parasols, and trunks are bark brown, not pink.
+* **Daylight no longer turns stone lavender.** The sky that lights the shade has sunlit haze in it, so white marble in shadow is white and foliage is green, not teal.
+* **Pasture in drifts** of sun-dried and damp green instead of one flat colour, and a forest floor of moss and olive-brown litter instead of red.
+* Frame time on an RTX 5060 Ti at 2x pixels, against v0.30.23: 15.5 ms in a wood at mid zoom (15.3), 16.7 closer (15.8), 13.1 at the closest measured (10.2).
+* 1508 unit tests
+
 ## v0.30.23
 
 * **The last of the audit's leftovers** (#9). 43 exports nothing used are gone (the vault and drum builders the baths' rebuild left behind, name lists, triangle counters), with the imports only they needed; nothing on screen changes. A unit test now fails when an export is used nowhere at all.

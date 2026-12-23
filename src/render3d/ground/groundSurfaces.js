@@ -192,7 +192,7 @@ const forest = {
       float leaf2 = sstep( 1.0, 0.75, length( l2 ) ) * ( 1.0 - leaf );
       float needles = sstep( 0.64, 0.76, max( needleA, needleB ) ) * sstep( 0.4, 0.65, needleM ) * ( 1.0 - leaf );
       float twig = pow( twigN, 22.0 ) * sstep( 0.5, 0.65, twigMask );
-      float moss = sstep( 0.5, 0.64, mossN ) * ( 0.75 + mossFine * 0.5 );
+      float moss = sstep( 0.4, 0.58, mossN ) * ( 0.75 + mossFine * 0.5 );
       return vec4( leaf * 0.35 + leaf2 * 0.22 + needles * 0.12 + base * 0.3 + twig * 0.35 + moss * 0.18, leaf + leaf2 * 0.6, moss, max( twig, needles * 0.5 ) );`,
   },
   blur: [2],
@@ -201,16 +201,16 @@ const forest = {
     glsl: `
       float cav = cavity( F.x, B.x, 6.0 );
       // Old litter is olive-brown and grey-brown; the last leaves down, tan and ochre.
-      vec3 litter[6] = ${rgbs(['#6a5a3c', '#77623f', '#5c4f36', '#836a42', '#6d6145', '#8a7650'])};
+      vec3 litter[6] = ${rgbs(['#5e5638', '#6b603c', '#524a32', '#75683f', '#5f5a3e', '#7c7048'])};
       bool top = F.y > 0.7;
       int id = top ? int( leafC.id ) : int( leafD.id );
-      col = mix( ${rgb('#57472f')}, ${rgb('#685539')}, soilN );
+      col = mix( ${rgb('#494229')}, ${rgb('#595033')}, soilN );
       vec3 lc = litter[int( hash2( id, 1, uSeed ) * 6.0 )] * ( 0.88 + hash2( id, 2, uSeed ) * 0.25 );
       col = mix( col, top ? lc : lc * 0.88, clamp( F.y, 0.0, 1.0 ) );
       // Drier, paler litter in patches where the canopy opens; darker and damp where it does not.
       col *= mix( 0.86, 1.14, sstep( 0.3, 0.7, dryN ) );
       col = mix( col, ${rgb('#866744')}, F.w * 0.55 );
-      col = mix( col, mix( ${rgb('#4e5d2a')}, ${rgb('#66753a')}, mossTone ), clamp( F.z, 0.0, 1.0 ) * 0.85 );
+      col = mix( col, mix( ${rgb('#46592a')}, ${rgb('#667a38')}, mossTone ), clamp( F.z, 0.0, 1.0 ) * 0.85 );
       col = mix( col, ${rgb('#231b13')}, cav * 0.55 );
       orm = vec3( 1.0 - cav * 0.6, 0.86 - F.z * 0.05, clamp( F.z, 0.0, 1.0 ) );
       // The last leaves to fall lie on top (the shader turns them russet in autumn).

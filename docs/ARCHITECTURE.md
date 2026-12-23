@@ -1696,10 +1696,11 @@ Classic does not change.
 * **Trees** (`treeModel.js`): grown into the species' crown envelope (`ENVELOPES`: flame, parasol, dome, broad, tall dome, ovoid, mop, round, shrub), so the silhouette is the species' whatever the seed:
   the limbs head for points on the envelope round the trunk, their branches for points near those, the twigs nearer still (tapering tubes, `models/orchard.js limb`, the bark's texture tinted by the
   species).
-  The foliage is cards, each a **spray** of leaves painted on the GPU (`surfacesFlora.js`, below) and cut out by its alpha: a third at the twigs' tips, the rest spread over the envelope by its area (a
-  broad crown left with gaps, a dense one with darker sprays inside), each turned outward and up (the cypress's nearly upright, the stone pine's lying flat over its parasol), folded along its twig at
-  the full level, drawn from both sides with the crown's outward normal (`materials.js LOOK_KIND.FOLIAGE`: the crown is lit as one mass), shaded darker toward the crown's middle and foot in its vertex
-  colours, which carry the species' and the season's colour (the sprays are painted a pale neutral green: one texture for every season).
+  The crown is a heap of **lobes** (`lobesOf`), as a real one is boughs: each has a closed lumpy body in a surface of small leaves (`leaf-mass`), dark beneath and lit on top, which hides the limbs and gives the crown its weight.
+  Over the lobes lie cards, each a **spray** of leaves painted on the GPU (`surfacesFlora.js`, below) and cut out by its alpha, shingled along the lobe with its tip lifting off, so the outline breaks into leaves.
+  The bodies are smaller in a thin crown (spring's, the winter oak's) and absent from bare wood and blossom.
+  A card is folded along its twig at the full level, drawn from both sides with its lobe's outward normal (`materials.js LOOK_KIND.FOLIAGE`), and shaded darker under its lobe and toward the crown's foot in its vertex colours, which carry the species' and the season's colour (the sprays are painted a pale neutral green: one texture for every season).
+  How many cards a tree has (`LOD_MAX`) is what a wood costs: close up, 1900 a tree doubled the frame, 800 keep it within a third.
   Light through the leaves: a crown with the sun behind it glows at its rim.
   The date palm is its own: a ringed curving trunk, fronds as bent strips of the frond's texture, the dead ones hanging.
   Two shapes (seeds) a species; the tile's own scale and turn.
