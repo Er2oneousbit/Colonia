@@ -52,7 +52,6 @@ import { column, gable, gableTri, rake, letters, textWidth, doubleDoor, slope } 
 import { sacraMaterials, box, D, lin } from './sacra.js';
 import { hearthFire } from './sacra.js';
 import { DYES } from '../people/actors.js';
-import { artRng } from '../texgen.js';
 
 /** The Pantheon's measures (metres): the game, the lab and the tests read them. */
 export const PANTHEUM = Object.freeze({
@@ -619,6 +618,4 @@ export function pantheumSite(t, piles = {}) {
   return site;
 }
 
-/** A seeded scatter for the tests. */
-export const pantheumRng = artRng;
 void lin;

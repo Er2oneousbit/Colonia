@@ -35,7 +35,7 @@ import { slope } from './domus.js';
 import { slab } from './masonry.js';
 import { FRESCO, coping } from './domus.js';
 import { box, D } from './sacra.js';
-import { buildTempleBody, buildTempleGod, buildTempleColumn, templeColumns, templeLamps, templeHearth, templeFrame } from './aedes.js';
+import { buildTempleBody, buildTempleGod, buildTempleColumn, templeColumns, templeLamps, templeHearth } from './aedes.js';
 
 /** The side columns' places down each side of the cella, behind the front row. */
 const SIDE_Z = Object.freeze([0.06, -1.18, -2.42, -3.66]);
@@ -153,5 +153,4 @@ export const buildPorticoColumn = (opts = {}) => buildTempleColumn('templum-port
 /** The temple's columns, with the floor they stand on (the podium's top). */
 export const TEMPLUM_COLUMNS = Object.assign(templeColumns(M).slice(), { floor: M.floorY });
 export const TEMPLUM_LAMPS = templeLamps(M);
-export const TEMPLUM_GABLE = Object.freeze(templeFrame(M).G);
 export const templumHearth = () => templeHearth(M);

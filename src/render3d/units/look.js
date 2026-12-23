@@ -67,7 +67,6 @@
 
 import { UNIT_TYPES } from '../../data/units.js';
 import { DYES, hash01, pick } from '../people/actors.js';
-import { HIT } from './clips.js';
 
 /** Unit types drawn as 3D figures (ships keep their own art: their builder's). */
 export function unitDrawnIn3D(type) {
@@ -389,11 +388,6 @@ const LOOKS = {
       { stand: 'wolf:stand', slow: 'wolf:trot', fast: 'wolf:lope', walk: 'wolf:walk', attack: 'wolf:bite', fall: 'wolf:fall', rest: 'wolf:lie', stalk: 'wolf:stalk' })];
   },
 };
-
-/** Each look's clips with their blows' phases (motion.js): `hit` of an attack clip. */
-export function hitOf(clip) {
-  return HIT[clip] ?? 0.35;
-}
 
 /** The factions' colours (the red, the white, the green, the blue: sRGB). */
 const FACTION = [0xa3352b, 0xece6d8, 0x3f8a4a, 0x3a62a8];

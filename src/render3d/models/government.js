@@ -219,13 +219,3 @@ export function governmentLook(type, lod, { ice = false, shows = null } = {}) {
   if (shows) g.traverse((o) => { if (o.isMesh) o.visible = shows(o.userData.when); });
   return g;
 }
-
-/** The triangles a type's look draws at a level of detail (its model and every column), each state's parts counted once. */
-export function governmentTriangles(type, lod) {
-  let n = 0;
-  governmentLook(type, lod).traverse((o) => {
-    if (!o.isMesh) return;
-    n += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3;
-  });
-  return n;
-}

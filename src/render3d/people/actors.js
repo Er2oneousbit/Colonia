@@ -85,8 +85,6 @@ export const DYES = Object.freeze({
 
 /** Everyday tunics: mostly undyed or cheaply dyed, a few bright. */
 export const TUNICS = Object.freeze([DYES.undyed, DYES.oatmeal, DYES.fawn, DYES.white, DYES.madder, DYES.rose, DYES.ochre, DYES.woad, DYES.sky, DYES.green, DYES.walnut, DYES.weld, DYES.olive, DYES.brownWool]);
-/** Women's stolae and pallae: richer. */
-export const STOLAE = Object.freeze([DYES.white, DYES.saffron, DYES.sky, DYES.rose, DYES.green, DYES.weld, DYES.oatmeal, DYES.murex]);
 export const PALLAE = Object.freeze([DYES.woad, DYES.madder, DYES.olive, DYES.oxblood, DYES.sky, DYES.walnut, DYES.saffron, DYES.green]);
 /** Skin: the Mediterranean's range, a few fair (a Gaul) and dark (an Egyptian, a Numidian). */
 export const SKINS = Object.freeze([0xc8956c, 0xb88560, 0xa87452, 0x9a6a4a, 0xd2a17a, 0x8c5e40, 0xdcb08c, 0x75492f, 0xbf8b62]);

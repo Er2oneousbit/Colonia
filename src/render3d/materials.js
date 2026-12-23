@@ -460,18 +460,12 @@ export function surfacesReady() {
 
 /** Materials made so far, by key. */
 const CACHE = new Map();
-/** The options each key was made with (optsSignature), and the mismatches seen since (tests: materialConflicts). */
+/** The options each key was made with (optsSignature), so a later mismatch is noticed. */
 const SIGNATURES = new Map();
-const CONFLICTS = [];
 
 /** The options of a material() call as one string, keys sorted, numbers as given (0x7aa8b8 and 8038584 are the same). */
 function optsSignature(opts) {
   return JSON.stringify(Object.fromEntries(Object.entries(opts).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))));
-}
-
-/** Every material() call so far that asked for a cached key with other options: empty when every key means one look. */
-export function materialConflicts() {
-  return CONFLICTS.slice();
 }
 
 /**
@@ -495,7 +489,6 @@ export function material(key, opts = {}) {
     // (v0.30.3: nine such keys), so the mismatch is reported instead.
     const sig = optsSignature(opts);
     if (sig !== SIGNATURES.get(key)) {
-      CONFLICTS.push({ key, first: SIGNATURES.get(key), asked: sig });
       log.warn(`material "${key}" asked for with other options than it was made with: ${sig} (made: ${SIGNATURES.get(key)})`);
     }
     return m;
@@ -729,11 +722,6 @@ export function resetLook() {
   SIGNATURES.clear();
   asked = [];
   failedCount = 0;
-}
-
-/** Every material made so far (the lab lists them, look.js frees them). */
-export function allMaterials() {
-  return [...CACHE.values()];
 }
 
 export { DoubleSide };

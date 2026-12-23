@@ -282,9 +282,4 @@ function restFrame(a, b, c, pole) {
 const ARM_REST = [restFrame(BONE.armL, BONE.foreL, BONE.handL, [0, 0, -1]), restFrame(BONE.armR, BONE.foreR, BONE.handR, [0, 0, -1])];
 const LEG_REST = [restFrame(BONE.thighL, BONE.shinL, BONE.footL, [0, 0, 1]), restFrame(BONE.thighR, BONE.shinR, BONE.footR, [0, 0, 1])];
 
-/** The rest joints (Vector3s), for the builders and tests. */
-export function restJoint(i) {
-  return REST[i].clone();
-}
-
 export { REST };

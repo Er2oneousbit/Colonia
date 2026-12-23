@@ -22,7 +22,7 @@
  * ----------------------------------------------------------------------------
  */
 
-import { BoxGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
+import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { revolve, profileOf, frameSweep, boxUV, tintGeometry, tube } from '../shapes.js';
 import { material, surfaceTextures, LOOK } from '../materials.js';
 import { artRng } from '../texgen.js';
@@ -242,13 +242,4 @@ export function festoon(a, b, { sag = 0.35, r = 0.06, lod = 0, seed = 1, colours
     }
   }
   return { leaf, flowers };
-}
-
-/** A plain box geometry helper re-exported for the builders: a BoxGeometry turned about y. */
-export function turnedBox(w, h, d, x, y, z, ry, k = 1) {
-  const g = new BoxGeometry(w, h, d);
-  g.translate(0, h / 2, 0);
-  g.rotateY(ry);
-  g.translate(x, y, z);
-  return tintGeometry(boxUV(g), typeof k === 'function' ? k : () => k);
 }

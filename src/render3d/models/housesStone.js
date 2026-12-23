@@ -374,9 +374,6 @@ export function buildDomus(v = 0, lod = 0) {
 /** The builders houses.js adds to its table, by kind. */
 export const STONE_BUILDERS = Object.freeze({ stone: buildStoneCottage, merch: buildMerchant, domus: buildDomus });
 
-/** The housing level each of these three draws. */
-export const STONE_LEVELS = Object.freeze({ stone: 6, merch: 8, domus: 9 });
-
 // ---------------------------------------------------------------------------
 // People and lamps
 // ---------------------------------------------------------------------------

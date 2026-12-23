@@ -37,8 +37,6 @@
 export const HIT = Object.freeze({ fight: 0.3, hew: 0.3, chop: 0.32, thrust: 0.3, throw: 0.34, sling: 0.42, rideStrike: 0.32, shoot: 0.545 });
 /** The fall's phase at which the fallen man is held, lying (units/motion.js). */
 export const MAN_FALL_HOLD = 0.5;
-/** How high a rider's hips sit over his own feet' rest (the seat's height a mount's seat track gives). */
-export const SEAT_DROP = 0.0;
 
 /**
  * The clips, from the people's helpers `h` (people/clips.js): { sn, cs,

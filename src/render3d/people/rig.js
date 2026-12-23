@@ -76,15 +76,3 @@ export function sideBones(s) {
     thigh: BONE[`thigh${k}`], shin: BONE[`shin${k}`], foot: BONE[`foot${k}`], toe: BONE[`toe${k}`],
   };
 }
-
-/** The distance between two bones' joints at rest (a limb's length). */
-export function boneLength(a, b) {
-  const p = BONES[a].at;
-  const q = BONES[b].at;
-  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-}
-
-/** Is bone `i` the head's or under it (what a child's bigger head scales)? */
-export function isHeadBone(i) {
-  return i === BONE.head;
-}

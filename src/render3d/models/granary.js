@@ -42,7 +42,7 @@
  * ----------------------------------------------------------------------------
  */
 
-import { BoxGeometry, CylinderGeometry, IcosahedronGeometry, PointLight, Vector3, Matrix4, Quaternion } from 'three';
+import { BoxGeometry, CylinderGeometry, IcosahedronGeometry, Vector3, Matrix4, Quaternion } from 'three';
 import { revolve, profileOf, boxUV, tintGeometry, merge } from '../shapes.js';
 import { material } from '../materials.js';
 import { artRng, smoothstep } from '../texgen.js';
@@ -456,14 +456,6 @@ export function buildStockSlot(food, { lod = 0, seed = 7 } = {}) {
   return p.build(`granary-${food}`);
 }
 
-/** The lantern's light (the lab's night): a warm point light at the front door. */
-export function granaryLamp() {
-  const l = new PointLight(0xffa04a, 0, 10, 2);
-  l.position.set(...GRANARY.lamps[0].slice(0, 3));
-  l.castShadow = false;
-  return l;
-}
-
 /** Each place's matrix (the granary's own metres): STOCK_SLOTS as 4 x 4 matrices, standing on the platform. */
 const SLOT_MATS = (() => {
   const m = new Matrix4();
@@ -537,4 +529,3 @@ export function granaryModel(capacity) {
     build: buildGranaryPart,
   });
 }
-

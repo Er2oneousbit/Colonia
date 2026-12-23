@@ -105,15 +105,6 @@ export function drawParticle(ctx, p, cam) {
   ctx.fill();
 }
 
-/** The device px box a particle paints into ([x0, y0, x1, y1], a pixel of room for antialiasing). */
-export function particleBox(p, cam) {
-  const k = cam.scale;
-  const sx = (p.x - cam.x) * k;
-  const sy = (p.y - cam.y) * k;
-  const r = (p.spark ? p.size * 0.5 : p.size) * k + 1;
-  return [sx - r, sy - r, sx + r, sy + r];
-}
-
 /**
  * Flickering flames on a burning tile. (sx, sy) is the tile center in device
  * pixels; t is time in seconds; seed varies the flicker per tile.

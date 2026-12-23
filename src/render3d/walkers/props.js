@@ -225,8 +225,6 @@ const PROPS = {
   },
 };
 
-export const WALKER_PROP_NAMES = Object.freeze(Object.keys(PROPS));
-
 /** A walker's prop in the left hand (`side` 'L') or the right ('R') at level `lod`: a Mesher, at the prop bone's rest. */
 export function walkerProp(name, side, lod) {
   const make = PROPS[name];

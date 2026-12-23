@@ -702,7 +702,6 @@ export function buildTempleColumn(name, order, h, { lod = 0 } = {}) {
 
 export const AEDES_COLUMNS = templeColumns(AEDES);
 export const AEDES_LAMPS = templeLamps(AEDES);
-export const AEDES_GABLE = Object.freeze(templeFrame(AEDES).G);
 export const aedesHearth = () => templeHearth(AEDES);
 export const buildAedesBody = (opts = {}) => buildTempleBody(AEDES, opts);
 export const buildAedesGod = (god, opts = {}) => buildTempleGod(AEDES, god, opts);

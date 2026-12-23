@@ -3,6 +3,12 @@
 Every release, newest first: what changed and why, with what was measured.
 The plan, the open lists and the decisions live in [ROADMAP.md](ROADMAP.md); the parity numbers (#n) there point at these entries.
 
+## v0.30.23
+
+* **The last of the audit's leftovers** (#9). 43 exports nothing used are gone (the vault and drum builders the baths' rebuild left behind, name lists, triangle counters), with the imports only they needed; nothing on screen changes. A unit test now fails when an export is used nowhere at all.
+* The save version notes in `core/save.js` cover 18 (never used), 22 (turned buildings) and 34 (missiles in flight).
+* 1507 unit tests
+
 ## v0.30.22
 
 A whole-repo audit (issues #1 to #9) and its fixes.

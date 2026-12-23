@@ -673,11 +673,8 @@ function stable(p, lod, step, cond) {
 
 const KINDS = { wheat, vegetables, orchard, olive, vines, flax, sty, stable };
 
-/** Every kind of farm's dressing, by name (farm.js keys). */
-export const DRESSINGS = Object.freeze(Object.keys(KINDS));
-
 /**
- * A farm's dressing as a Group (Parts.build): `kind` one of DRESSINGS,
+ * A farm's dressing as a Group (Parts.build): `kind` one of KINDS,
  * `step` 0..4, `cond` 'n', 'r' or 'i' (see the header).
  */
 export function buildDressing(kind, { lod = 0, step = 0, cond = 'n' } = {}) {
@@ -685,4 +682,3 @@ export function buildDressing(kind, { lod = 0, step = 0, cond = 'n' } = {}) {
   KINDS[kind](p, lod, Math.max(0, Math.min(4, step | 0)), cond);
   return p.build(`farm-${kind}`, { extra: { water: shallowWaterMaterial(), stagnant: stagnantMaterial() }, noShadow: ['water', 'stagnant'] });
 }
-

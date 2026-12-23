@@ -141,6 +141,7 @@
  *      100 timber in a yard that has a boat started (progress above 0), so
  *      the boat on the slip finishes as it would have, and none in the
  *      others, see upgradeShipyardTimberV16().
+ *  18  never used: 17 is followed by 19.
  *  19  recall from a distant battle (sim/battle.js): military.recalls, a
  *      list of riders carrying a fort's or station's recall and of recalled
  *      troops on their way home, each { post, city, march, rider,
@@ -162,6 +163,10 @@
  *      that partner. Older saves load with every switch on (an empty `off`
  *      on every route), so they trade as before, see
  *      upgradeTradeSwitchesV20().
+ *  22  buildings turn (render/turn.js): each building holds `turn`, 0 to 3
+ *      quarter turns; a hippodrome turned 1 or 3 lies north-south, its
+ *      sections along y. Older saves load with every building unturned, see
+ *      upgradeTurnsV21().
  *  23  everything since 22, in one step:
  *      - events (sim/events.js): city.romeWage (what Rome pays, which random
  *      events move) and city.events (each event's cooldown, the day land and
@@ -241,6 +246,9 @@
  *      Circenses, the lift to the city mood still felt, the months before
  *      the next and how many were held. An older save starts with none held
  *      and nothing to wait for, see upgradeGamesV32().
+ *  34  missiles in flight are saved (projectiles[]), so a save made
+ *      mid-fight lands the same arrows as the game it was made from. An
+ *      older save has none in the air, as before; no step needed.
  *  35  derived caches stay out of the file (a fort's post and postRev, a
  *      home's levels and blocked list); they are worked out again on first
  *      use. Loading also fills any key a saved building lacks from a fresh

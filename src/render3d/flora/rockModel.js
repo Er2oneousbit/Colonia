@@ -271,11 +271,3 @@ export function buildRock({ kind = 'boulder', variant = 0, lod = 0, warm = false
   group.add(mesh);
   return { group, meshes: [mesh], triangles: triangles(g) };
 }
-
-/** A geometry made of parts already finished (for tests: the stones' bounds). */
-export function rockBounds(kind, variant = 0) {
-  const r = buildRock({ kind, variant, lod: 1 });
-  r.meshes[0].geometry.computeBoundingBox();
-  return r.meshes[0].geometry.boundingBox;
-}
-

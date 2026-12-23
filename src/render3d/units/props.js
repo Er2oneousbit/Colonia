@@ -385,8 +385,6 @@ const PROPS = {
   },
 };
 
-export const UNIT_PROP_NAMES = Object.freeze(Object.keys(PROPS));
-
 /** An arm on the left hand (`side` 'L') or the right ('R') at `lod`: a Mesher at the prop bone's rest. */
 export function unitProp(name, side, lod) {
   const make = PROPS[name];

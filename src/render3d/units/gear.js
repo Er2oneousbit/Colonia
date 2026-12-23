@@ -538,7 +538,6 @@ const HAIR = {
 };
 
 const ALL = { ...HELMETS, ...BODY, ...HAIR };
-export const UNIT_GEAR_NAMES = Object.freeze(Object.keys(ALL));
 
 /** A piece of gear by its name, for body `kind`, at `lod`, with options (`long` a scabbard, `left` one greave, `high`). */
 export function unitGear(name, kind, lod, opts = new Set()) {

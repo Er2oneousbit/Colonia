@@ -269,14 +269,3 @@ export function religionLook(type, lod, { state = 'open', angry = false, ice = f
   if (shows) g.traverse((o) => { if (o.isMesh) o.visible = shows(o.userData.when, o.userData.state); });
   return g;
 }
-
-/** The triangles a look draws in a state (its own kit and its `more`, what shows in that state). */
-export function religionTriangles(type, lod, state = 'open', partShows = null) {
-  let n = 0;
-  religionLook(type, lod, { state }).traverse((o) => {
-    if (!o.isMesh) return;
-    if (partShows && !partShows(o.userData.when, o.userData.state, false)) return;
-    n += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3;
-  });
-  return n;
-}

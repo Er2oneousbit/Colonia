@@ -51,9 +51,6 @@ export const LADDER = Object.freeze([
   Object.freeze({ scene: 0.5, ground: 0.25 }),
 ]);
 
-/** The Settings choices: 'auto', or a share of the device pixels. */
-export const SCALE_CHOICES = Object.freeze(['auto', '1', '0.75', '0.5']);
-
 export const WINDOW_MS = 1000;
 export const SPIKE_MS = 120;
 /** A window with fewer frames than this under SPIKE_MS, but at least SPIKE_WINDOW frames, is judged on its slow frames. */
