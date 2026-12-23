@@ -2,9 +2,9 @@
  * models/houses.js
  * ----------------------------------------------------------------------------
  * The homes the WebGL renderer draws as 3D models (render3d/models.js MODELS
- * takes HOUSE_MODELS as it is): the levels listed below, where a city's homes
- * most often settle, the richest 2 x 2 ones and the grand 3 x 3 villas. Every
- * other level keeps its 2D sprite.
+ * takes HOUSE_MODELS as it is): all twenty levels, listed below, from the tent
+ * to the 4 x 4 palatia. (A build ghost or a footprint with no model, such as a
+ * villa that is not 3 x 3 in an older save, keeps its 2D sprite: houseKind.)
  *
  *   level 1   Tent             1 x 1   models/housesTents.js
  *   level 2   Family Tent      1 x 1   models/housesTents.js

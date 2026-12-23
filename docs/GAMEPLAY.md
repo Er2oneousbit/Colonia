@@ -1932,8 +1932,8 @@ None of this changes the simulation: the same seed plays out the same way with e
   Thunderstorms flash (at most every 5 seconds) and thunder rolls in a moment later; heavy storms make some homes light their lamps by day.
   Birds stay home at night and in rain or snow.
 * **Renderer** (*Settings*: Renderer).
-  *Classic (2D)*, the default, or *WebGL (beta)*, which draws the same city with the graphics card (much faster zoomed out over a big map) and shows nearly every building as a 3D model (the service,
-  religious, entertainment, government, military and harbour buildings, the monuments at every stage and homes at five levels, and the four raw producers: the clay pit, timber yard, iron mine and marble
+  *Classic (2D)*, the default, or *WebGL (beta)*, which draws the same city with the graphics card (much faster zoomed out over a big map) and shows every building as a 3D model (the service,
+  religious, entertainment, government, military and harbour buildings, the monuments at every stage and all twenty home levels, and the four raw producers: the clay pit, timber yard, iron mine and marble
   quarry, each with its store showing in thirds and its lantern lit at night while staffed, and the eight workshops: the potter, carpenter, oil press, winery, weaponsmith, fletcher, linen weaver and
   clothing maker, each a plastered shed on a tufa footing under a tiled roof with a yard in front, open to the street while it is staffed (its people at their trade, the lantern lit at night, the
   potter's kiln and the smith's forge smoking) and boarded up when it is not, its raw material and its product each showing in thirds of what it can hold), with the people in them, the walkers, soldiers
