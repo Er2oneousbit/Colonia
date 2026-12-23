@@ -123,7 +123,8 @@ function patient(p) {
   const wait = p.waitForTimeout.bind(p);
   p.waitForTimeout = async (ms) => {
     await wait(ms);
-    await p.evaluate(() => new Promise((done) => { let n = 0; const f = () => (++n > 3 ? done() : requestAnimationFrame(f)); requestAnimationFrame(f); })).catch(() => {});
+    // (The game moves on at most 0.1 s a frame, App.frame: as many frames as the wait's time takes.)
+    await p.evaluate((k) => new Promise((done) => { let n = 0; const f = () => (++n > k ? done() : requestAnimationFrame(f)); requestAnimationFrame(f); }), 3 + Math.ceil(ms / 100)).catch(() => {});
   };
   return p;
 }
