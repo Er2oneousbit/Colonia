@@ -38,7 +38,7 @@ import { HALF_W, HALF_H, CONFIG } from '../src/config.js';
 import { Group } from 'three';
 import { ModelPass } from '../src/render3d/modelPass.js';
 import { K_FOOTPRINT } from '../src/render/items.js';
-import { modelCoverH, modelCoverKey, modelCoverSpec } from '../src/render/coverArt.js';
+import { modelCoverSpec } from '../src/render/coverArt.js';
 import { BUILDINGS } from '../src/data/buildings.js';
 
 const TURNS = [0, 1, 2, 3];
@@ -56,7 +56,7 @@ function cameraAt(W, H, t, zoomIndex = 2) {
 }
 
 /** A back end whose every building is a model `H` px high. */
-const models = (H) => ({ hasModel: () => true, model() {}, modelCoverPx: () => H });
+const models = (H) => ({ hasModel: () => true, model() {}, modelCoverPx: () => H, modelCover: () => ({ key: 'x', cells: [H] }) });
 
 /** A renderer good enough for the view helpers (no canvas): the map and a camera. */
 function rendererFor(map, t) {
@@ -497,48 +497,47 @@ test('view: the minimap turns with the view (a burning tile shows where the view
   }
 });
 
-test('view: a building drawn as a model keeps a cover as high as the model, not its art', () => {
-  // Under WebGL the cover decided clicks and where signs stand with the 2D art's silhouette: a
-  // fort's rampart is 17 px high as a model and 36 as art, so a soldier behind the low rampart
-  // was unclickable where the art said he was hidden.
-  assert.equal(modelCoverH(0), 4, 'at least a step');
-  assert.equal(modelCoverH(17), 20, 'rounded up to a step');
-  assert.equal(modelCoverKey(3, 17), 'mcov:3:20');
-  const spec = modelCoverSpec(3, 17);
-  assert.equal(spec.ay, 20, 'its anchor is its height');
-  assert.equal(spec.w, 3 * CONFIG.TILE_W);
-
+test('view: a building hides what its model covers, metre by metre, made only when a click asks', () => {
+  // One box as tall as the highest thing in it hid a recruit beside the academy's low wall.
   const rig = { modelSlot: new Group(), ghostSlot: new Group(), groundSlot: new Group() };
   const mp = new ModelPass(null, rig);
   assert.equal(mp.coverPx('fort_legion', 'open', false), undefined, 'unknown until a kit is built');
+  assert.equal(mp.coverCells('fort_legion', 'open', false, 3), undefined);
   mp.kitFor('fort_legion', 2);
   const px = mp.coverPx('fort_legion', 'open', false);
-  assert.ok(px > 10 && px < 36, `the fort's measured height, not the art's 36 px (${px})`);
-  mp.dispose();
-  assert.ok(mp.coverPx('fort_legion', 'open', false) > 0, 'kept when kits are dropped');
+  const cells = mp.coverCells('fort_legion', 'open', false, 3);
+  assert.equal(cells.length, 144, 'a cell a metre');
+  assert.ok(Math.abs(Math.max(...cells) - px) < px * 0.2, `the highest cell is about the model's height (${Math.max(...cells)}, ${px})`);
+  const low = cells.filter((h) => h < 4).length;
+  assert.ok(low >= 25, `its street is open ground (${low} of 144 cells)`);
+  // The posts turn with the building: a wall along its north side lies along the east after one turn.
+  const wall = Array.from({ length: 16 }, (_, i) => (i < 4 ? 30 : 0));
+  const drawn = (T) => { const at = []; modelCoverSpec(1, wall, T).draw(new Proxy({}, { get: (_, k) => (k === 'moveTo' ? (x) => at.push(x) : () => {}), set: () => true })); return at.reduce((a, b) => a + b, 0) / at.length; };
+  assert.ok(drawn(0) > 0 && drawn(2) < 0, 'and is on the other side of the screen after two');
 
   const game = newGame({ seed: 'view-pick' });
   const at = findFree(game, 7, 7);
   const B = addBuilding(game, 'fort_legion', at.x + 2, at.y + 2);
   const S = B.size;
-  for (const t of TURNS) {
-    const rr = rendererFor(game.map, t);
-    Object.assign(rr, { game, overlay: { key: 'none' }, pal: { snow: 0 }, snowKey: '', appear: new Map(), coverStrips: [], noRoadMarks: [], walkerSpots: [], unitSpots: [] });
-    let height; // what the back end says
-    let drawn = 0;
-    rr.backend = { hasModel: () => true, model() { drawn++; }, modelCoverPx: () => height };
-    const asked = [];
-    rr.coverSprites = { get: (k) => { asked.push(k); return blockSprite(S, 36, 1); } };
-    // Not measured yet (its kit is built by this frame's draw): no cover for a frame.
-    rr.collectBuilding(B, [], false);
-    assert.equal(rr.coverStrips.length, 0);
-    assert.equal(drawn, 1, 'but drawn');
-    // Measured: a box that high.
-    height = px;
-    rr.collectBuilding(B, [], false);
-    assert.equal(rr.coverStrips.length, 2 * S);
-    assert.deepEqual(asked, [modelCoverKey(S, px)], `turn ${t}: the cover is the model's box`);
-  }
+  const rr = rendererFor(game.map, 0);
+  Object.assign(rr, { game, overlay: { key: 'none' }, pal: { snow: 0 }, snowKey: '', appear: new Map(), coverStrips: [], noRoadMarks: [], walkerSpots: [], unitSpots: [] });
+  let height; // what the back end says
+  let shapes = 0;
+  rr.backend = { hasModel: () => true, model() {}, modelCoverPx: () => height, modelCover: () => { shapes++; return { key: 'f', cells }; } };
+  rr.coverSprites = { get: () => blockSprite(S, 17, 1) };
+  // Not measured yet (its kit is built by this frame's draw): no cover for a frame.
+  rr.collectBuilding(B, [], false);
+  assert.equal(rr.coverStrips.length, 0);
+  height = px;
+  rr.collectBuilding(B, [], false);
+  assert.equal(rr.coverStrips.length, 2 * S);
+  assert.equal(shapes, 0, 'nothing worked out while drawing');
+  const f = rr.footAt(B.x, B.y, S);
+  assert.equal(coverDepthAt(rr.coverStrips, { x: f.wx + 500, y: f.wy }), -Infinity);
+  assert.equal(shapes, 0, 'nor for a click elsewhere');
+  assert.ok(coverDepthAt(rr.coverStrips, { x: f.wx + 5, y: f.wy + 40 }) > 0);
+  assert.ok(shapes >= 1);
+  mp.dispose();
 });
 
 test('view: until the models are ready a building shows as its flat footprint, and hides nobody', () => {

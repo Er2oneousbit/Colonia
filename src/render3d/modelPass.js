@@ -121,6 +121,45 @@ function topOf(geometry) {
   return geometry.boundingBox.max.y;
 }
 
+/** Cells along a tile's side in a look's height field (heightField): a metre each. */
+export const COVER_CELLS = 4;
+
+/**
+ * How high a geometry reaches over each metre of an S x S tile footprint
+ * (metres; row by row along z): every triangle sampled finely enough to
+ * touch each cell it crosses.
+ */
+export function heightField(geometry, S) {
+  const n = S * COVER_CELLS;
+  const out = new Float32Array(n * n);
+  const pos = geometry.attributes.position;
+  const idx = geometry.index;
+  const count = idx ? idx.count : pos.count;
+  const at = (i) => (idx ? idx.getX(i) : i);
+  const mid = (S * TILE_M) / 2;
+  const cell = TILE_M / COVER_CELLS;
+  for (let i = 0; i < count; i += 3) {
+    const [a, b, c] = [at(i), at(i + 1), at(i + 2)];
+    const [ax, ay, az] = [pos.getX(a), pos.getY(a), pos.getZ(a)];
+    const [bx, by, bz] = [pos.getX(b) - ax, pos.getY(b) - ay, pos.getZ(b) - az];
+    const [cx, cy, cz] = [pos.getX(c) - ax, pos.getY(c) - ay, pos.getZ(c) - az];
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(bx), Math.abs(bz), Math.abs(cx), Math.abs(cz), Math.abs(bx - cx), Math.abs(bz - cz)) / (cell / 2)));
+    for (let u = 0; u <= steps; u++) {
+      for (let v = 0; v <= steps - u; v++) {
+        const s = u / steps;
+        const t = v / steps;
+        // (A hair inside the triangle's own middle, so a wall on a cell's edge does not fill the cell beside it.)
+        const gx = Math.floor((ax + bx * s + cx * t + mid) / cell - 1e-4 * Math.sign(ax + bx * s + cx * t));
+        const gz = Math.floor((az + bz * s + cz * t + mid) / cell - 1e-4 * Math.sign(az + bz * s + cz * t));
+        if (gx < 0 || gz < 0 || gx >= n || gz >= n) continue;
+        const y = ay + by * s + cy * t;
+        if (y > out[gz * n + gx]) out[gz * n + gx] = y;
+      }
+    }
+  }
+  return out;
+}
+
 const _m = new Matrix4();
 const _l = new Matrix4();
 const _ml = new Matrix4();
@@ -156,6 +195,7 @@ export class ModelPass {
     this.rig = rig;
     this.slot = rig.modelSlot;
     this.kits = new Map(); // `${key}|${lod}` -> { kit, meshes: [InstancedMesh], seen }
+    this.fields = new Map(); // key -> [{ when, cells }]: how high each part reaches over each metre of the footprint (coverCells)
     this.tops = new Map(); // key -> [{ when, y }]: how high each of a look's parts reaches, metres (coverPx); kept when kits are dropped
     this.tiers = new Map(); // building id -> { t, seen }
     this.frame = 0;
@@ -321,6 +361,25 @@ export class ModelPass {
     let y = 0;
     for (const p of parts) if (p.cover !== false && partShows(p.when, state, ice) && p.y > y) y = p.y;
     return y / TILE_M / ART_PX;
+  }
+
+  /**
+   * How high a look stands over each cell of its S x S footprint (world px of
+   * art, heightField's grid, unturned), in `state`: what hides a figure from a
+   * click (render/coverArt.js). Worked out from its kit the first time it is
+   * asked for, on a click; undefined while no kit of it is built.
+   */
+  coverCells(key, state, ice, S) {
+    let parts = this.fields.get(key);
+    if (!parts) {
+      const kit = [2, 1, 0].map((l) => this.kits.get(`${key}|${l}`)).find(Boolean);
+      if (!kit) return undefined;
+      parts = kit.kit.parts.filter((p) => p.cover !== false && !p.material.transparent).map((p) => ({ when: p.when, cells: heightField(p.geometry, S) }));
+      this.fields.set(key, parts);
+    }
+    const out = new Float32Array((S * COVER_CELLS) ** 2);
+    for (const p of parts) if (partShows(p.when, state, ice)) p.cells.forEach((y, i) => { if (y > out[i]) out[i] = y; });
+    return out.map((y) => y / TILE_M / ART_PX);
   }
 
   /** An InstancedMesh of a part with room for `room` copies, in `slot` (the models', or the ghosts'). */

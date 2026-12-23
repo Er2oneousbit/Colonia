@@ -380,8 +380,8 @@ which also scales their funds.
   Roads, plazas, bridges and the like are painted.
 * **3D models**: see "The look lab's models in the game" below.
   Until their programs are compiled (a second or two on a cold GPU cache) a building shows as its flat footprint (`K_FOOTPRINT`).
-* **Picking figures** (`pickWalker`, `pickUnit`): each frame keeps where every walker and land unit was drawn and at what depth (`walkerSpots`, `unitSpots`, with `d`), and for each building a **cover**: a box over its
-  footprint as high as its model stands (`coverArt.js`; the height measured from the kit by `ModelPass.coverPx`), never drawn, cut into half-tile strips each at the depth of the front-most tile it covers (`coverStrips`).
+* **Picking figures** (`pickWalker`, `pickUnit`): each frame keeps where every walker and land unit was drawn and at what depth (`walkerSpots`, `unitSpots`, with `d`), and for each building a **cover**: its model's own shape as
+  posts a metre square, each as high as the model reaches there (`coverArt.js`, `ModelPass.coverCells`), never drawn and made only when a click lands on it, cut into half-tile strips each at the depth of the front-most tile it covers (`coverStrips`).
   A click finds the figures whose box holds the point, and one is hidden there only if a strip in front of him is opaque at that pixel (`coverDepthAt()`; pixels are read only on a click, never per frame).
   A soldier in his fort's yard counts as in front of the fort (`Renderer.yardDepth()`).
   A building is picked by its footprint (`app.js clickTile`).

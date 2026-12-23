@@ -1,43 +1,45 @@
 /**
  * coverArt.js
  * ----------------------------------------------------------------------------
- * What a building keeps for clicks: a box over its footprint as high as its
- * model stands (measured from the built kit, render3d/modelPass.js coverPx),
- * never drawn. A figure behind it is hidden there, so a click takes the
- * building (renderer.js coverDepthAt).
+ * What a building keeps for clicks: its model's own shape, as posts over the
+ * footprint (a metre square, each as high as the model reaches there:
+ * render3d/modelPass.js coverCells), never drawn. A figure behind one is
+ * hidden there, so a click takes the building (renderer.js coverDepthAt).
+ * Posts, not one box as high as the highest thing in it: that hid whoever
+ * stood in plain view beside a yard with a tall hall across it.
  * ----------------------------------------------------------------------------
  */
 
-import { CONFIG, HALF_W, HALF_H } from '../config.js';
+import { CONFIG, HALF_W } from '../config.js';
 import { box } from './draw.js';
+import { turnUV } from './turn.js';
 
-const TH = CONFIG.TILE_H;
-/** Cover heights are rounded up to this many px, so one cover serves a whole range of models. */
-const STEP = 4;
-
-/** A cover's height: rounded up to STEP, and at least a step (a flat model still takes a click). */
-export function modelCoverH(px) {
-  return Math.max(STEP, Math.ceil(px / STEP) * STEP);
-}
-
-/** The cache key of a model's cover: its footprint (tiles) and its height (px, as modelCoverPx gives). */
-export function modelCoverKey(S, px) {
-  return `mcov:${S}:${modelCoverH(px)}`;
-}
+/** Lower than this (px) a cell hides nobody: paving, a kerb, a bed of flowers. */
+const LOW = 4;
 
 /**
- * A box over an S x S footprint, `px` high. A box looks the same from every
- * side, so the view's turn is not part of the key.
+ * The cover of an S x S footprint whose cells reach `cells` px (row by row,
+ * unturned), its model turned T quarter turns.
  */
-export function modelCoverSpec(S, px) {
-  const H = modelCoverH(px);
+export function modelCoverSpec(S, cells, T = 0) {
+  const n = Math.round(Math.sqrt(cells.length));
+  const c = S / n; // a cell's side, tiles
+  let H = LOW;
+  for (const h of cells) H = Math.max(H, h);
+  H = Math.ceil(H);
   return {
     w: S * CONFIG.TILE_W,
-    h: H + S * TH + 2,
+    h: H + S * CONFIG.TILE_H + 2,
     ax: S * HALF_W,
     ay: H,
     draw(ctx) {
-      box(ctx, 0, 0, S, S, 0, H, '#808080');
+      const posts = [];
+      cells.forEach((h, i) => {
+        if (h < LOW) return;
+        const [u, v] = turnUV(((i % n) + 0.5) * c, (Math.floor(i / n) + 0.5) * c, S, T);
+        posts.push([u - c / 2, v - c / 2, h]);
+      });
+      for (const [u, v, h] of posts) box(ctx, u, v, c, c, 0, h, '#808080');
     },
   };
 }

@@ -4329,8 +4329,8 @@ try {
       await gp.waitForTimeout(150);
       const wellAt4 = await gp.evaluate(() => {
         const r = window.colonia.renderer;
-        // (Its cover, never drawn, only read for what hides a figure: a box as high as the model.)
-        return { zoom: r.camera.zoom, target: window.colonia.ui.info.target, models: r.stats.models, cover: [...r.coverSprites.current.keys()].filter((k) => k.startsWith('mcov:1:')).length };
+        // (Picked by its footprint.)
+        return { zoom: r.camera.zoom, target: window.colonia.ui.info.target, models: r.stats.models };
       });
       await gp.evaluate(() => window.colonia.ui.info.close());
       const walker4 = await gp.evaluate(() => {
@@ -4365,7 +4365,7 @@ try {
       const top = closest.levels.at(-1);
       check('WebGL renderer: the wheel zooms in past 2x to its closest level, and at 4x a click picks the well and a walker',
         top >= 4 && wheelSeen.join() === closest.levels.slice(5).concat([top, top, top, top]).slice(0, 4).join() && closest.zoom === top && !closest.moving
-          && wellAt4.zoom === 4 && wellAt4.models >= 1 && wellAt4.target?.kind === 'building' && wellAt4.target.id === well.id && wellAt4.cover >= 1
+          && wellAt4.zoom === 4 && wellAt4.models >= 1 && wellAt4.target?.kind === 'building' && wellAt4.target.id === well.id
           && !!walker4 && wpick4?.kind === 'walker' && wpick4.id === walker4.id,
         JSON.stringify({ wheelSeen, closest, wellAt4, walker4, wpick4 }));
       // The page's canvases: the WebGL one on the page under a transparent 2D overlay, #view on

@@ -359,6 +359,13 @@ export class WebGLBackend {
     return this.models.coverPx(v.key, v.state, v.ice);
   }
 
+  /** What the model a building shows now covers, cell by cell (modelPass.js coverCells): { key, cells }, or null. For a click. */
+  modelCover(b, place) {
+    const v = MODELS[b.type].variant(b, place, this.models);
+    const cells = this.models.coverCells(v.key, v.state, v.ice, b.size);
+    return cells ? { key: `${v.key}|${v.state}|${v.ice ? 1 : 0}`, cells } : null;
+  }
+
   /** A model's lamps at night (models.js modelLamps), for the renderer's light map. */
   modelLamps(b, T) { return modelLamps(b, T); }
 

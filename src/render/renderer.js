@@ -63,7 +63,7 @@ import { Ambient } from './ambient.js';
 import { NightLights, NOON, skyAt, dayTime } from './lighting.js';
 import { Weather, seasonPalette } from './weather.js';
 import { hash01 } from './draw.js';
-import { modelCoverKey, modelCoverSpec } from './coverArt.js';
+import { modelCoverSpec } from './coverArt.js';
 import { turnUV } from './turn.js';
 import { toView, viewTileOf, viewSize, tileAxes, viewFoot, viewDir, viewAxis, mapRectOfView } from './view.js';
 import { overlayByKey, columnColor } from './overlays.js';
@@ -278,6 +278,13 @@ function spriteAlpha(spr, x, y) {
  * (drawn stretched while a zoom eases, the same pixel lands there).
  */
 function stripOpaqueAt(it, p) {
+  // (A building's cover is made on the first click that lands on its own column of the screen.)
+  if (!it.spr && it.cover) {
+    const left = it.wx - it.S * HALF_W;
+    const strip = (it.S * CONFIG.TILE_W) / it.n;
+    if (p.x < left + it.j * strip - 1 || p.x > left + (it.j + 1) * strip + 1 || p.y > it.wy + it.S * CONFIG.TILE_H || p.y < it.wy - it.H - 1) return false;
+    it.spr = it.cover();
+  }
   const spr = it.spr;
   if (!spr || !spr.s || !spr.canvas) return false;
   const x = Math.floor((p.x - it.wx) * spr.s + spr.ax);
@@ -292,7 +299,7 @@ function stripOpaqueAt(it, p) {
  * at world point `p` lies (its depth `d`; -Infinity: no building there). A
  * figure drawn before it (a smaller depth) is hidden at that point; one
  * drawn after it shows. What a building hides is what its art covers, strip
- * by strip as the frame drew it: a box as tall as the sprite over the whole
+ * by strip as the frame drew it: a box as tall as its highest point over the whole
  * footprint hid a recruit beside a low academy wall, under the empty air
  * by its flag pole (playtest).
  */
@@ -358,7 +365,7 @@ export class Renderer {
     this.lastAlpha = 0;
     this.camera = new Camera();
     this.sprites = new SpriteCache();
-    // What hides a figure from a click (coverStrips): a box as high as each building's model, never
+    // What hides a figure from a click (coverStrips): each building's model as posts (coverArt.js), never
     // drawn, at one world px a pixel whatever the zoom.
     this.coverSprites = new SpriteCache();
     this.effects = new Effects();
@@ -1285,10 +1292,13 @@ export class Renderer {
     }
     be.model(b, place);
     if (H) {
-      // A box as high as the model, strip by strip, for clicks: coverDepthAt reads what it covers.
-      const spr = this.coverSprites.get(modelCoverKey(b.size, H), () => modelCoverSpec(b.size, H));
-      if (b.size === 1) this.coverStrips.push({ d: front, kind: K_STRIP, spr, wx, wy: wy + place.rise, full: true });
-      else depths.forEach((d, j) => this.coverStrips.push({ d, kind: K_STRIP, spr, wx, wy: wy + place.rise, j, n: depths.length }));
+      // What it hides, strip by strip, for clicks: coverDepthAt asks for the shape and reads it.
+      const cover = () => {
+        const c = be.modelCover(b, place);
+        return c && this.coverSprites.get(`mcov:${c.key}:${T}`, () => modelCoverSpec(b.size, c.cells, T));
+      };
+      const n = depths.length;
+      depths.forEach((d, j) => this.coverStrips.push({ d, kind: K_STRIP, cover, S: b.size, H, wx, wy: wy + place.rise, j, n }));
     }
     const at = SMOKE_AT[b.type];
     if (at && b.efficiency > 0 && b.progress > 0 && Math.random() < 0.03) {
