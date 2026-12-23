@@ -84,6 +84,36 @@ const GL_ARGS = args.includes('--gpu')
 /** Drawn in software a frame can take half a second, and compiling the 3D programs several: more patience there. */
 const SLOW = args.includes('--gpu') ? 1 : 6;
 /**
+ * Only the newest page draws in software: a headless browser goes on drawing every open page (a real
+ * one stops a tab out of sight), and one city's frames kept a second page waiting for minutes on the CI.
+ */
+const drawing = [];
+const hold = (p, on) => p.evaluate((stop) => {
+  if (stop && !window.__raf) {
+    window.__raf = window.requestAnimationFrame;
+    window.__held = [];
+    window.requestAnimationFrame = (f) => window.__held.push(f);
+  } else if (!stop && window.__raf) {
+    window.requestAnimationFrame = window.__raf;
+    window.__raf = null;
+    for (const f of window.__held) window.requestAnimationFrame(f);
+  }
+}, on).catch(() => {});
+async function openOver(open) {
+  if (SLOW > 1 && drawing.length) await hold(drawing.at(-1), true);
+  const p = await open();
+  if (SLOW > 1) {
+    drawing.push(p);
+    const close = p.close.bind(p);
+    p.close = async (...a) => {
+      await close(...a);
+      drawing.splice(drawing.indexOf(p), 1);
+      if (drawing.length) await hold(drawing.at(-1), false);
+    };
+  }
+  return patient(p);
+}
+/**
  * A page whose fixed waits (waitForTimeout) mean what the checks mean by them, "a few frames later":
  * in software they also wait until that many frames were drawn.
  */
@@ -101,9 +131,9 @@ const browser = await chromium.launch({ args: GL_ARGS });
 try {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 820 } });
   const openPage = ctx.newPage.bind(ctx);
-  ctx.newPage = async () => patient(await openPage());
+  ctx.newPage = () => openOver(openPage);
   const openAlone = browser.newPage.bind(browser);
-  browser.newPage = async (o) => patient(await openAlone(o));
+  browser.newPage = (o) => openOver(() => openAlone(o));
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
