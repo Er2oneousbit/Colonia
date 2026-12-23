@@ -81,9 +81,29 @@ const ignorable = (t) => /fonts\.(googleapis|gstatic)|ERR_CERT|ERR_NAME_NOT_RESO
 const GL_ARGS = args.includes('--gpu')
   ? [...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', '--enable-gpu']
   : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+/** Drawn in software a frame can take half a second, and compiling the 3D programs several: more patience there. */
+const SLOW = args.includes('--gpu') ? 1 : 6;
+/**
+ * A page whose fixed waits (waitForTimeout) mean what the checks mean by them, "a few frames later":
+ * in software they also wait until that many frames were drawn.
+ */
+function patient(p) {
+  if (SLOW === 1) return p;
+  p.setDefaultTimeout(30000 * SLOW);
+  const wait = p.waitForTimeout.bind(p);
+  p.waitForTimeout = async (ms) => {
+    await wait(ms);
+    await p.evaluate(() => new Promise((done) => { let n = 0; const f = () => (++n > 3 ? done() : requestAnimationFrame(f)); requestAnimationFrame(f); })).catch(() => {});
+  };
+  return p;
+}
 const browser = await chromium.launch({ args: GL_ARGS });
 try {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 820 } });
+  const openPage = ctx.newPage.bind(ctx);
+  ctx.newPage = async () => patient(await openPage());
+  const openAlone = browser.newPage.bind(browser);
+  browser.newPage = async (o) => patient(await openAlone(o));
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
@@ -92,7 +112,7 @@ try {
   if (part !== 'models') {
   // 1. Main menu
   await page.goto(url);
-  await page.waitForSelector('.menu-card', { timeout: 15000 });
+  await page.waitForSelector('.menu-card', { timeout: 15000 * SLOW });
   check('main menu shows', await page.isVisible('text=Campaign'));
   // 1a. Browsers hold sound back until the first gesture: the menu waits
   //     behind the title gate, and clicking it starts the menu music (and
@@ -101,11 +121,12 @@ try {
   check('title gate covers the menu until the first click', gated.gate && gated.inert && !gated.playing, JSON.stringify(gated));
   if (shots) await page.screenshot({ path: path.join(shots, 'smoke-gate.png') });
   await page.click('#title-gate');
-  await page.waitForFunction(() => window.colonia.music.barsPlayed > 0, null, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => window.colonia.music.barsPlayed > 0, null, { timeout: 5000 * SLOW }).catch(() => {});
   const menuMusic = await page.evaluate(() => { const m = window.colonia.music; return { playing: m.playing, mood: m.mood, bars: m.barsPlayed, gate: !!document.querySelector('#title-gate:not(.leaving)'), modal: !!document.querySelector('.modal') }; });
   check('clicking the title gate starts the menu music', menuMusic.playing && menuMusic.mood === 'menu' && menuMusic.bars > 0 && !menuMusic.gate && !menuMusic.modal, JSON.stringify(menuMusic));
   // The menu really shows afterwards (isVisible ignores opacity and inert).
   await page.waitForTimeout(450);
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#main-menu .menu-card')).opacity === '1', null, { timeout: 3000 * SLOW }).catch(() => {});
   const shown = await page.evaluate(() => ({ opacity: getComputedStyle(document.querySelector('#main-menu .menu-card')).opacity, inert: !!document.getElementById('main-menu').inert }));
   check('the menu card fades in and takes input after the gate', shown.opacity === '1' && !shown.inert, JSON.stringify(shown));
   // 1a (cont.) The menu's backdrop tours its town and never shows the dark
@@ -139,16 +160,16 @@ try {
   {
     const p2 = await ctx.newPage();
     await p2.goto(url);
-    await p2.waitForSelector('#title-gate', { timeout: 15000 });
+    await p2.waitForSelector('#title-gate', { timeout: 15000 * SLOW });
     const at = await p2.evaluate(() => { const r = [...document.querySelectorAll('#main-menu .btn')].find((b) => /Sandbox/.test(b.textContent)).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     await p2.mouse.move(at.x, at.y);
     await p2.mouse.down(); await p2.mouse.up();
-    await p2.waitForTimeout(300);
+    await new Promise((r) => { setTimeout(r, 300); }); // (a double click's own pace, however slow the frames)
     await p2.mouse.down({ clickCount: 2 }); await p2.mouse.up({ clickCount: 2 });
     await p2.waitForTimeout(400);
     check('double-click on the title gate presses no menu button', !(await p2.$('.modal')));
     await p2.goto(url);
-    await p2.waitForSelector('#title-gate', { timeout: 15000 });
+    await p2.waitForSelector('#title-gate', { timeout: 15000 * SLOW });
     await p2.keyboard.down('Enter');
     await p2.waitForTimeout(500);
     for (let i = 0; i < 4; i++) { await p2.keyboard.down('Enter'); await p2.waitForTimeout(40); } // auto-repeats
@@ -161,7 +182,7 @@ try {
     check('holding Enter on the title gate presses no menu button, then Enter opens the first one', held && /Campaign/.test(opened), JSON.stringify({ held, opened }));
     // A quick tap of Enter (the usual press) leaves the keyboard on the menu.
     await p2.goto(url);
-    await p2.waitForSelector('#title-gate', { timeout: 15000 });
+    await p2.waitForSelector('#title-gate', { timeout: 15000 * SLOW });
     await p2.keyboard.press('Enter');
     await p2.waitForTimeout(600);
     const focused = await p2.evaluate(() => ({ tag: document.activeElement?.tagName, text: document.activeElement?.textContent, modal: !!document.querySelector('.modal') }));
@@ -218,7 +239,7 @@ try {
     document.documentElement.requestFullscreen = function (opts) { window.__fsAsks.push({ el: this === document.documentElement, active: !!navigator.userActivation?.isActive, opts }); return Promise.resolve(); };
   });
   await page.click('text=Found the city');
-  await page.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 * SLOW });
   check('sandbox starts from the menu', true);
   const fsAsk = await page.evaluate(() => ({ asks: window.__fsAsks, setting: window.colonia.settings.fullscreen, counted: window.colonia.fullscreenAsks }));
   check('Found the city asks for the whole page fullscreen, inside the click (Settings: on by default)', fsAsk.setting === true && fsAsk.asks.length === 1 && fsAsk.asks[0].el && fsAsk.asks[0].active && fsAsk.counted === 1, JSON.stringify(fsAsk));
@@ -228,7 +249,7 @@ try {
   check('the sandbox from the menu is on the Etruscan coast', await page.evaluate(() => window.colonia.game.scenario.site) === 'etruria');
   const founded = await page.evaluate(() => window.colonia.game.scenario.events);
   check('the sandbox from the menu has every event on but the one unticked', JSON.stringify(founded) === JSON.stringify(['wages', 'land', 'sea', 'water', 'clay']), JSON.stringify(founded));
-  await page.waitForFunction(() => window.__look.length >= 3, null, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => window.__look.length >= 3, null, { timeout: 5000 * SLOW }).catch(() => {});
   const look = await page.evaluate(() => { window.__unhookRender(); return window.__look; });
   check('a new game shows its own season from the first frame', look.length > 0 && look.every((f) => f.season === 'winter' && f.month === 0 && !!f.ground), JSON.stringify(look));
   // A fresh map holds still until the player does something: the cursor rests
@@ -1687,7 +1708,7 @@ try {
     const lit = !(b && b.house) && g.city.stats.fires > t.fires;
     if (lit && halt) window.colonia.paused = true;
     return lit;
-  }, stop, { timeout: 30000, polling: 50 }).then(() => true, () => false);
+  }, stop, { timeout: 30000 * SLOW, polling: 50 }).then(() => true, () => false);
   const torch = await lightAHome(0);
   const lit = torch ? await burnt() : false;
   const paused = await page.evaluate(() => {
@@ -2103,7 +2124,7 @@ try {
     r.nextVisit = g.time.totalDays + 5;
   });
   await page.keyboard.press('e');
-  await page.waitForSelector('canvas.empire-full', { timeout: 3000 }).catch(() => {});
+  await page.waitForSelector('canvas.empire-full', { timeout: 3000 * SLOW }).catch(() => {});
   await page.waitForTimeout(200);
   const empire = await page.evaluate(() => {
     const c = document.querySelector('canvas.empire-full');
@@ -2226,7 +2247,7 @@ try {
   await page.waitForTimeout(400);
   const legionHud = await page.evaluate(() => { const el = document.querySelector('.hud-btn.threat'); return el ? { hidden: el.classList.contains('hidden'), text: el.textContent, title: el.title } : null; });
   await page.keyboard.press('e');
-  await page.waitForSelector('canvas.empire-full', { timeout: 3000 }).catch(() => {});
+  await page.waitForSelector('canvas.empire-full', { timeout: 3000 * SLOW }).catch(() => {});
   await page.waitForTimeout(300);
   const legionRows = await page.evaluate(() => [...document.querySelectorAll('.empire-side .empire-row')].map((e) => e.textContent));
   check('Caesar\'s legions arrive: the top bar names them, and the empire map shows them with the troops on their way', !!legionHud && !legionHud.hidden && /Caesar's legionaries/.test(legionHud.title)
@@ -2327,7 +2348,15 @@ try {
   await page.waitForTimeout(600);
   const zoomed = await page.evaluate(() => { const c = window.colonia.renderer.camera; return { zoom: c.zoom, target: c.targetZoom, moving: c.moving }; });
   check('mouse wheel eases to the next zoom level', zoomed.zoom === zoomed.target && zoomed.target > 1 && !zoomed.moving, JSON.stringify(zoomed));
-  await page.evaluate(() => { window.colonia.renderer.camera.zoomIndex = 2; window.colonia.renderer.fixedTime = 0.8; });
+  // (Over the lived-in homes: the battle above may have left the view on an empty field.)
+  await page.evaluate(() => {
+    const app = window.colonia;
+    const r = app.renderer;
+    r.camera.zoomIndex = 2;
+    r.fixedTime = 0.8;
+    const home = [...app.game.buildings.values()].find((b) => b.house && b.house.pop > 0);
+    if (home) r.camera.centerOnTile(home.x, home.y);
+  });
   await page.waitForTimeout(250);
   const lights = await page.evaluate(() => window.colonia.renderer.stats.lights);
   check('at night homes and torches light up', lights > 0, `${lights} lights`);
@@ -2517,7 +2546,7 @@ try {
   await page.waitForSelector('.menu-card');
   check('Continue offered after a quick save', await page.isVisible('text=Continue'));
   await page.evaluate(() => window.colonia.quickLoad());
-  await page.waitForFunction(() => window.colonia.game, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.colonia.game, null, { timeout: 15000 * SLOW });
   const loaded = await page.evaluate(() => window.colonia.game.buildings.size);
   check('quick save survives a reload', loaded === savedNow.b, `${savedNow.b} vs ${loaded}`);
   const turnLoaded = await page.evaluate(() => ({ turn: window.colonia.renderer.camera.turn, needle: document.getElementById('hud-north')?.dataset.turn }));
@@ -2546,7 +2575,7 @@ try {
   // Each saved slot exports on its own, without loading it: the file is the
   // slot's text exactly as stored, named after the slot, city and year.
   const [dl] = await Promise.all([
-    page.waitForEvent('download', { timeout: 5000 }).catch(() => null),
+    page.waitForEvent('download', { timeout: 5000 * SLOW }).catch(() => null),
     page.click('.modal .card:has-text("Quicksave") .slot-export'),
   ]);
   let slotFile = null;
@@ -2584,7 +2613,7 @@ try {
   const fundsText = await page.textContent('.modal .row:has-text("Starting funds")');
   const shownFunds = Number((/Starting funds: ([\d,]+) Dn/.exec(fundsText) || [])[1]?.replace(/,/g, ''));
   await page.click('.modal button:has-text("Begin")');
-  await page.waitForFunction(() => window.colonia.game && window.colonia.game.scenario.id === 'c1', null, { timeout: 15000 });
+  await page.waitForFunction(() => window.colonia.game && window.colonia.game.scenario.id === 'c1', null, { timeout: 15000 * SLOW });
   {
     const m0 = await page.evaluate(() => ({ ...window.colonia.input.mouse, game: undefined }));
     const c0 = await camAt();
@@ -2634,7 +2663,7 @@ try {
     check('a card opens its province\'s briefing, Escape keeps it open, and Back returns to the choice', /Firmum/.test(brief) && afterEsc === brief && backTo.join() === 'c3,c3m', JSON.stringify({ brief, afterEsc, backTo }));
     await page.click('.modal .post-card[data-id="c3m"] button.post-start');
     await page.click('.modal button:has-text("Begin")');
-    await page.waitForFunction(() => window.colonia.game && window.colonia.game.scenario.id === 'c3m', null, { timeout: 15000 });
+    await page.waitForFunction(() => window.colonia.game && window.colonia.game.scenario.id === 'c3m', null, { timeout: 15000 * SLOW });
     const firmum = await page.evaluate(() => { const g = window.colonia.game; return { rank: g.city.governor.rank, raid: g.military.nextRaidMonth, done: window.colonia.progress.completed }; });
     check('Begin starts Firmum at the Engineer\'s rank, raids due within two years', firmum.rank === 2 && firmum.raid >= 18 && firmum.raid <= 24 && firmum.done.includes('c2'), JSON.stringify(firmum));
     await page.evaluate(() => window.colonia.toMainMenu());
@@ -2670,7 +2699,7 @@ try {
   //      list then says so.
   {
     await page.evaluate(() => window.colonia.newScenario('c10p'));
-    await page.waitForFunction(() => window.colonia.game && window.colonia.game.scenario.id === 'c10p', null, { timeout: 20000 });
+    await page.waitForFunction(() => window.colonia.game && window.colonia.game.scenario.id === 'c10p', null, { timeout: 20000 * SLOW });
     const big = await page.evaluate(() => { const g = window.colonia.game; return { w: g.map.w, h: g.map.h, rank: g.city.governor.rank, regions: !!g.mapInfo?.regions }; });
     check('a step-10 province starts on its 224 map of resource regions, at the Proconsul\'s rank', big.w === 224 && big.h === 224 && big.rank === 9 && big.regions, JSON.stringify(big));
     await page.evaluate(() => window.colonia.onVictory());
@@ -2694,7 +2723,7 @@ try {
     const b2 = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', ...GL_ARGS] });
     const p2 = await b2.newPage();
     await p2.goto(url);
-    await p2.waitForFunction(() => window.colonia && window.colonia.music.barsPlayed > 0, null, { timeout: 8000 }).catch(() => {});
+    await p2.waitForFunction(() => window.colonia && window.colonia.music.barsPlayed > 0, null, { timeout: 8000 * SLOW }).catch(() => {});
     const auto = await p2.evaluate(() => ({ playing: window.colonia.music.playing, mood: window.colonia.music.mood, gate: !!document.getElementById('title-gate') }));
     check('autoplay allowed: menu music starts at once, no gate', auto.playing && auto.mood === 'menu' && !auto.gate, JSON.stringify(auto));
     await b2.close();
@@ -2710,7 +2739,7 @@ try {
     np.on('pageerror', (e) => nerrors.push(`pageerror: ${e.message}`));
     np.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) nerrors.push(m.text()); });
     await np.goto(`${url}?skipmenu=1&maptype=coast&map=small&seed=demo&mute=1&money=90000`);
-    await np.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 });
+    await np.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 * SLOW });
     await np.evaluate(() => { const app = window.colonia; app.paused = true; app.ui.console.run('demo 2'); app.ui.console.run('days 60'); app.renderer.camera.zoomIndex = 2; });
     // Fishing, on this fixed coast map (the main game's random seed may have
     // no water with fishing grounds near its city): the console's builder
@@ -2946,7 +2975,7 @@ try {
     await sp.click('text=Sandbox');
     await sp.selectOption('select.site-select', 'puteoli');
     await sp.click('text=Found the city');
-    await sp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 });
+    await sp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 * SLOW });
     const site = await sp.evaluate(() => window.colonia.game.scenario.site);
     await sp.keyboard.press('F2');
     await sp.click('.tab:has-text("Trade")');
@@ -3010,7 +3039,7 @@ try {
     vp.on('pageerror', (e) => verrors.push(`pageerror: ${e.message}`));
     vp.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) verrors.push(m.text()); });
     await vp.goto(`${url}?skipmenu=1&natives=1&map=small&seed=demo&mute=1&money=90000`);
-    await vp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 });
+    await vp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 * SLOW });
     const village = await vp.evaluate(() => {
       const app = window.colonia;
       app.paused = true;
@@ -3084,7 +3113,7 @@ try {
     bp.on('pageerror', (e) => berrors.push(`pageerror: ${e.message}`));
     bp.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) berrors.push(m.text()); });
     await bp.goto(`${url}?skipmenu=1&maptype=river&map=small&seed=demo&mute=1&money=90000`);
-    await bp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 });
+    await bp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 * SLOW });
     const crossing = await bp.evaluate(() => {
       const app = window.colonia;
       app.paused = true;
@@ -3178,7 +3207,7 @@ try {
       await bp.mouse.up();
       await bp.evaluate(() => window.colonia.ui.selectTool(null));
     }
-    await bp.waitForFunction(() => window.colonia.renderer.backend.drawsWalkers, null, { timeout: 60000, polling: 100 }).catch(() => {});
+    await bp.waitForFunction(() => window.colonia.renderer.backend.drawsWalkers, null, { timeout: 60000 * SLOW, polling: 100 }).catch(() => {});
     const ramp = await bp.evaluate(() => {
       const app = window.colonia;
       const g = app.game;
@@ -3241,7 +3270,7 @@ try {
     gp.on('pageerror', (e) => gerrors.push(`pageerror: ${e.message}`));
     gp.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) gerrors.push(m.text()); });
     await gp.goto(`${url}?skipmenu=1&map=small&seed=demo&mute=1&money=90000`);
-    await gp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 });
+    await gp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 * SLOW });
     const yardAt = await gp.evaluate(() => {
       const app = window.colonia;
       app.paused = true;
@@ -3343,7 +3372,7 @@ try {
     mp.on('pageerror', (e) => merrors.push(`pageerror: ${e.message}`));
     mp.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) merrors.push(m.text()); });
     await mp.goto(`${url}?skipmenu=1&map=small&maptype=plains&seed=demo&mute=1&money=90000`);
-    await mp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 });
+    await mp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 * SLOW });
     const monAt = await mp.evaluate(() => {
       const app = window.colonia;
       app.paused = true;
@@ -3502,7 +3531,7 @@ try {
     const raidersSay = await sp.textContent('select.raiders-select + div');
     await sp.check('input.wolves-check');
     await sp.click('text=Found the city');
-    await sp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 });
+    await sp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 * SLOW });
     const setup = await sp.evaluate(() => {
       const app = window.colonia;
       app.paused = true;
@@ -3569,7 +3598,7 @@ try {
     mp.on('pageerror', (e) => merrors.push(`pageerror: ${e.message}`));
     mp.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) merrors.push(m.text()); });
     await mp.goto(`${url}?skipmenu=1&seed=fp1&mute=1`);
-    await mp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 });
+    await mp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 * SLOW });
     const rec = await mp.evaluate(() => {
       const app = window.colonia;
       app.paused = true;
@@ -3599,7 +3628,7 @@ try {
     const panelOf = () => mp.evaluate(() => ({ target: window.colonia.ui.info.target, text: document.querySelector('#info-panel')?.textContent || '' }));
     let recClick = null;
     if (rec) {
-      await mp.waitForFunction((id) => window.colonia.renderer.walkerSpots.some((v) => v.id === id), rec.id, { timeout: 60000, polling: 100 }).catch(() => {});
+      await mp.waitForFunction((id) => window.colonia.renderer.walkerSpots.some((v) => v.id === id), rec.id, { timeout: 60000 * SLOW, polling: 100 }).catch(() => {});
       const p = await figureAt(rec.id, 'walker');
       if (p) {
         await mp.mouse.click(p.x, p.y);
@@ -3660,7 +3689,7 @@ try {
     tp.on('pageerror', (e) => terrors.push(`pageerror: ${e.message}`));
     tp.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) terrors.push(m.text()); });
     await tp.goto(`${url}?skipmenu=1&seed=fp1&mute=1&raids=off`);
-    await tp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 });
+    await tp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 * SLOW });
     const trips = await tp.evaluate(() => {
       const app = window.colonia;
       app.paused = true;
@@ -3698,7 +3727,7 @@ try {
   const perrors = [];
   phone.on('pageerror', (e) => perrors.push(e.message));
   await phone.goto(`${url}?skipmenu=1&map=small&seed=phone`); // a map where the demo city gets a warehouse
-  await phone.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 });
+  await phone.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 * SLOW });
   const layout = await phone.evaluate(() => {
     const sb = document.getElementById('sidebar').getBoundingClientRect();
     return { scrollW: document.documentElement.scrollWidth, w: window.innerWidth, sbTop: sb.top, sbH: sb.height };
@@ -3727,7 +3756,7 @@ try {
   // The Empire map on a phone: the compass opens it, the map fits the width
   // with the panel below it, and nothing scrolls sideways.
   await phone.tap('#hud-empire');
-  await phone.waitForSelector('canvas.empire-full', { timeout: 3000 }).catch(() => {});
+  await phone.waitForSelector('canvas.empire-full', { timeout: 3000 * SLOW }).catch(() => {});
   await phone.waitForTimeout(200);
   const pe = await phone.evaluate(() => {
     const c = document.querySelector('canvas.empire-full');
@@ -3833,7 +3862,7 @@ try {
   await tapPage.touchscreen.tap(195, 422);
   // The unlock is async (the context resumes after the gesture): wait for it rather than read it 800 ms
   // on, which a loaded machine (software GL, other browsers running) missed (v0.30.16).
-  await tapPage.waitForFunction(() => window.colonia && window.colonia.music.playing && window.colonia.sfx.ctx && window.colonia.sfx.ctx.state === 'running', null, { timeout: 15000 }).catch(() => {});
+  await tapPage.waitForFunction(() => window.colonia && window.colonia.music.playing && window.colonia.sfx.ctx && window.colonia.sfx.ctx.state === 'running', null, { timeout: 15000 * SLOW }).catch(() => {});
   const tapped = await tapPage.evaluate(() => ({ ctx: window.colonia.sfx.ctx && window.colonia.sfx.ctx.state, playing: window.colonia.music.playing, mood: window.colonia.music.mood, gate: !!document.querySelector('#title-gate:not(.leaving)'), modal: !!document.querySelector('.modal') }));
   check('phone: one tap on the title gate starts the menu music', tapped.playing && tapped.mood === 'menu' && !tapped.gate && !tapped.modal, JSON.stringify(tapped));
   await tapPage.close();
@@ -3848,7 +3877,7 @@ try {
     const ferrors = [];
     fp.on('pageerror', (e) => ferrors.push(`pageerror: ${e.message}`));
     await fp.goto(url);
-    await fp.waitForSelector('#title-gate', { timeout: 15000 });
+    await fp.waitForSelector('#title-gate', { timeout: 15000 * SLOW });
     await fp.click('#title-gate');
     await fp.waitForTimeout(500);
     await fp.evaluate(() => {
@@ -3858,7 +3887,7 @@ try {
     });
     await fp.click('text=Sandbox');
     await fp.click('text=Found the city');
-    await fp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 });
+    await fp.waitForFunction(() => window.colonia && window.colonia.game, null, { timeout: 15000 * SLOW });
     const offAsks = await fp.evaluate(() => window.__fsAsks);
     check('with Settings > Fullscreen when a game starts off, Found the city asks for no fullscreen', offAsks === 0, String(offAsks));
     const btnShown = await fp.isVisible('#hud-fullscreen');
@@ -3866,10 +3895,11 @@ try {
     const btnAsks = await fp.evaluate(() => window.__fsAsks);
     check('the top bar\'s fullscreen button asks for fullscreen', btnShown && btnAsks === 1, JSON.stringify({ btnShown, btnAsks }));
     await fp.mouse.move(600, 400);
-    await fp.evaluate(() => { window.colonia.fullscreenLeftAt = performance.now(); });
+    // (Just left, and still "just" however long a slow page takes to hand on the key: ui/fullscreen.js ESC_GRACE_MS.)
+    await fp.evaluate(() => { window.colonia.fullscreenLeftAt = performance.now() + 1e6; });
     await fp.keyboard.press('Escape');
     const afterLeave = await fp.evaluate(() => !!document.querySelector('.modal'));
-    await fp.waitForTimeout(500);
+    await fp.evaluate(() => { window.colonia.fullscreenLeftAt = performance.now() - 500; });
     await fp.keyboard.press('Escape');
     const afterNext = await fp.evaluate(() => !!document.querySelector('.modal'));
     check('the Esc that left fullscreen does nothing else; the next Esc opens the game menu', !afterLeave && afterNext, JSON.stringify({ afterLeave, afterNext }));
