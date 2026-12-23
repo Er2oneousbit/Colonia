@@ -1183,6 +1183,8 @@ export function canUndo(game) {
   if (!u) return false;
   if (game.time.totalDays - u.day > UNDO_WINDOW_DAYS) return false;
   for (const op of u.ops) {
+    // A wall raiders broke since is gone: its cost is not given back (nor is its rubble cleared).
+    if (op.op === 'wall' && !game.map.wall[op.i]) return false;
     if (op.op !== 'building') continue;
     const b = game.buildings.get(op.id);
     if (!b) return false;
