@@ -31,6 +31,7 @@
  * ----------------------------------------------------------------------------
  */
 
+import { roofCast, tileColour } from './roofTiles.js';
 import { BufferGeometry, Float32BufferAttribute, CylinderGeometry, BoxGeometry, IcosahedronGeometry, Group, Mesh } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { revolve, profileOf, block, tube, merge, tintGeometry, boxUV, D } from '../shapes.js';
@@ -177,12 +178,13 @@ const PERIOD = 0.5;
 const IMB = 0.085; // an imbrex's half width
 export function tiledSlope(L, len, lod = 0, seed = 1) {
   const rnd = artRng(seed);
+  const cast = roofCast(seed);
   const tone = new Map();
   const toneOf = (c, k) => {
     const key = c * 1000 + k;
     let t = tone.get(key);
     if (t === undefined) {
-      t = 0.86 + rnd() * 0.24;
+      t = tileColour(rnd, cast);
       tone.set(key, t);
     }
     return t;
@@ -195,7 +197,7 @@ export function tiledSlope(L, len, lod = 0, seed = 1) {
     g.setAttribute('uv', new Float32BufferAttribute([-L / 2, 0, L / 2, 0, L / 2, len, -L / 2, len], 2));
     g.setIndex([0, 2, 1, 0, 3, 2]);
     g.computeVertexNormals();
-    return tintGeometry(g, (x, y, z) => 0.95 - 0.15 * smoothstep(len * 0.6, len, z));
+    return tintGeometry(g, (x, y, z) => cast.map((c) => c * (0.95 - 0.15 * smoothstep(len * 0.6, len, z))));
   }
   // Samples across a period (from one joint's middle): the imbrex's curve, then the pan.
   const fine = lod === 0;
@@ -240,14 +242,16 @@ export function tiledSlope(L, len, lod = 0, seed = 1) {
         pos.push(x, h + lift * (onImb ? 1.4 : 1), z);
         uv.push(x, z);
         const k = Math.floor((x - x0) / PERIOD + (onImb ? 0.5 : 0));
-        let t = toneOf(c, k * 2 + (onImb ? 1 : 0));
+        const own = toneOf(c, k * 2 + (onImb ? 1 : 0));
+        // (In the shade of the course above at its upper end: the courses read as lines.)
+        let t = 0.7 + 0.36 * smoothstep(0, COURSE * 0.8, z - za);
         // The pan darkens into the shade under the imbrices either side.
         if (!onImb) {
           const m = ((x - x0) % PERIOD + PERIOD) % PERIOD;
           t *= 0.84 + 0.16 * smoothstep(IMB, IMB * 2.2, Math.min(m, PERIOD - m));
         }
         t *= 1 - 0.18 * smoothstep(len * 0.55, len, z);
-        col.push(t, t, t);
+        col.push(own[0] * t, own[1] * t, own[2] * t);
       }
     }
     const W = xsIn.length;

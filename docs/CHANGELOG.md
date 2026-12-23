@@ -3,6 +3,16 @@
 Every release, newest first: what changed and why, with what was measured.
 The plan, the open lists and the decisions live in [ROADMAP.md](ROADMAP.md); the parity numbers (#n) there point at these entries.
 
+## v0.30.27
+
+Roofs and plaster.
+
+* **Roofs are laid tile by tile.** Every tile has its own colour, from buff to liver brown, the courses show as lines, the cover tiles come in lengths, and no two roofs match. They were one orange sheet with a pipe down each joint.
+* **Terracotta is clay-coloured**: buff and brown rather than orange, on jars and pots too.
+* **Plaster looks limewashed**: brushed coats of slightly different white, longer rain streaks, and red bands with a brushed edge, rubbed thin and chipped here and there.
+* No slower: the same frame times as v0.30.26, within the runs' noise.
+* 1466 unit tests
+
 ## v0.30.26
 
 One renderer: the 2D sprite renderer (Classic) is gone.

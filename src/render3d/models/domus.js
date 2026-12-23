@@ -24,6 +24,7 @@
  * ----------------------------------------------------------------------------
  */
 
+import { layTiles } from './roofTiles.js';
 import { BoxGeometry, CylinderGeometry, SphereGeometry, ConeGeometry, TorusGeometry, BufferGeometry, Float32BufferAttribute, Matrix4, Vector3 } from 'three';
 import { revolve, profileOf, boxUV, tintGeometry, tube } from '../shapes.js';
 import {
@@ -297,89 +298,22 @@ const len3 = (a) => Math.hypot(a[0], a[1], a[2]);
 /**
  * A tiled slope over a four-sided quad: the eave's two ends first, then the
  * top edge's (parallel to the eave), each side end over end as in
- * masonry.js tiledRoof: flat tegulae as one sheet in courses, imbrices over
- * the joints, antefixes at the eave, the boards under it facing down (so
- * it casts its shadow and is not see-through from below). Unlike
- * tiledRoof, the imbrices run square to the eave whatever the quad's
- * shape, and are clipped to its sides as they run: a ring's corner slopes
- * and a slope cut short against a wall are trapezoids leaning one way,
- * where tiledRoof's runs (along the line between the edges' middles)
- * would lean off past the slope's end. Returns { tile, wood }.
+ * masonry.js tiledRoof: the tiles (roofTiles.js), antefixes at the eave, and
+ * the boards under it facing down (so it casts its shadow and is not
+ * see-through from below). Returns { tile, wood }.
  */
 export function slope(quad, { lod = 0, seed = 1, pitch = 0.42, thick = 0.06, r = 0.07, antefix = true } = {}) {
-  const [e0, e1, t1, t0] = quad;
-  const rnd = artRng(seed);
-  // The sheet: rows along the slope, each course a shade lighter or darker, lapping the one below.
-  const courses = lod === 2 ? 1 : Math.max(2, Math.round(Math.max(len3(sub3(t0, e0)), len3(sub3(t1, e1))) / 0.5));
-  const pos = [];
-  const col = [];
-  const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-  for (let c = 0; c < courses; c++) {
-    const lap = c ? 0.25 : 0;
-    const lift = lod === 2 ? 0 : thick * 0.5;
-    const a0 = lerp(e0, t0, (c - lap) / courses);
-    const a1 = lerp(e1, t1, (c - lap) / courses);
-    const b0 = lerp(e0, t0, (c + 1) / courses);
-    const b1 = lerp(e1, t1, (c + 1) / courses);
-    a0[1] += lift;
-    a1[1] += lift;
-    pos.push(...a0, ...a1, ...b1, ...a0, ...b1, ...b0);
-    const s = 0.86 + rnd() * 0.18;
-    for (let k = 0; k < 6; k++) col.push(s, s, s);
-  }
-  const sheet = new BufferGeometry();
-  sheet.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  sheet.setAttribute('color', new Float32BufferAttribute(col, 3));
-  sheet.computeVertexNormals();
-  const flip = sheet.attributes.normal.getY(0) < 0;
-  if (flip) flipTris(sheet);
-  boxUV(sheet);
-  const tile = [sheet];
+  const laid = layTiles(quad, { lod, seed, pitch, thick, r });
+  const rnd = artRng(seed + 5);
+  const tile = [laid.geometry];
+  if (antefix && lod === 0) for (const e of laid.eaves) tile.push(antefixAt(e.p, e.down, 0.95 + rnd() * 0.1));
   // The boards under it, facing down.
   const under = new BufferGeometry();
   const q = quad.map(([x, y, z]) => [x, y - 0.03, z]);
   under.setAttribute('position', new Float32BufferAttribute([...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]], 3));
   under.computeVertexNormals();
   if (under.attributes.normal.getY(0) > 0) flipTris(under);
-  const wood = [tintGeometry(boxUV(under), () => 0.55)];
-  if (lod === 2) return { tile, wood };
-  // Imbrices: square to the eave (L its unit direction, U the slope's rise square to it, both in its plane).
-  const em = lerp(e0, e1, 0.5);
-  const L = sub3(e1, e0);
-  const ll = len3(L);
-  for (let i = 0; i < 3; i++) L[i] /= ll;
-  const tm = lerp(t0, t1, 0.5);
-  const D0 = sub3(tm, em);
-  const along = dot3(D0, L);
-  const U = [D0[0] - L[0] * along, D0[1] - L[1] * along, D0[2] - L[2] * along];
-  const lat = (p) => dot3(sub3(p, em), L);
-  // Each side's lateral position as the slope rises (s 0 at the eave to 1 at the top).
-  const [a0, b0, a1, b1] = [lat(e0), lat(t0), lat(e1), lat(t1)];
-  const lo = Math.min(a0, b0);
-  const hi = Math.max(a1, b1);
-  const n = Math.max(1, Math.round((hi - lo) / pitch));
-  const radial = lod ? 3 : 5;
-  for (let k = 1; k < n; k++) {
-    const x = lo + ((hi - lo) * k) / n;
-    let s0 = 0;
-    let s1 = 1;
-    // Inside while side 0 (a0 + (b0 - a0) s) is at most x and side 1 (a1 + (b1 - a1) s) at least x.
-    for (const [a, b, sign] of [[a0, b0, 1], [a1, b1, -1]]) {
-      const d = (b - a) * sign;
-      const c = (x - a) * sign;
-      if (Math.abs(d) < 1e-9) {
-        if (c < 0) s1 = -1;
-        continue;
-      }
-      if (d > 0) s1 = Math.min(s1, c / d);
-      else s0 = Math.max(s0, c / d);
-    }
-    if (s1 - s0 < 0.05) continue;
-    const at = (s) => [em[0] + L[0] * x + U[0] * s, em[1] + L[1] * x + U[1] * s, em[2] + L[2] * x + U[2] * s];
-    tile.push(imbrexRun(at(s1), at(s0), lod ? 3 : radial, r, 0.9 + rnd() * 0.15));
-    if (antefix && lod === 0 && s0 < 1e-6) tile.push(antefixAt(at(0), sub3(at(0), at(1)), 0.95 + rnd() * 0.1));
-  }
-  return { tile, wood };
+  return { tile, wood: [tintGeometry(boxUV(under), () => 0.55)] };
 }
 
 /** Turn every triangle of a non-indexed geometry over (swap its second and third points). */
@@ -393,18 +327,6 @@ function flipTris(g) {
     p.setXYZ(i + 2, x, y, z);
   }
   g.computeVertexNormals();
-}
-
-/** An imbrex run from a to b: a half pipe lying on the slope, its ridge up. */
-function imbrexRun(a, b, radial, r, k) {
-  const d = sub3(b, a);
-  const l = len3(d);
-  const g = new CylinderGeometry(r, r * 1.05, l, radial * 2, 1, true, Math.PI / 2, Math.PI);
-  g.rotateX(Math.PI / 2);
-  g.rotateX(-Math.asin(d[1] / l));
-  g.rotateY(Math.atan2(d[0], d[2]));
-  g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.01, (a[2] + b[2]) / 2);
-  return tintGeometry(boxUV(g), () => k);
 }
 
 /** An antefix: a small upright palmette closing an imbrex at the eave, facing `down` the slope. */

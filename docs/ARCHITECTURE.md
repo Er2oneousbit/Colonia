@@ -544,6 +544,11 @@ models in the game").
   the court by arched doorways (dark inside), their tiled roofs sloping into the court; one storey and a wide court (7.5 m of the 12) because from the game's camera a wall hides 1.7 times its height of
   ground behind it, and the court is where the stock shows.
   Its court holds eight bays of timber dunnage, four loads (100 units each) to a bay: 32 loads, the game's 3,200.
+* **Roof tiles** (`render3d/models/roofTiles.js`): every tiled slope is laid tile by tile (`layTiles`, behind `masonry.js tiledRoof` and `domus.js slope`; `rural.js tiledSlope` has its own shape and takes its colours): pans in
+  courses, each darker at its upper end in the shade of the course above, and tapered cover tiles over the joints.
+  A tile's colour is one of the kiln's (`FIRED`) times its roof's own cast (`roofCast`), as vertex colours on the one terracotta surface, so a roof is still one mesh.
+  Offsets are straight up, never out along the slope's normal: an eave stays over its own plot.
+  Slopes over 16 square metres get longer tiles and plainer covers; far out a slope is at most six faces.
 * **What they hold** (`wares.js`): a warehouse's **load** (`buildLoad`, one square metre, one cart of 100 units) is the good as it was stored: wine in slender Dressel 2-4 amphorae standing and lying,
   oil in globular Dressel 20s, grain in sacks, vegetables, fruit, olives, grapes and fish in heaped baskets, salt meat in barrels, clay in a heap, logs on bearers, iron bars in crossed layers on skids,
   a marble block, flax in bundles, linen in bolts, folded clothes in dyes, red-gloss pottery in a straw-packed crate, furniture (a couch frame, a stool, a chest, a table), shields and pila, arrows in
