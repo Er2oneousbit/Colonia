@@ -9,7 +9,7 @@
  *
  *   arms     what leaves the tile on each side, by its neighbours (other
  *            aqueducts and reservoirs, as render/renderer.js
- *            aqueductMaskAt): 'a' an arm of arcade to the next tile, 'r'
+ *            mask): 'a' an arm of arcade to the next tile, 'r'
  *            the channel stepping down into a reservoir, '-' nothing.
  *            Written E, S, W, N along the piece's canonical turn: the
  *            piece is built once that way and turned a quarter at a time
@@ -63,7 +63,7 @@ export function isReservoir(map, buildings, x, y) {
 /**
  * An aqueduct tile's neighbour mask on the map: the low four bits its
  * connections (aqueducts and reservoirs), the next four those of them that
- * are a reservoir (render/renderer.js aqueductMaskAt reads the same).
+ * are a reservoir.
  * `extra(x, y)`: more tiles that count as aqueducts (a dragged plan).
  */
 export function aqueductMask(map, buildings, x, y, extra = null) {

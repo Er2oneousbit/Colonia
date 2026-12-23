@@ -1,8 +1,7 @@
 /**
  * models/well.js
  * ----------------------------------------------------------------------------
- * The public well (Puteus) of the 3D look, built from the archaeology rather
- * than from the 2D sprite: a well as found in the streets of Pompeii,
+ * The public well (Puteus) of the 3D look, built from the archaeology: a well as found in the streets of Pompeii,
  * Herculaneum and Ostia, fitted to one game tile (4 m).
  *
  *   - The puteal: the curb round the mouth, of limestone, 0.86 m tall and

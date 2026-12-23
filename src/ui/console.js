@@ -103,12 +103,12 @@ export const CONSOLE_HELP = [
   ['weather <kind>', 'Change the weather now: clear | cloudy | rain | storm | snow'],
   ['snow <0-3>', 'Set the snow lying on the ground (0 none .. 3 deep); it melts again by itself'],
   ['sky <0-1>|off', 'Freeze the time of day (0.3 noon, 0.67 sunset, 0.8 night) or let it run'],
-  ['ground [auto|high|low|off]', 'The WebGL renderer\'s ground: 3D at high or low quality, or flat sprites (off), to compare'],
+  ['ground [auto|high|low|plain]', 'How finely the ground is drawn: high, low, or plain (flat colours, for a computer with no graphics chip)'],
   ['textures', 'The 3D textures, painted on the GPU: whether the ground\'s layers are in, and what painting them cost'],
-  ['scale [auto|1|0.75|0.5]', 'The WebGL renderer\'s render scale: the share of the device pixels its 3D scene is drawn with'],
+  ['scale [auto|1|0.75|0.5]', 'The render scale: the share of the device pixels the 3D scene is drawn with'],
   ['perf [on|off]', 'The performance readout: frames a second, ms by stage, the GPU in use (F3 shows it in a corner)'],
-  ['models', 'The WebGL renderer\'s 3D models: ready, or what they wait for, and the looks built'],
-  ['flora [on|off]', 'The WebGL renderer\'s 3D trees and rocks (with the 3D ground): what is drawn, its level of detail and memory; off draws their sprites, to compare'],
+  ['models', 'The 3D models: ready, or what they wait for, and the looks built'],
+  ['flora [on|off]', 'The trees and rocks: what is drawn, its level of detail and memory; off leaves them out, to measure without them'],
   ['music [on|off|next]', 'Music status, switch it, or skip to a new piece'],
   ['music tracks', 'List the music tracks (and the moods they play in)'],
   ['music play <track>', 'Play a track now, by name (e.g. music play prima lux)'],
@@ -708,20 +708,17 @@ export class DebugConsole {
         return `Time of day frozen at ${t} (sky off to release).`;
       }
       case 'ground': {
-        // The WebGL renderer's ground, for comparing the 3D ground with the sprites while it is in beta.
         const be = app.renderer.backend;
-        if (be.kind !== 'webgl') return 'The ground is 3D only with the WebGL renderer (Settings > Renderer, or ?renderer=3d).';
         const mode = (args[0] || '').toLowerCase();
-        if (!mode) return `Ground: ${app.renderer.stats.ground || be.groundMode} (ground auto | high | low | off)`;
-        if (!['auto', 'high', 'low', 'off'].includes(mode)) throw new Error('usage: ground auto | high | low | off');
+        if (!mode) return `Ground: ${app.renderer.stats.ground || be.groundMode} (ground auto | high | low | plain)`;
+        if (!['auto', 'high', 'low', 'plain'].includes(mode)) throw new Error('usage: ground auto | high | low | plain');
         app.flags.ground = mode;
         app.applyGround();
         return `Ground: ${be.groundMode}${mode === 'auto' ? ' (auto)' : ''}. Settings > Ground keeps the choice for next time.`;
       }
       case 'scale': {
-        // The WebGL renderer's render scale (render3d/renderScale.js), as Settings > Render scale.
+        // The render scale (render3d/renderScale.js), as Settings > Render scale.
         const be = app.renderer.backend;
-        if (be.kind !== 'webgl') return 'The render scale is the WebGL renderer\'s (Settings > Renderer, or ?renderer=3d).';
         const v = (args[0] || '').toLowerCase();
         const now = () => `Render scale: ${be.auto ? 'Auto' : `${Math.round(be.sceneScale * 100)}%`}, the 3D scene at ${Math.round(be.sceneScale * 100)}% and its ground at ${Math.round(be.groundShare * 100)}% of the device pixels (${be.sceneSize || '-'}).`;
         if (!v) return now();
@@ -739,26 +736,24 @@ export class DebugConsole {
       }
       case 'models': {
         const be = app.renderer.backend;
-        if (be.kind !== 'webgl') return 'Models: only the WebGL renderer draws 3D models (Settings > Renderer).';
         const m = be.models;
         const kits = [...m.kits.values()].map((k) => `${k.id} x${k.meshes.reduce((n, im) => Math.max(n, im.count), 0)}`);
         return `Models: ${m.status()}; ${kits.length} looks built${kits.length ? `: ${kits.join(', ')}` : ''}; drawn this frame ${app.renderer.stats.models || 0}.`;
       }
       case 'flora': {
         const be = app.renderer.backend;
-        if (be.kind !== 'webgl') return 'Flora: only the WebGL renderer draws 3D trees and rocks (Settings > Renderer).';
         const sub = (args[0] || '').toLowerCase();
         if (sub === 'on' || sub === 'off') be.flora.enabled = sub === 'on';
         else if (sub) throw new Error('usage: flora [on|off]');
         const f = be.flora.stats;
-        const state = !be.flora.enabled ? 'off (the sprites)' : f.ready ? 'drawn' : be.drawsGround ? 'getting ready' : 'waiting for the 3D ground (ground high or low)';
+        const state = !be.flora.enabled ? 'off' : f.ready ? 'drawn' : 'getting ready';
         return `Flora: ${state}; ${f.trees} trees and ${f.rocks} rocks on the map, ${f.drawn} in view at detail ${f.lod}${f.impostors ? ' (impostors)' : ''}, ${Math.round(f.triangles / 1000)}k triangles; ${f.kits} looks built, ${f.geometryMB} MB of geometry, ${f.atlasMB} MB of impostors.`;
       }
       case 'textures': {
         // The procedural 3D textures, painted on the GPU: whether the ground's are in, and what painting cost.
         const be = app.renderer.backend;
         const gp = be.groundPass;
-        if (!gp) return 'Textures: no 3D ground (the WebGL renderer with ground high or low paints them).';
+        if (!gp.tex) return 'Textures: the plain ground has none (ground high or low paints them).';
         const s = painterFor(be.gl).stats;
         const ground = gp.texturesReady ? `ground ${GROUND_LAYERS.length}/${GROUND_LAYERS.length} layers in, ${Math.round(gp.loadMs)} ms after the ground started` : 'ground layers painting';
         // (The models' surfaces, render3d/materials.js, are painted by the same painter.)

@@ -464,7 +464,7 @@ function filesUnder(dir) {
 
 test('no source file names Jupiter or Vesta, except the save upgrade that renames them', () => {
   const allowed = new Set([path.join(ROOT, 'src/core/save.js')]);
-  const files = [...filesUnder(path.join(ROOT, 'src')), path.join(ROOT, 'tests/e2e/artsheet.html'), path.join(ROOT, 'index.html')];
+  const files = [...filesUnder(path.join(ROOT, 'src')), path.join(ROOT, 'index.html')];
   for (const f of files) {
     if (allowed.has(f)) continue;
     const text = readFileSync(f, 'utf8');

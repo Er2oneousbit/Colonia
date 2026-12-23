@@ -287,14 +287,6 @@ test('fleet3d: the lamps light while staffed, on the footprint; the shed\'s face
 
 const MODELS_SIZE = { granary: 3, forum: 2 };
 
-test('fleet3d: a fleet building of an older save, wholly on land, keeps its sprite', () => {
-  for (const type of TYPES) {
-    assert.equal(MODELS[type].fits({ id: 3, type, waterRows: 0 }), false, type);
-    assert.equal(MODELS[type].fits({ id: 3, type, waterRows: 2 }), true, type);
-    assert.equal(MODELS[type].fits({ id: null, type }), true, `${type}: a ghost`);
-  }
-});
-
 test('fleet3d: a hard frost takes the foam from round the piles (the water\'s margins freeze)', () => {
   for (const type of TYPES) {
     const b = { id: 1, type, waterSide: 2, efficiency: 1, stock: {} };

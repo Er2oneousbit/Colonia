@@ -4,7 +4,7 @@
  * Buildings drawn as 3D models by the WebGL back end (webglBackend.js,
  * modelPass.js) in place of their sprites: the look lab's models
  * (render3d/models/), with the look's materials, lit by the 3D world's sun
- * and sky (sunRig.js). A building type without a model keeps its sprite, so
+ * and sky (sunRig.js). Every building type has a model (tests/allDrawn.test.mjs), so
  * models come one at a time.
  *
  *   MODELS[type] = {
@@ -18,11 +18,9 @@
  *     build(key, lod) -> THREE.Group, in metres (models/well.js says how)
  *     warm      the looks to build and compile before the first draw
  *               (enough to make every program and ask for every texture
- *               its looks will want: one asked for later would put the
- *               models back to sprites until it is painted)
+ *               its looks will want: one asked for later would hide the
+ *               models until it is painted)
  *     lamps(b)  optional: its lamps at night (modelLamps)
- *     fits(b)   optional: false keeps this building's sprite (a fleet
- *               building of an older save, wholly on land: models/fleet.js)
  *   }
  * and variant() may add `more`: [{ key, n, mats, state }], more kits
  * drawn in the building's frame (n matrices in its metres), each with its
@@ -101,13 +99,13 @@ export function partShows(when, state, ice) {
   }
 }
 
-/** The fountain's state from the sim (as its sprite shows it, buildingArt.js artState and its spray): running, full and still, or dry. */
+/** The fountain's state from the sim : running, full and still, or dry. */
 export function fountainState(b) {
   if (!b.hasWater) return 'dry';
   return b.efficiency > 0 ? 'flowing' : 'still';
 }
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3). */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3). */
 const frost = (place) => (place.snow || 0) >= 2;
 
 export const MODELS = Object.freeze({

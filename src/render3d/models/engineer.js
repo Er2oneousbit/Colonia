@@ -2,8 +2,7 @@
  * models/engineer.js
  * ----------------------------------------------------------------------------
  * The engineer's post of the 3D look: a builders' yard of the fabri on one
- * 4 m tile, from what is known of Roman builders and their tools rather
- * than from the 2D sprite:
+ * 4 m tile, from what is known of Roman builders and their tools:
  *
  *   - The fabri tignarii, the builders in timber and stone, were a town's
  *     biggest guild: Ostia's collegium fabrum tignariorum counted some

@@ -58,7 +58,8 @@ export const TILE_M = 4;
  * on the ground `toward` (x, z) is where it stands seen from the game's
  * camera at turn 0: -x is the upper left of the screen, so shadows fall
  * to the lower right as the 2D art's do. Sky: Preetham's parameters, or
- * `night`. bounce, bounceLevel: the ground's light from below (the
+ * `night`; haze [colour, brightness, share]: sunlit haze and cloud over the blue,
+ * so white stone in shade reads as stone, not lavender. bounce, bounceLevel: the ground's light from below (the
  * environment's lower half). env: how strongly the sky lights the scene. fade: the backdrop
  * the world fades into. bloom: [strength, radius, threshold]. grade:
  * contrast, saturation, lift (shadows' tint), gain (highlights' tint),
@@ -71,7 +72,7 @@ export const MOODS = {
   day: {
     label: 'Day',
     sun: { elev: 44, toward: [-1, 0.5], color: '#fff0da', intensity: 4.2 },
-    sky: { turbidity: 3.5, rayleigh: 0.7, mie: 0.005, g: 0.8, clouds: 0.3 },
+    sky: { turbidity: 3.5, rayleigh: 0.7, mie: 0.005, g: 0.8, clouds: 0.3, haze: ['#fff1dc', 1.1, 0.55] },
     bounce: '#a08868', bounceLevel: 2.4,
     env: 0.32, exposure: 1.0, fade: '#5e594e',
     bloom: [0.1, 0.5, 6],
@@ -206,9 +207,14 @@ export function makeSkyParts() {
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.5;
   scene.add(ground);
+  // The haze between: a veil over the whole sky (skyEnvironment sets it by the mood).
+  const haze = new Mesh(new SphereGeometry(20, 24, 12), new MeshBasicMaterial({ side: BackSide, transparent: true, depthWrite: false, toneMapped: false }));
+  scene.add(haze);
   return {
-    scene, sky, ground,
+    scene, sky, ground, haze,
     dispose() {
+      haze.geometry.dispose();
+      haze.material.dispose();
       sky.geometry.dispose();
       sky.material.dispose();
       ground.geometry.dispose();
@@ -244,6 +250,10 @@ export function skyEnvironment(pmrem, mood, dir, parts) {
   u.showSunDisc.value = 0;
   u.sunPosition.value.copy(dir);
   parts.scene.add(parts.ground);
+  const [tint, bright, share] = m.sky.haze || ['#ffffff', 1, 0];
+  moodColor(tint, parts.haze.material.color).multiplyScalar(bright);
+  parts.haze.material.opacity = share;
+  parts.haze.visible = share > 0;
   return pmrem.fromScene(parts.scene, 0, 0.1, 100);
 }
 

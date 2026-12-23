@@ -112,8 +112,9 @@ test('apron: the flora lays the apron trees out in a chunk of their own, kept wi
   f.setMap(map, CTX, trees);
   assert.equal(f.apronChunk, f.chunks.length - 1);
   assert.equal(f.chunks[f.apronChunk].recs.length, trees.length);
-  assert.equal(f.counts().trees, trees.length);
+  // (The map's own chunks hold the open grass's bushes too: the apron adds just its trees.)
+  const all = f.counts().trees;
   f.setMap(map, CTX, null);
   assert.equal(f.apronChunk, -1);
-  assert.equal(f.counts().trees, 0);
+  assert.equal(f.counts().trees, all - trees.length);
 });

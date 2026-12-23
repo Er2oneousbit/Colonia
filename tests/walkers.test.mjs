@@ -30,8 +30,8 @@ import { updateWalkers } from '../src/sim/walkers.js';
 import { walkerInfo, walkerSays, cityTrouble } from '../src/ui/walkerTalk.js';
 import { Renderer, walkerWorld } from '../src/render/renderer.js';
 import { Camera } from '../src/render/camera.js';
-import { roadblockSpec } from '../src/render/terrainArt.js';
-import { recordingContext } from '../src/render/draw.js';
+import { roadblockSpec } from '../src/render/bridgeArt.js';
+import { paintContext } from './paintContext.mjs';
 import { newGame, build, findFree, blockSprite } from './helpers.mjs';
 
 log.setLevel('error');
@@ -240,8 +240,7 @@ test('a walker says who it is, what it carries and what troubles the city', () =
 test('a roadblock is drawn across its road either way', () => {
   for (const axis of ['u', 'v']) {
     const spec = roadblockSpec(axis);
-    const { ctx } = recordingContext();
-    spec.draw(ctx);
+    spec.draw(paintContext());
     assert.ok(spec.w > 0 && spec.h > spec.ay, `${axis}: sprite size`);
   }
 });
@@ -518,15 +517,14 @@ test('a roamer weighs a way by where it leads: an empty road on to a dead end, a
   assert.equal(streetValue(map, w, cx + 1, cy, E), e, 'homes beyond the roadblock change nothing');
 });
 
-test('a carter is picked by a click on his cart as well as on him', async () => {
-  const { cartReach } = await import('../src/render/renderer.js');
+test('a carter is picked by a click on his cart as well as on him', () => {
   const cam = new Camera();
   cam.setMapBounds(64, 64);
   cam.resize(800, 600, 1);
   cam.centerOnTile(32, 32);
   const w = { id: 5, x: 32, y: 32, tx: 33, ty: 32, progress: 0, moving: false, speed: 0.1, kind: 'carrier' };
   const at = walkerWorld(w, 0);
-  const r = { camera: cam, walkerSpots: [{ id: 5, ...at, ship: false, ahead: cartReach(null) }] };
+  const r = { camera: cam, walkerSpots: [{ id: 5, ...at, ship: false, reachX: 15, reachY: 0 }] };
   const pick = (sx, sy, generous) => Renderer.prototype.pickWalker.call(r, sx, sy, generous);
   const screenOf = (dx, up) => { const s = cam.toScreen(at.wx + dx, at.wy - up); return { x: s.x / cam.dpr, y: s.y / cam.dpr }; };
   const cart = screenOf(12, 6); // the middle of a hand cart, ahead of him
@@ -536,9 +534,8 @@ test('a carter is picked by a click on his cart as well as on him', async () => 
   const behind = screenOf(-12, 6);
   assert.equal(pick(behind.x, behind.y, false), 0);
   // Without a cart (any other walker) the same spot ahead is not his.
-  r.walkerSpots[0].ahead = 0;
+  r.walkerSpots[0].reachX = 0;
   assert.equal(pick(cart.x, cart.y, false), 0, 'old behavior: the cart was not clickable');
-  assert.ok(cartReach({ kind: 'farm' }) > cartReach(null), 'a wagon and its ox reach farther');
 });
 
 test('soldiers, raiders and imperial legionaries are picked by a click on their figure', async () => {

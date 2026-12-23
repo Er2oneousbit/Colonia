@@ -3,8 +3,7 @@
  * ----------------------------------------------------------------------------
  * The school of the 3D look: a ludus litterarius on a 2 x 2 footprint (8 m),
  * the elementary school where boys (and some girls) of seven to eleven
- * learnt their letters and sums, from what is known of Roman schools rather
- * than from the 2D sprite:
+ * learnt their letters and sums, from what is known of Roman schools:
  *
  *   - A school was seldom a building of its own. The master (the ludi
  *     magister, or litterator) rented a pergula, a room or booth open to the

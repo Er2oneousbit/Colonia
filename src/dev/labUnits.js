@@ -95,7 +95,7 @@ const CELLS = [
 
 const INFO = `<button class="close" type="button" aria-label="Close">Close</button>
 <h2>The army</h2>
-<p>Every fighting unit of the game as the WebGL renderer draws it in 3D: Rome's legionaries, archers and cavalry, Caesar's
+<p>Every fighting unit of the game as it is drawn: Rome's legionaries, archers and cavalry, Caesar's
 legion, the warriors of each people that raids a province, the war chariot and the elephant, gladiators in revolt, a village's
 men, the wolves. Fresh designs from the record: the legionary's Montefortino helmet, mail and painted scutum; the Gaul's long
 sword, checked trousers and torc; the Numidian's javelins; the wolf's gait. They march in step, hold the line, strike on the

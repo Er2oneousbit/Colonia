@@ -17,7 +17,7 @@
  * Built into one self-contained page: node scripts/build.mjs --lab --out <file>
  *
  * Views: the game's own camera (orthographic at the 2D art's angle) at 2x
- * (Classic's closest zoom) and twice that (WebGL's 4x), turned by quarter turns (Q / E), or a
+ * and 4x, turned by quarter turns (Q / E), or a
  * free orbit (drag, pinch, wheel). Moods: day, golden hour, night, winter.
  * A stats line: frames per second, the frame's draw calls and triangles
  * (every pass: shadows, AO, scene, post), the well's own budget, and how
@@ -116,7 +116,7 @@ import { buildMonumentsScene } from './labMonuments.js';
 import { buildSacredScene } from './labSacred.js';
 import { mapStats } from './texReport.js';
 
-/** Classic's closest zoom (config.js ZOOM_LEVELS' last); WebGL's go on to 6x (ZOOM_LEVELS_3D). */
+/** The middle of the game's zoom levels (config.js ZOOM_LEVELS). */
 const GAME_ZOOM = 2;
 
 const VIEWS = {

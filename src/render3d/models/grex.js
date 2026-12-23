@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * The actor troupe (Grex) of the 3D look, on a 2 x 2 footprint (8 m): the
  * house and yard of a company of players, from what is known of Roman
- * troupes rather than from the 2D sprite:
+ * troupes:
  *
  *   - A grex was a company under its manager, the dominus gregis, who
  *     bought the plays, trained the actors (mostly slaves and freedmen) and

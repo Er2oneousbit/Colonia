@@ -61,7 +61,7 @@ export function engineerState(b) {
   return b.efficiency > 0 ? 'open' : 'shut';
 }
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
 const frost = (place) => ((place && place.snow) || 0) >= 2;
 
 /** A lamp's point for models.js modelLamps: the lantern's panes, facing the front (+z). */

@@ -1,8 +1,7 @@
 /**
  * models/theatrum.js
  * ----------------------------------------------------------------------------
- * The theatre of the 3D look on its 2 x 2 footprint (8 m), from the record
- * rather than the 2D sprite:
+ * The theatre of the 3D look on its 2 x 2 footprint (8 m), from the record:
  *
  *   - Pompeii's two theatres: the Large Theatre on the slope by the
  *     Triangular Forum, its cavea in three tiers (the ima cavea's four broad

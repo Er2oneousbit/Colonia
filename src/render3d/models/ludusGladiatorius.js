@@ -2,8 +2,7 @@
  * models/ludusGladiatorius.js
  * ----------------------------------------------------------------------------
  * The gladiator school (Ludus Gladiatorius) of the 3D look, on a 3 x 3
- * footprint (12 m), from the excavated schools rather than from the 2D
- * sprite:
+ * footprint (12 m), from the excavated schools:
  *
  *   - At Pompeii the great colonnaded court behind the theatre became the
  *     gladiators' barracks after 62: rooms on two floors round a sanded

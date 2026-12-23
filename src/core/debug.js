@@ -29,12 +29,10 @@
  *                  a skipmenu=1 sandbox): wages,land,sea,water,mine,clay, or none
  *   nofog=1        reserved for future use
  *   mute=1         start with sound off
- *   renderer=3d    draw with the WebGL renderer (beta; render3d/), or
- *                  renderer=2d with the Classic one, whatever Settings say
- *   ground=high    the WebGL renderer's 3D ground at high or low quality, or off
- *                  (the ground's sprites), or auto (render3d/ground/), whatever
- *                  Settings say
- *   scale=0.5      the WebGL renderer's render scale: auto, 1, 0.75 or 0.5
+ *   ground=high    the ground at high or low quality, plain (flat colours, for a
+ *                  computer with no graphics chip) or auto (render3d/ground/),
+ *                  whatever Settings say
+ *   scale=0.5      the render scale: auto, 1, 0.75 or 0.5
  *                  (render3d/renderScale.js), whatever Settings say
  *   fullscreen=0   never go fullscreen on starting a game (tests, embeds)
  *
@@ -109,14 +107,10 @@ export function parseFlags(source) {
   const events = get('events') == null ? null : parseEventsOption(get('events'));
   if (events) flags.events = events;
   flags.mute = truthy(get('mute'));
-  // The renderer's back end: 'webgl' or 'classic' (null: as Settings say).
-  const rd = String(get('renderer') ?? '').toLowerCase();
-  if (['3d', 'webgl', 'gl'].includes(rd)) flags.renderer = 'webgl';
-  else if (['2d', 'classic', 'canvas'].includes(rd)) flags.renderer = 'classic';
-  // The WebGL renderer's ground (null: as Settings say).
+  // The ground (null: as Settings say).
   const gd = String(get('ground') ?? '').toLowerCase();
-  if (['auto', 'high', 'low', 'off'].includes(gd)) flags.ground = gd;
-  // The WebGL renderer's render scale (null: as Settings say).
+  if (['auto', 'high', 'low', 'plain'].includes(gd)) flags.ground = gd;
+  // The render scale (null: as Settings say).
   const sc = String(get('scale') ?? '').toLowerCase();
   if (['auto', '1', '0.75', '0.5'].includes(sc)) flags.scale = sc;
   // Fullscreen on starting a game: fullscreen=0 never (null: as Settings say).

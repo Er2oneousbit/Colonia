@@ -14,7 +14,7 @@
  *           3D ground drawn (with the ground's sprites the 2D world stays
  *           2D), once its textures are painted, every species and rock on
  *           the map has a kit and their programs are compiled. Until then
- *           the renderer draws the sprites, so the game never waits.
+ *           none are drawn, so the game never waits.
  *   present update(): the chunks in view (the 2D camera's rectangle in
  *           world px, each chunk's box raised by the tallest tree), the
  *           level of detail by the size of a tile on the screen (flora.js
@@ -41,7 +41,7 @@ import { apronTrees } from '../ground/apron.js';
 
 /** Milliseconds a frame may spend building kits once the flora draws (a look or a level of detail being prepared). */
 const BUILD_MS = 6;
-/** Before it draws, more: nothing waits on it but the sprites standing in. */
+/** Before it draws, more: nothing is on the screen to stutter. */
 const FIRST_BUILD_MS = 12;
 /** World px a chunk's box is raised by (the tallest crown) and widened by (a crown's reach). */
 const RISE_PX = 150;
@@ -79,7 +79,7 @@ export class FloraPass {
     this.compiling = null;
     this.lost = false;
     this.ready = false;
-    // (The console's `flora off`: the sprites, to compare.)
+    // (The console's `flora off`, to measure without them.)
     this.enabled = true;
     this.drawn = 0;
     this.lod = 1;
@@ -87,12 +87,11 @@ export class FloraPass {
 
   /**
    * At the frame's start: the map's changes, and whether the flora draws
-   * this frame (with the 3D ground drawn, `ground`).
+   * this frame.
    */
-  sync(r, ground, hasGround) {
-    this.hasGround = hasGround;
-    // The textures, asked for with the 3D ground (with the flat ground nothing of this is drawn).
-    if (hasGround && !this.asked) {
+  sync(r) {
+    // The textures, asked for once.
+    if (!this.asked) {
       this.asked = true;
       for (const name of Object.keys(FLORA_SURFACES)) {
         const t = surfaceTextures(name);
@@ -115,7 +114,7 @@ export class FloraPass {
     this.painted = painted;
     // (Once compiled under this light, a material made later (a blossom's) shares a program already
     // made: it is compiled in the background, the flora goes on drawing.)
-    this.ready = this.enabled && ground && !this.lost && painted && this.flora.complete && this.litFor === (this.rig.sun.castShadow ? 1 : 0);
+    this.ready = this.enabled && !this.lost && painted && this.flora.complete && this.litFor === (this.rig.sun.castShadow ? 1 : 0);
     return this.ready;
   }
 
@@ -186,19 +185,18 @@ export class FloraPass {
   }
 
   /**
-   * Draw this frame's flora (`draw`: the renderer left its sprites out) or,
+   * Draw this frame's flora (`draw`: they are ready) or,
    * while it does not draw, go on preparing it (kits, programs). Returns
    * how many trees and rocks are drawn.
    */
   update(r, camera, draw, groundMode) {
     const f = this.flora;
-    // (The flat ground: the sprites stand for the trees, and nothing of theirs is prepared.)
-    if (!this.map || !this.hasGround) {
+    if (!this.map) {
       f.group.visible = false;
       return 0;
     }
     const cam = r.camera;
-    const scale = groundMode === 'low' ? cam.scale / 2 : cam.scale;
+    const scale = groundMode === 'high' ? cam.scale : cam.scale / 2;
     this.lod = floraLod(CONFIG.TILE_W * scale);
     const month = r.seasonsOn === false || !r.game.time ? null : r.game.time.month;
     const turn = cam.turn & 3;

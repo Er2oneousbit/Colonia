@@ -2,7 +2,7 @@
  * models/navalia.js
  * ----------------------------------------------------------------------------
  * The Navalia, the naval dockyard, in the 3D look: designed from the ship
- * sheds and dockyards that are known, not from the 2D sprite:
+ * sheds and dockyards that are known:
  *
  *   - The ship sheds (neosoikoi) of Piraeus's Zea and Mounichia harbours,
  *     dug out from 1885 on and again by the Zea Harbour Project: long narrow

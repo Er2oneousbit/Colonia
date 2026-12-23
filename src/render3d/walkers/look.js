@@ -35,9 +35,9 @@ import { GODS } from '../../data/gods.js';
 import { DYES, TUNICS, PALLAE, pick, hash01 } from '../people/actors.js';
 import { LEAD_HAND } from '../people/clips.js';
 import { HANDCART_BED, WAGON_BED, CHARIOT, BEAST_STRIDE } from './beasts.js';
-import { cartCapacity, isWagon, cargoLevel, horsesLed, LED_GOODS } from '../../render/cargoArt.js';
+import { cartCapacity, isWagon, cargoLevel, horsesLed, LED_GOODS } from './cargo.js';
 
-/** Walker kinds drawn as 3D people (ships keep their sprites). */
+/** Walker kinds drawn as 3D people (ships are ships/pass.js's). */
 export function drawnIn3D(type) {
   const def = WALKER_TYPES[type];
   return !!def && def.kind !== 'ship';

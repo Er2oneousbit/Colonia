@@ -9,6 +9,7 @@
  * is drawn at every view turn, the low bridge's short ramps.
  */
 
+import { paintContext } from './paintContext.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { log } from '../src/core/debug.js';
@@ -267,12 +268,11 @@ test('bridges: a save keeps its low bridges; a save from before them loads with 
 
 test('bridges: the low bridge is drawn on either axis, and walkers on it stand on its lower deck at every view turn', async () => {
   const { bridgeSpan } = await import('../src/render/renderer.js');
-  const { lowBridgeSpec, bridgeSpec, LOW_BRIDGE_DECK_Z, BRIDGE_DECK_Z } = await import('../src/render/terrainArt.js');
-  const { recordingContext } = await import('../src/render/draw.js');
+  const { lowBridgeSpec, bridgeSpec, LOW_BRIDGE_DECK_Z, BRIDGE_DECK_Z } = await import('../src/render/bridgeArt.js');
   for (const axis of ['u', 'v']) {
     const spec = lowBridgeSpec(axis);
     assert.ok(spec.w > 0 && spec.h > 0);
-    spec.draw(recordingContext().ctx);
+    spec.draw(paintContext());
     assert.ok(spec.h < bridgeSpec(axis).h, 'lower than the ship bridge');
   }
   assert.ok(LOW_BRIDGE_DECK_Z < BRIDGE_DECK_Z);
@@ -357,7 +357,7 @@ function bridgeMap(axis, n, low = false) {
 
 test('bridges: walkers climb the ship bridge\'s ramps from the middle of the bank\'s road tile to its deck, on either axis at every view turn (playtest: no ramps)', async () => {
   const { bridgeSpan } = await import('../src/render/renderer.js');
-  const { BRIDGE_DECK_Z: Z } = await import('../src/render/terrainArt.js');
+  const { BRIDGE_DECK_Z: Z } = await import('../src/render/bridgeArt.js');
   assert.equal(Z % 3, 0, 'a third of the deck at each bank edge, two thirds a tile in: whole px');
   for (const axis of ['u', 'v']) {
     const { map, pt } = bridgeMap(axis, 6); // water k 10..15, banks 9 and 16
@@ -381,7 +381,7 @@ test('bridges: walkers climb the ship bridge\'s ramps from the middle of the ban
 test('bridges: the deck drawn at each view turn is the one walkers stand on, ramps and feet alike', async () => {
   const { bridgeSpan } = await import('../src/render/renderer.js');
   const { bridgeLook, footLook, bridgeFeet } = await import('../src/render/bridgeProfile.js');
-  const { deckAt } = await import('../src/render/terrainArt.js');
+  const { deckAt } = await import('../src/render/bridgeArt.js');
   const { toView } = await import('../src/render/view.js');
   const frac = (v) => v - Math.floor(v);
   for (const axis of ['u', 'v']) {
@@ -435,20 +435,10 @@ function artTop(draw) {
   return top;
 }
 
-test('bridges: the taller ship bridge clears the masts, ships stay under its deck and people over it at every view turn (playtest: too low for ships)', async () => {
+test("bridges: ships stay under a ship bridge's deck and people over it at every view turn", async () => {
   const { bridgeSpan } = await import('../src/render/renderer.js');
-  const { BRIDGE_DECK_Z: Z } = await import('../src/render/terrainArt.js');
-  const { drawWalker } = await import('../src/render/walkerArt.js');
-  const { drawUnit } = await import('../src/render/militaryArt.js');
+  const { BRIDGE_DECK_Z: Z } = await import('../src/render/bridgeArt.js');
   const { viewTileOf } = await import('../src/render/view.js');
-  // The highest each reaches over a full swell of its bobbing (the clock t).
-  const highest = (draw) => Math.max(...Array.from({ length: 160 }, (_, i) => artTop((ctx) => draw(ctx, i * 0.02))));
-  const merchant = highest((ctx, t) => drawWalker(ctx, { id: 0, type: 'ship', kind: 'ship', partner: 'massilia', state: 'toDock', moving: true, anim: 0 }, 0, 0, 1, t, 1, 0, 0));
-  const liburnian = highest((ctx, t) => drawUnit(ctx, { id: 0, type: 'liburnian', hp: 180, maxHp: 180, facing: 1, moving: true, walked: 0, strikeTick: -99, hitTick: -99, state: 'sail' }, 0, 0, 1, t, 100, false, 0));
-  assert.ok(merchant > 40 && liburnian > 35, `measured: merchant ${merchant}, liburnian ${liburnian}`);
-  // Seen over a ship under the middle of a tile, the deck's far parapet
-  // (0.3 of a tile back, 4 px high) hides 13.6 px more than the deck's height.
-  assert.ok(merchant <= Z + 13.6 && liburnian <= Z + 13.6, `the masts pass under a deck ${Z} px up: merchant ${merchant}, liburnian ${liburnian}`);
   for (const axis of ['u', 'v']) {
     const { map, pt } = bridgeMap(axis, 6);
     for (let turn = 0; turn < 4; turn++) {
@@ -469,7 +459,7 @@ test('bridges: the taller ship bridge clears the masts, ships stay under its dec
 test('bridges: a ramp beside a roadblock starts at the water, a run that turns on the water stays up, a bridge alongside keeps its way, the low bridge ramps to its banks', async () => {
   const { bridgeSpan } = await import('../src/render/renderer.js');
   const { bridgeFeet, bridgeAxis } = await import('../src/render/bridgeProfile.js');
-  const { BRIDGE_DECK_Z: Z, LOW_BRIDGE_DECK_Z: LZ } = await import('../src/render/terrainArt.js');
+  const { BRIDGE_DECK_Z: Z, LOW_BRIDGE_DECK_Z: LZ } = await import('../src/render/bridgeArt.js');
   // A roadblock on the bank's road tile keeps its look: the ramp starts at
   // the water's edge, as steep, and nobody is lifted on the bank.
   {
@@ -542,7 +532,7 @@ function junctionMap(kind) {
 test('bridges: no step where two ship bridges cross at a bridge\'s first water tile, nor off a shore road beside that tile, at every view turn (roadmap: the ship bridge\'s leftovers)', async () => {
   const { bridgeSpan } = await import('../src/render/renderer.js');
   const { bridgeProfile, bridgeLook, bridgeFeet } = await import('../src/render/bridgeProfile.js');
-  const { BRIDGE_DECK_Z: Z } = await import('../src/render/terrainArt.js');
+  const { BRIDGE_DECK_Z: Z } = await import('../src/render/bridgeArt.js');
   for (const kind of ['cross', 'shore']) {
     const map = junctionMap(kind);
     // Walk every step between two road tiles that touches a bridge, from
@@ -583,8 +573,7 @@ test('bridges: no step where two ship bridges cross at a bridge\'s first water t
 });
 
 test('bridges: every piece of the bridges\' art draws at the heights the ramps give it, in sprites tall enough to hold it', async () => {
-  const { bridgeSpec, bridgeFootSpec, lowBridgeSpec, BRIDGE_DECK_Z: Z, LOW_BRIDGE_DECK_Z: LZ } = await import('../src/render/terrainArt.js');
-  const { recordingContext } = await import('../src/render/draw.js');
+  const { bridgeSpec, bridgeFootSpec, lowBridgeSpec, BRIDGE_DECK_Z: Z, LOW_BRIDGE_DECK_Z: LZ } = await import('../src/render/bridgeArt.js');
   const specs = [];
   for (const axis of ['u', 'v']) {
     for (const h of [[Z, Z, Z], [Z / 3, (2 * Z) / 3, Z], [Z, (2 * Z) / 3, Z / 3], [0, Z / 3, (2 * Z) / 3], [Z / 3, (2 * Z) / 3, Z / 3]]) {
@@ -596,44 +585,8 @@ test('bridges: every piece of the bridges\' art draws at the heights the ramps g
   }
   for (const [spec, top] of specs) {
     assert.ok(spec.w > 0 && spec.ay >= top + 4 && spec.h - spec.ay >= 32, 'room above the tile for the deck and its parapets');
-    spec.draw(recordingContext().ctx);
+    spec.draw(paintContext());
   }
-});
-
-test('bridges: a ship under the deck is cut off at the far parapet, so no mast sticks up through a ramp (review: masts over the banks\' ramps)', async () => {
-  const { mastClip } = await import('../src/render/bridgeProfile.js');
-  const { BRIDGE_DECK_Z: Z } = await import('../src/render/terrainArt.js');
-  const { toView } = await import('../src/render/view.js');
-  const MAST = 46; // a merchantman's, pennant and swell included (measured above)
-  for (const axis of ['u', 'v']) {
-    const { map, pt } = bridgeMap(axis, 6);
-    for (let turn = 0; turn < 4; turn++) {
-      const at = (k, j) => {
-        const [fx, fy] = pt(k, j);
-        const [vx, vy] = toView(fx, fy, turn, 40, 40);
-        const pieces = mastClip(map, fx, fy, turn);
-        if (!pieces) return { ground: (vx + vy) * 16, clip: null };
-        // The top of the piece that holds the mast, at the ship's own screen column.
-        const x = (vx - vy) * 32;
-        const piece = pieces.find((p) => p.front) || pieces[0];
-        return { ground: (vx + vy) * 16, clip: topAt(piece.region, x), pieces };
-      };
-      const label = `axis ${axis}, turn ${turn}`;
-      // Under the first (ramp) tile, crossing the bridge: the top is cut under the parapet.
-      const ramp = at(10.5, 20.5);
-      assert.ok(ramp.clip !== null && ramp.ground - MAST < ramp.clip, `${label}: a mast over the ramp is cut`);
-      assert.ok(ramp.ground - ramp.clip >= 2 * Z / 3 - 1, `${label}: not lower than the ramp over it`);
-      // Under the middle of the deck it is cut at the deck over it (the deck's far half hides the rest anyway).
-      const deck = at(12.5, 20.5);
-      assert.ok(Math.abs(deck.ground - deck.clip - (Z + 4)) < 1e-9, `${label}: cut at the full deck, parapet included`);
-      // Not yet under the deck (coming in past its far side), off the bridge, or a low bridge: not cut.
-      // (Which edge of the tile is the far side depends on the turn.)
-      assert.ok([at(12.5, 20.05), at(12.5, 20.95)].some((p) => p.clip === null), `${label}: a ship behind the deck is whole`);
-      assert.equal(at(8.5, 20.5).clip, null);
-    }
-  }
-  const { map, pt } = bridgeMap('u', 4, true);
-  assert.equal(mastClip(map, ...pt(11.5, 20.5), 0), null, 'no boat passes a low bridge');
 });
 
 /** The top (least world y) of polygon `region` at column x. */
@@ -647,44 +600,3 @@ function topAt(region, x) {
   return top;
 }
 
-test('bridges: a ship\'s mast sinks behind the far parapet as it goes under a deck and is raised again coming out in front, at every view turn (roadmap: the masthead vanished at the far edge)', async () => {
-  const { mastClip } = await import('../src/render/bridgeProfile.js');
-  const { BRIDGE_CROWN } = await import('../src/render/terrainArt.js');
-  const { toView } = await import('../src/render/view.js');
-  const MAST = 46;
-  for (const axis of ['u', 'v']) {
-    const { map, pt } = bridgeMap(axis, 6);
-    for (let turn = 0; turn < 4; turn++) {
-      // A ship sailing across the middle of the deck (tile 12), a hundredth of a tile at a time.
-      const frames = [];
-      for (let n = 0; n < 100; n++) {
-        const [fx, fy] = pt(12.5, 20.005 + n / 100);
-        const [vx, vy] = toView(fx, fy, turn, 40, 40);
-        const pieces = mastClip(map, fx, fy, turn);
-        const x = (vx - vy) * 32;
-        const ground = (vx + vy) * 16;
-        // How high over its waterline the mast may show (Infinity: not cut at all).
-        const mast = pieces ? ground - topAt((pieces.find((p) => p.front) || pieces[0]).region, x) : Infinity;
-        frames.push({ pieces, mast, front: !!pieces?.some((p) => p.front) });
-      }
-      const label = `axis ${axis}, turn ${turn}`;
-      const under = frames.filter((f) => f.pieces && !f.front);
-      const out = frames.filter((f) => f.front);
-      assert.ok(under.length > 50 && out.length > 10 && out.length < 25, `${label}: under the deck, then coming out in front (${under.length}, ${out.length})`);
-      for (let n = 1; n < 100; n++) {
-        const [a, b] = [frames[n - 1], frames[n]];
-        // Where the cut starts or stops, it cuts nothing: the masthead never vanishes at once.
-        if (!a.pieces !== !b.pieces) assert.ok(Math.min(a.mast, b.mast) >= MAST, `${label}: at ${n}% the cut starts over the masthead (${a.mast}, ${b.mast})`);
-        // Coming out at the near face, the mast shows as far as it showed through the arch, then rises.
-        else if (a.front !== b.front) assert.ok(Math.abs((a.front ? a : b).mast - BRIDGE_CROWN) < 2, `${label}: out at the arch's crown (${a.front ? a.mast : b.mast})`);
-        // In between it moves a little at a time.
-        else if (a.pieces) assert.ok(Math.abs(Math.min(a.mast, 60) - Math.min(b.mast, 60)) < 5, `${label}: at ${n}% the cut jumps from ${a.mast} to ${b.mast}`);
-      }
-      // Leaving the tile in front, the whole mast already shows (it no longer pops up at the tile's edge).
-      const last = frames[0].front ? frames[0] : frames[99];
-      assert.ok(last.front && last.mast >= MAST, `${label}: raised before it leaves the tile (${last.mast})`);
-      // Out in front, the hull still under the deck is drawn before it, the rest after it.
-      for (const f of out) assert.deepEqual(f.pieces.map((p) => p.front), [false, true]);
-    }
-  }
-});

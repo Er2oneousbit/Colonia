@@ -33,6 +33,7 @@
   import { SCENARIOS, sandboxScenario } from '../../src/data/scenarios.js';
   import { buildDemoCity, buildDemoGarrison } from '../../src/dev/demoCity.js';
   import { Renderer } from '../../src/render/renderer.js';
+  import { WebGLBackend } from '../../src/render3d/webglBackend.js';
   import { launchInvasion } from '../../src/sim/military.js';
   import { buildDemoHarbor, buildDemoFishery, buildDemoHippodrome, buildDemoCloth } from '../../src/dev/demoCity.js';
   import { planAction } from '../../src/sim/construction.js';
@@ -115,6 +116,8 @@
   const simMs = performance.now() - t0;
   const W = Number(q.get('w') || 1280), H = Number(q.get('h') || 800);
   const r = new Renderer(document.getElementById('c'));
+  r.setBackend(new WebGLBackend(r));
+  r.backend.setGround('high');
   r.attach(game);
   r.camera.zoomIndex = Number(q.get('zoom') ?? 2);
   r.resize(W, H, 1);
@@ -195,7 +198,7 @@
       focus = { x: spot.x + Math.floor(W / 2), y: spot.y + Math.floor(H / 2) };
     }
   }
-  // artset=1: the art the owner flagged, in the real renderer: two reservoirs
+  // artset=1: art worth a look side by side: two reservoirs
   // joined by an aqueduct that crosses a road, the statues, every temple, the
   // iron mine and the marble quarry, on the nearest open land.
   if (q.get('artset') && focus) {
@@ -268,7 +271,13 @@
   if (q.get('weather')) r.weather.force(q.get('weather'), true);
   else r.weather.force('clear', true);
   r.weather.update = () => {}; // keep it as set for the picture
-  r.render(0, 0.016);
+  // Frames until the ground, the models and the trees are in (compiled and painted in the background).
+  for (let n = 0; n < 1500; n++) {
+    r.render(0.5, 0.016);
+    const s = r.stats;
+    if (n > 5 && s.ground !== 'loading' && s.models > 0 && s.flora > 0 && !s.modelPass.deferred) break;
+    await new Promise((next) => requestAnimationFrame(next));
+  }
   r.render(0.5, 0.016);
   window.__result = { ok: res.ok, reason: res.reason, farms: res.farms, battle, harbor, fishery, hippodrome, cloth, focus, coverage: r.stats.coverage, simMs, renderMs: r.stats.ms, objects: r.stats.objects, pop: game.city.population, buildings: game.buildings.size, walkers: game.walkers.size, tiers: game.city.tierCounts };
   window.__done = true;

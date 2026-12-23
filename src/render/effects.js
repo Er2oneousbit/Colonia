@@ -3,7 +3,8 @@
  * ----------------------------------------------------------------------------
  * Visual-only effects: flames on burning ruins, smoke from busy workshops,
  * dust clouds when something collapses, sparks flying from a smithy's forge.
- * Uses Math.random() freely because nothing here affects the simulation.
+ * The particles are drawn by the WebGL back end (render3d/webglBackend.js
+ * particle). Uses Math.random() freely because nothing here affects the simulation.
  * ----------------------------------------------------------------------------
  */
 
@@ -80,29 +81,6 @@ export class Effects {
     }
     this.particles = out.length > 600 ? out.slice(-600) : out;
   }
-
-  /** Draw particles; toScreen maps world px -> device px, k = scale. */
-  draw(ctx, cam) {
-    for (const p of this.particles) drawParticle(ctx, p, cam);
-  }
-}
-
-/** One particle in device px (camera `cam`). */
-export function drawParticle(ctx, p, cam) {
-  const k = cam.scale;
-  const sx = (p.x - cam.x) * k;
-  const sy = (p.y - cam.y) * k;
-  if (p.spark) {
-    const s = 1 - p.life / p.max;
-    ctx.fillStyle = `rgba(255,${Math.round(150 + 100 * s)},${Math.round(60 * s)},${s.toFixed(3)})`;
-    ctx.fillRect(sx - p.size * k * 0.5, sy - p.size * k * 0.5, p.size * k, p.size * k);
-    return;
-  }
-  const a = 0.5 * (1 - p.life / p.max);
-  ctx.fillStyle = `rgba(${p.color},${a.toFixed(3)})`;
-  ctx.beginPath();
-  ctx.arc(sx, sy, p.size * k, 0, Math.PI * 2);
-  ctx.fill();
 }
 
 /**
@@ -149,29 +127,4 @@ export function drawFlames(ctx, sx, sy, k, t, seed) {
     ctx.closePath();
     ctx.fill();
   }
-}
-
-/**
- * Water droplets arcing out of a working fountain's spout. (sx, sy) is the
- * top of the spout in device pixels.
- */
-export function drawSpray(ctx, sx, sy, k, t, seed) {
-  ctx.fillStyle = 'rgba(210,236,255,0.9)';
-  for (let j = 0; j < 10; j++) {
-    const p = (t * 1.3 + j / 10 + seed * 0.13) % 1;
-    const side = j % 2 ? 1 : -1;
-    const x = sx + side * p * 8 * k;
-    const y = sy - p * 7 * k + p * p * 16 * k; // up, then down into the basin
-    ctx.globalAlpha = 0.95 - p * 0.6;
-    ctx.fillRect(x - 0.6 * k, y - 0.6 * k, 1.2 * k, 1.2 * k);
-  }
-  ctx.globalAlpha = 1;
-}
-
-/** A brief four-point sun glint on water (alpha 0..1). */
-export function drawGlint(ctx, sx, sy, k, alpha) {
-  ctx.fillStyle = `rgba(255,255,245,${alpha.toFixed(3)})`;
-  const r = 2.4 * k;
-  ctx.fillRect(sx - r, sy - 0.35 * k, r * 2, 0.7 * k);
-  ctx.fillRect(sx - 0.35 * k, sy - r * 0.6, 0.7 * k, r * 1.2);
 }

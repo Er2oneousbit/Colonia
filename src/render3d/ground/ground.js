@@ -32,6 +32,7 @@
 import { Group, Mesh, PlaneGeometry, BufferGeometry, BufferAttribute, DataTexture, RGBAFormat, UnsignedByteType, NearestFilter, NoColorSpace, Vector3 } from 'three';
 import { GroundMap, CHUNK } from './groundMap.js';
 import { groundMaterial } from './groundMaterial.js';
+import { plainGroundMaterial } from './plainGround.js';
 
 /**
  * The apron's mesh: a frame of `a` tiles round a w x h map, four quads in one
@@ -93,7 +94,7 @@ export function seasonAt(pos) {
 /**
  * The snow lying on the 3D ground for the weather's cover (0..1): the same
  * cover the 2D art steps through in SNOW_STEPS, shown as it builds. Nothing
- * below a thin dusting, so the ground is bare while the sprites are.
+ * below a thin dusting.
  */
 export function groundSnow(cover) {
   const c = Math.max(0, Math.min(1, cover));
@@ -104,7 +105,7 @@ export class Ground {
   /**
    * @param {object} map        a GameMap (or anything with its layers, the lab's)
    * @param {object} tex        groundTextures.js groundTextures() (or blankGroundArrays())
-   * @param {object} [opts]     { quality: 'high'|'low', scale: units per tile,
+   * @param {object} [opts]     { quality: 'high'|'low'|'plain', scale: units per tile,
    *                            hooks: what stands where (groundMap.js GroundMap; groundSites.js
    *                            for a game), and live(): the tiles to refresh each update,
    *                            kindHook, waterHook (groundMap.js: the lab's own layout),
@@ -131,7 +132,10 @@ export class Ground {
     };
     this.typeTex = texOf(this.types.data);
     this.siteTex = texOf(this.types.detail);
-    this.material = groundMaterial(tex, this.typeTex, quality, ownOutput, this.siteTex);
+    // (The full material of its quality, and the plain one that stands in until that is ready: showPlain.)
+    this.plain = plainGroundMaterial(this.typeTex, this.siteTex);
+    this.material = quality === 'plain' ? this.plain : groundMaterial(tex, this.typeTex, quality, ownOutput, this.siteTex);
+    this.mats = [...new Set([this.plain, this.material])];
     this.group = new Group();
     this.group.name = 'ground';
     this.inner = new Group(); // in map tiles; the outer group turns and scales it
@@ -157,7 +161,7 @@ export class Ground {
     this.apron = apron;
     this.apronMesh = null;
     if (apron > 0) {
-      this.material.userData.ground.uGApron.value = apron;
+      for (const m of this.mats) m.userData.ground.uGApron.value = apron;
       const m = new Mesh(apronGeometry(map.w, map.h, apron), this.material);
       m.name = 'ground-apron';
       m.receiveShadow = true;
@@ -193,6 +197,14 @@ export class Ground {
     return types || sites;
   }
 
+  /** Draw the plain ground (true: the full one's shader or layers are not ready), or the quality's own. */
+  showPlain(on) {
+    const mat = on ? this.plain : this.material;
+    if (this.meshes[0].material === mat) return false;
+    for (const m of this.meshes) m.material = mat;
+    return true;
+  }
+
   /**
    * Turn the ground with the view: map point (x, y) to the view's
    * render/view.js toView(x, y, t, W, H). A quarter turn is minus a quarter
@@ -216,17 +228,19 @@ export class Ground {
    * 0..1 (drops on the puddles), `time` seconds (water and rings).
    */
   setSky({ season = 2, snow = 0, wet = 0, rain = 0, time = 0 } = {}) {
-    const u = this.material.userData.ground;
     const s = seasonAt(season);
-    u.uGVeg.value.set(s.veg[0], s.veg[1], s.veg[2]);
-    u.uGVegAmt.value = s.amt;
-    u.uGDry.value = s.dry;
-    u.uGFlowers.value = s.flowers;
-    u.uGLeaves.value = s.leaves;
-    u.uGSnow.value = snow;
-    u.uGWet.value = wet;
-    u.uGRain.value = rain;
-    u.uGTime.value = time;
+    for (const m of this.mats) {
+      const u = m.userData.ground;
+      u.uGVeg.value.set(s.veg[0], s.veg[1], s.veg[2]);
+      u.uGVegAmt.value = s.amt;
+      u.uGDry.value = s.dry;
+      u.uGFlowers.value = s.flowers;
+      u.uGLeaves.value = s.leaves;
+      u.uGSnow.value = snow;
+      u.uGWet.value = wet;
+      u.uGRain.value = rain;
+      u.uGTime.value = time;
+    }
   }
 
   /** The sky's colour in open water (linear rgb), how strongly it shows, and the sun's glitter on it (0..1). */
@@ -240,7 +254,7 @@ export class Ground {
 
   dispose() {
     for (const m of this.meshes) m.geometry.dispose();
-    this.material.dispose();
+    for (const m of this.mats) m.dispose();
     this.typeTex.dispose();
     this.siteTex.dispose();
     this.meshes = [];

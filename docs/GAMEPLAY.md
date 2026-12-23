@@ -82,7 +82,7 @@ The headless simulator shows how a level plays out: `npm run sim -- --difficulty
 Every building goes by its Latin name, as the colonists would have called it: messages, advisors, the panels and this guide use it.
 The build menu shows the English name under the Latin one, its tooltip and a building's panel title give both (*Castra (Legion Fort)*), and the in-game manual has this table under *Building names*.
 Clear Land is a tool, not a building, and keeps its English name.
-The names live in `src/data/buildings.js` (`name` and `en`); the type keys behind them, which saves and sprites use, never changed.
+The names live in `src/data/buildings.js` (`name` and `en`); the type keys behind them, which saves use, never changed.
 Below, a building's English name follows its Latin one in brackets the first time it comes up in each section.
 
 | Menu | Latin (English) |
@@ -346,7 +346,7 @@ before the Great Arena's 5), every other venue at its best, so the Imperial Pala
 Measured on the level 3 demo city with every venue (river and lakes maps, 3 years): without a hippodrome no home scored 60; with one, 55 to 58% of homes scored 80 or more and 38 to 43% scored 95 or
 more.
 
-Water is by area, not walkers: Puteus (Well) 2 tiles; Lacus (Fountain) 4 tiles (must be inside a full reservoir's 10-tile piped area; with the WebGL renderer its look follows its neighbourhood: see
+Water is by area, not walkers: Puteus (Well) 2 tiles; Lacus (Fountain) 4 tiles (must be inside a full reservoir's 10-tile piped area; its look follows its neighbourhood: see
 *Renderer* under Settings); a Castellum Aquae (Reservoir) fills when it touches water or connects by aqueduct to a full reservoir.
 An Aquaeductus (Aqueduct) and a road cross only at right angles, each straight through the crossing tile: a road may not run along under an aqueduct, nor turn or branch under it, and an aqueduct may
 not turn over a road (roads already under aqueducts in an older city stay).
@@ -988,7 +988,7 @@ Before this change, when every fort charged anything within 14 to 26 tiles, it w
 Walls (Murus: 12 Dn per tile, 220 hp) block raiders; dragging a wall across a road builds a gate (Porta: 40 Dn, 320 hp) that citizens use freely but raiders must break.
 Dragging a road through a wall cuts a gate.
 Raiders pick the cheapest way to your buildings, and breaking a wall counts as 14 extra tiles of walking, so close every gap.
-Damaged walls show cracks (with the WebGL renderer: under half their hit points merlons fall and stones drop at the foot, under a quarter a breach opens; see *Renderer* under Settings); buildings
+Damaged walls show cracks (under half their hit points merlons fall and stones drop at the foot, under a quarter a breach opens; see *The city in 3D*); buildings
 patch raid damage slowly once the fighting stops.
 
 **Prefects** fight enemies who come close, as in the original.
@@ -1469,7 +1469,7 @@ Pick it from the **Monuments** menu and place its site; once a site stands, ever
 Insane razed.
 A monument is never a mission's goal: a finished one adds 150 to the win's Hall of Fame score instead.
 
-In the WebGL renderer each religious monument and the Lighthouse is drawn in 3D at every stage, as the game counts it: what its finished stages built stands, the stage under way rises in quarters of
+Each religious monument and the Lighthouse is drawn in 3D at every stage, as the game counts it: what its finished stages built stands, the stage under way rises in quarters of
 its work, its scaffolds, cranes and centering about it; the goods delivered and not yet built in lie in stacks by the site; the treadwheels turn only while a work camp's crew is on site (never while
 halted); a site struck by the raid now on lies in rubble until the raid is over, and a sacked monument shows its fallen columns until it is repaired.
 A finished Great Sanctuary's fires burn and its priests and worshippers come while it is open (on its god's festival month, the feast); the Lighthouse's fire burns at night and smokes by day only
@@ -1564,7 +1564,7 @@ A camp's panel shows its carts, its crew, its larder and water.
 The Overview advisor has a Monument card; the Religion advisor counts a Fanum's or the Pantheum's temples; the Trade advisor marks the partners trading a quarter more; the Production advisor lists
 what was built into the monument last month; the Problems overlay flags a site or camp held up.
 
-**How a site looks (WebGL renderer).** The Hall of Justice shows its stage and how far the stage's work has gone, in quarters: the foundations set out with stakes, cords and trenches, then the podium
+**How a site looks .** The Hall of Justice shows its stage and how far the stage's work has gone, in quarters: the foundations set out with stakes, cords and trenches, then the podium
 of tufa rising in courses; the ashlar walls and the column drums climbing in their scaffolds, a crane lifting the blocks; the roof's timber trusses hoisted into place one by one, then its tiles; the
 tribunal, a raised platform at the back of the hall, with its steps, rail, chair and bench.
 Finished, the hall is the earliest kind of basilica, as the Porcia and Aemilia were first built: tufa walls stuccoed and painted (a red dado, cream above, scored as blocks), a nave between aisles on
@@ -1863,7 +1863,7 @@ Raiders and Caesar's legions pass them by.
   He walks over open land to the nearest warehouse with something for him and buys up to 3 loads (100 units each) of goods you have set to Export, never below their keep level, paying the cheapest price
   any partner pays you this year; with nothing there he tries the next warehouse (three at most), then goes home.
   The trade log names the village.
-* **What a village shows** (the WebGL renderer, in 3D; it only shows what the rules above already say): calmed and at peace, the women grind and spin at their doors and the plots are hoed (none in the
+* **What a village shows** (it only shows what the rules above already say): calmed and at peace, the women grind and spin at their doors and the plots are hoed (none in the
   dead of winter, December to February); with a mission post at work, the goods they would sell are laid out at the meeting place; angry, the men gather there with their spears, the war horn sounds and
   the fire is built high, a man with a spear at every hut's door; attacking, the men are away (they are the villagers out fighting) and only the women, children and old are at home.
   The plots' crops follow the months (spelt and barley green through winter, ripe in June; millet ripe in August; beans in June); they are the look of the year in the hills, not a harvest: the villages
@@ -1918,7 +1918,6 @@ None of this changes the simulation: the same seed plays out the same way with e
   Snow settles while it falls: a dusting after about 2 days of snowfall, deep snow after about 6.
   The ground, trees, rocks, roofs and fields turn white; roads, plazas and water stay clear.
   It melts slowly in dry winter weather (about 25 game days from deep snow) and within about 5 days once spring comes (faster in the rain).
-  The white look is baked into the sprites, so it costs nothing per frame; a new snow level (or a new month) is prepared in the background and swapped in whole.
 * **Weather** (*Settings*: Weather).
   Each season has its own weather.
   **Spring** is the rainy season: rain about 45% of the time, three times as much as summer.
@@ -1931,15 +1930,13 @@ None of this changes the simulation: the same seed plays out the same way with e
   Overcast dims the scene and hides sun shadows and cloud shade.
   Thunderstorms flash (at most every 5 seconds) and thunder rolls in a moment later; heavy storms make some homes light their lamps by day.
   Birds stay home at night and in rain or snow.
-* **Renderer** (*Settings*: Renderer).
-  *Classic (2D)*, the default, or *WebGL (beta)*, which draws the same city with the graphics card (much faster zoomed out over a big map) and shows every building as a 3D model (the service,
-  religious, entertainment, government, military and harbour buildings, the monuments at every stage and all twenty home levels, and the four raw producers: the clay pit, timber yard, iron mine and marble
-  quarry, each with its store showing in thirds and its lantern lit at night while staffed, and the eight workshops: the potter, carpenter, oil press, winery, weaponsmith, fletcher, linen weaver and
-  clothing maker, each a plastered shed on a tufa footing under a tiled roof with a yard in front, open to the street while it is staffed (its people at their trade, the lantern lit at night, the
-  potter's kiln and the smith's forge smoking) and boarded up when it is not, its raw material and its product each showing in thirds of what it can hold), with the people in them, the walkers, soldiers
-  and ships: they stand in the 3D ground's sunlight and cast real shadows on it (Ground High), and while you place one its ghost is the model itself.
-  It also zooms in closer than Classic: past 2x the wheel (or `+`) goes on to 3x, 4x and 6x, close enough to see the rope on the well's pulley and the wares on a market stall; Classic keeps its five
-  steps (0.5x to 2x), so switching to it from a closer zoom, or loading a game saved at one, opens at 2x on the same spot.
+* **The city in 3D.**
+  Every building is a 3D model (the monuments at every stage of their building and all twenty home levels too), with the people in it, the walkers, soldiers and ships: they stand in the ground's sunlight and cast real
+  shadows on it (Ground High), and while you place one its ghost is the model itself.
+  The four raw producers (the clay pit, timber yard, iron mine and marble quarry) show their store in thirds; the eight workshops are plastered sheds with a yard in front, open to the street while staffed (its people at
+  their trade, the lantern lit at night, the potter's kiln and the smith's forge smoking) and boarded up when not, their raw material and product each showing in thirds of what they can hold.
+  Zoom goes from 0.5x to 6x, close enough to see the rope on the well's pulley and the wares on a market stall.
+  The game needs WebGL 2, which every current browser has; without it the page says so.
   The fountain's look follows its neighbourhood, by the desirability of its tile: a plain basin of grey lava slabs (below 8), a limestone one with a carved head (8 to 19), a moulded marble basin with a
   bronze lion spout (20 to 36), a small fountain house with columns and a statue (37 and up); it changes only once the neighbourhood has clearly risen or fallen past the line, so it does not flicker.
   Its water runs when it has water and workers, stands still in a full basin without workers, and leaves a dry basin and a lime stain without water; in a hard frost icicles hang from a running
@@ -2003,7 +2000,7 @@ None of this changes the simulation: the same seed plays out the same way with e
   corvus) on its pole, and an old practice hulk moored in the basin; while a new ship's crew trains there (its ship moored at the Portus, the Portus fully staffed) twelve rowers pull at the frame in
   time to the hortator's mallet, marines spar on the hulk and stand guard on the bridge, which is down on its deck; otherwise the oars are back on their racks and the bridge is raised.
   In a hard frost the foam round their piles goes, as the water's edges freeze.
-  The farms and the granary are models too, with the 3D ground on (with the flat ground a farm keeps its sprite, which draws its field).
+  The farms and the granary are models too.
   Every farm has a stone farmhouse with a tiled roof, a loft and a shrine by the door, and what its kind needs: a wheat farm's threshing floor and straw stack (biggest just after the harvest, sheaves
   stooked when the field is ripe), a vegetable garden's wattle fence and well with a sweep, an orchard's rows of apple, pear and fig trees, an olive grove's old olives and its oil mill, a vineyard's
   vines on stakes and a pole with a treading vat, a flax farm's retting pond and drying racks, a pig farm's sty with its pigs rooting in the pen (more as the litter grows), a horse ranch's stable and
@@ -2015,7 +2012,7 @@ None of this changes the simulation: the same seed plays out the same way with e
   sacks of wheat, baskets of vegetables and of fruit, hams on a rack with salting tubs, baskets of fish with amphorae; empty, the platform is bare.
   A lantern burns by its door at night while it is staffed.
   Console: `farms` builds one farm of every kind and a stocked granary beside the city.
-  With the 3D ground on, the **trees and rocks** are 3D too, the trees of the province: Italian cypresses here and there, stone pines with their flat umbrellas and holm oaks on dry ground, downy oaks
+  The **trees and rocks** are 3D too, the trees of the province: Italian cypresses here and there, stone pines with their flat umbrellas and holm oaks on dry ground, downy oaks
   and sweet chestnuts inland, poplars, pollarded willows and planes along rivers and lakes, wild olive, laurel and myrtle in the undergrowth, wild cherries and almonds, date palms round a desert's oases
   (a province's own mix: no stone pine on the Po's plain, more holm oak in Spain); woods grow in stands of one kind.
   They sway in the wind and follow the year: the oaks turn russet and keep their dead leaves through the winter, chestnuts and poplars go gold and bare, the almond flowers on bare wood in February and
@@ -2023,9 +2020,8 @@ None of this changes the simulation: the same seed plays out the same way with e
   Rocks are limestone outcrops in their beds, boulders and scree with lichen and moss, and dark lava boulders where the province is volcanic (Puteoli, Volsinii).
   Trees and rocks hide walkers behind them as before; a click on a forest tile picks the tile; a building placed over a wood or a cleared tile clears its trees at once.
   Zoomed out each tree is drawn as a picture of itself, so whole forests cost little.
-  Console: `flora` (what is drawn; `flora off` shows the flat trees, to compare).
-  Where the browser has no WebGL, the Classic renderer draws and Settings says why.
-* **The people of the 3D buildings** (WebGL renderer; looks only, the sim never sees them): every building with people in it (temples and shrines, schools and libraries, the forum and the senate, the
+  Console: `flora` (what is drawn; `flora off` leaves them out).
+* **The people of the 3D buildings** (looks only, the sim never sees them): every building with people in it (temples and shrines, schools and libraries, the forum and the senate, the
   governor's houses, the prefecture and the engineer's post, the barber, physician, baths and hospital, the forts, barracks, military academy and watchtowers, the fleet's buildings and the gardeners'
   yard) is peopled with Romans who move: weight shifting from leg to leg, breathing, looking about, talking with their hands, walking a few steps and back, each at his own pace so no two move in step,
   unless they keep time together (a crew rowing to its hortator's beat, two walking side by side).
@@ -2048,7 +2044,7 @@ None of this changes the simulation: the same seed plays out the same way with e
   and rain darkens their wool.
   They are drawn in more detail the closer you zoom (faces, hands and folds from 3x).
   Statues stay still: they are stone and bronze.
-* **The walkers in 3D** (WebGL renderer, while it draws the buildings as models; looks only, the sim never sees them): every walker but the ships is a dressed, moving person: prefects in red with their
+* **The walkers in 3D** (looks only, the sim never sees them): every walker but the ships is a dressed, moving person: prefects in red with their
   buckets (running to a fire, throwing water at it), engineers with the surveyor's rod and a tool case, priests with the toga over their heads and their god's colour on its border, teachers and scholars
   with rolls and tablets, the librarian's book box, barbers' and physicians' cases, the bath attendant's towel and oil flask, actors with their masks, gladiators with helmet, shield and sword,
   charioteers on their chariots in their faction's colour, gardeners' shears, the tax collector's purse, market women with baskets on their heads and buyers with a basket at the hip, cart pushers with
@@ -2058,8 +2054,8 @@ None of this changes the simulation: the same seed plays out the same way with e
   They stand where the walker is, face where he goes and turn smoothly at a corner; their legs step with the ground covered, so they never slide at any speed and stand still when the game is paused.
   Family and mules follow along the road behind.
   A walker drawn in 3D hides behind a building in front of him like any model; a click on him, or on his cart, wagon or team, opens his panel.
-  Ships are drawn as models of their own (below); with the Classic renderer everyone keeps his sprite.
-* **The soldiers, raiders and wolves in 3D** (WebGL renderer, while it draws the buildings as models; looks only, the sim never sees them): every land unit is a moving figure.
+  Ships are drawn as models of their own (below).
+* **The soldiers, raiders and wolves in 3D** (looks only, the sim never sees them): every land unit is a moving figure.
   Your legionaries march in step behind their signifer, form the line behind their shields when a foe comes within about 8 tiles, throw their pila as he closes and fight with the gladius; archers loose,
   cavalry gallop when they charge.
   Raiders are dressed by their people (Gauls, Ligurians, Carthaginians and Numidians, Lusitanians, the Cimbri and Teutones, the generic band), Caesar's men wear plate under the eagle and the flag, rebel
@@ -2067,7 +2063,7 @@ None of this changes the simulation: the same seed plays out the same way with e
   A blow is drawn on the tick it lands, a man hurt flinches, and the dead fall and lie for about 40 seconds of game time before they fade into the ground; paused, all of it stands still.
   A click on a figure picks it as a click on its picture did; its health bar and its fort's ring are drawn over it.
   Ships keep their pictures.
-* **The ships and boats in 3D** (WebGL renderer, while it draws the buildings as models; looks only, the sim never sees them): every vessel is a model with its crew, where the game has it, facing the
+* **The ships and boats in 3D** (looks only, the sim never sees them): every vessel is a model with its crew, where the game has it, facing the
   way it sails.
   A **merchant ship** is a corbita, the Roman merchantman: a round, deep hull, its sternpost curling into a swan's neck over the master's cabin, a square mainsail with two stripes in its trading
   partner's colour, the small artemon raked over the bow, a steering oar on each quarter and amphorae in the hold; the ships of Massilia and Cirta are smaller coasters.
@@ -2085,7 +2081,7 @@ None of this changes the simulation: the same seed plays out the same way with e
   A damaged warship rides lower and lists; one that is sunk settles by the stern, rolls over and goes down, its planks and spars floating a while.
   At night a lantern burns at every stern.
   A click anywhere on a hull opens its panel; the selected ship's ring is round its hull.
-* **The aqueducts and the reservoir** are 3D models too in the WebGL renderer (looks only: the water works as before).
+* **The aqueducts and the reservoir** are 3D models too (looks only: the water works as before).
   An **aqueduct** is an arcade of squared stone (tufa in the volcanic country, limestone in the hills and the provinces, brick in the Po plain, as your town's walls), an arch to a tile, carrying an open
   channel lined with pink signinum: while it carries water you see it running along the top, the piers dark under the leaking joints; dry, the channel holds silt.
   Where it turns, branches or ends it stands on a solid pier pierced by narrow arches; over a road it takes one wide arch of dressed travertine with a blank tablet over it, high enough for any cart;
@@ -2097,7 +2093,7 @@ None of this changes the simulation: the same seed plays out the same way with e
   In a hard frost the margins of running water freeze.
   A walker under or behind an arch is drawn and clicked as before; a click on an aqueduct still shows its tile.
   Dragging an aqueduct shows the pieces it will build, see-through.
-* **The forts, the barracks and the military academy** are 3D models too in the WebGL renderer (looks only: they work as before).
+* **The forts, the barracks and the military academy** are 3D models too (looks only: they work as before).
   All three forts are camps of the Republic, earth and timber, nothing like the stone town wall: a ditch outside, a turf-faced earth bank about 1.2 m high and on it a palisade of sharpened stakes, with
   a watch platform on posts at each corner and a timber gate tower with a roof over the passage (about 4.8 m, the town wall's towers are 7).
   The **legion fort** has a palisade about 2.5 m high, the gate tower under LEGIO I, two barrack blocks, the headquarters at the back with the eagle, the signa, the red vexillum and a painted portrait
@@ -2114,7 +2110,7 @@ None of this changes the simulation: the same seed plays out the same way with e
   The **military academy** is a training ground: a hall painted with trophies of arms behind a colonnade, the drill master's tribunal and standard, posts, butts and a riding ring; while men train there
   five strike at the posts, two archers shoot at the butts and a trooper holds the horse in the ring, the drill master calling from his tribunal.
   In a hard frost the forts' water freezes.
-* **The school, the library and the academy** are 3D models too in the WebGL renderer (looks only: they work as before).
+* **The school, the library and the academy** are 3D models too (looks only: they work as before).
   The **school** is a Roman schoolmaster's portico open to the street: a tiled roof on red-and-white columns with LVDVS on a board under its beam, the master in his high round-backed wicker chair on a
   little dais under a striped awning, ARMA VIRVMQVE CANO (the Aeneid's first words, which Pompeii's schoolboys scratched on its walls) painted on a whitened board on an easel, a counting board with its
   pebbles, boys on benches round the court with wax tablets on their knees or rolls held open and their book boxes beside them, one reciting before the master and a slave waiting at the gate.
@@ -2125,7 +2121,7 @@ None of this changes the simulation: the same seed plays out the same way with e
   lecture rooms, a covered walk with benches along one side, a sundial's stone bowl on its column, a herm of Plato, a platform where a pupil declaims to his listeners, ACADEMIA over its gate.
   While staffed their people are at work, the doors, cupboards and gates stand open, the school's awning is out and their lanterns burn at night; with no workers they are shut up and empty.
   Console: `learning` builds a library and an academy beside the city.
-* **Gardens, statues, the gardeners' yard and the triumphal arch** are 3D models too in the WebGL renderer (looks only: they work as before).
+* **Gardens, statues, the gardeners' yard and the triumphal arch** are 3D models too (looks only: they work as before).
   A **garden** is a Roman garden plot after those excavated at Pompeii: clipped box round beds of roses, oleander, myrtle, acanthus and Madonna lilies, gravel walks to the middle of each side, and at
   its middle a marble basin, a sundial, a pool with a little winged boy, or a pergola of vines hung with marble discs (oscilla); each plot is one of four designs turned four ways, so a row of them is
   not a pattern.
@@ -2135,12 +2131,12 @@ None of this changes the simulation: the same seed plays out the same way with e
   A **statue** is one of a few designs by where it stands: a herm, a portrait bust or a gilt Victory on a globe for the small one; the Augustus of Prima Porta (its cloak still painted), a patron in his
   toga or a bronze general on an inscribed base in a little paved square for the statue; a gilded horseman after Marcus Aurelius or an emperor enthroned, colossal, behind a bronze railing with two
   lampstands for the grand statue.
-  **Neglect shows**: from the point where the sprite turns dull (60% of its bonus or less), a garden's box grows ragged and brown, weeds come up in its walks and its basin runs dry; a statue's marble
+  **Neglect shows**: from the point where it turns dull (60% of its bonus or less), a garden's box grows ragged and brown, weeds come up in its walks and its basin runs dry; a statue's marble
   greys with lichen and black streaks, its bronze goes green, birds leave their mark and its wreath lies fallen on the step, and the grand statue's lamps go out.
   The **gardeners' yard** shows its shed, its pots of seedlings, the tools, a compost heap and a gardener clipping box into a cone while it is staffed.
   The **triumphal arch**, after the Arch of Titus, stands across its road (whichever way the road runs), the road going on under its bay, SENATVS POPVLVSQVE ROMANVS on its attic in gilt letters and a
   gilt four-horse chariot on top.
-* **The barber, the physician, the baths and the hospital** are 3D models too in the WebGL renderer (looks only: they work as before).
+* **The barber, the physician, the baths and the hospital** are 3D models too (looks only: they work as before).
   The **barber** (tonstrina) is a shop open to the street between two piers, TONSOR painted over the lintel: the client sits on a stool under a linen cloth, his head tipped back, while the barber at his
   side shaves him, a basin on its stand, a man waiting on the bench and another talking; inside, a bronze mirror, pots and razors, towels on a rail.
   With no staff its boards go across the front.
@@ -2156,7 +2152,7 @@ None of this changes the simulation: the same seed plays out the same way with e
   well-head, the sick lying abed under their blankets, a convalescent on a couch in the sun talking with the physician, a soldier and an orderly walking in from the gate, an orderly carrying a dish
   along the corridor, the operating hall at the back with the surgeon at the table, the altar of Asclepius and Hygieia, VALETVDINARIVM over the gate.
   Their lanterns light at night while they work (the baths' only while their fire is in, and the warm room's window glows with firelight).
-* **The senate house and the governor's residences** are 3D models too in the WebGL renderer (looks only: they work as before).
+* **The senate house and the governor's residences** are 3D models too (looks only: they work as before).
   The **senate house** (curia) is a plain hall of tufa on a low podium, as the Republic's council houses were (the Curia Hostilia, the colonies' halls): its walls stuccoed cream over a red dado and
   scored as blocks, a porch of four plain Tuscan columns under a low tiled gable whose eaves and edges are hung with painted terracotta plaques, a painted disc on the ridge, timber doors studded with
   bronze under a tablet cut S·P·Q·R, honorary statues in the toga at the foot of the steps.
@@ -2174,7 +2170,7 @@ None of this changes the simulation: the same seed plays out the same way with e
   dark.
   When rioters are making for it (a mob goes for the residence first and the senate next) or an enemy is near, the doors are barred, the household goes in and more soldiers stand at the door.
   In a hard frost the pools freeze and the fountains stop.
-* **The temples, the oracle and the mission post** are 3D models too in the WebGL renderer (looks only: they work as before).
+* **The temples, the oracle and the mission post** are 3D models too (looks only: they work as before).
   A **small temple** (aedes) is a Roman podium temple in small, after the Temple of Portunus in Rome, the Maison Carree at Nimes and the Temple of Hercules at Cori: a high podium with steps up the front
   only, a porch of four columns and one either side behind, the cella with its bronze doors and pilasters, the frieze painted in the god's colours and cut with the dedication in gilt letters (CERERI,
   NEPTVNO, MERCVRIO, MARTI VLTORI, VENERI GENETRICI), the god's emblems in the painted pediment and on the gable, a tiled roof; the altar stands in front of the steps (the Romans sacrificed outside, at
@@ -2197,7 +2193,7 @@ None of this changes the simulation: the same seed plays out the same way with e
   lodging down one side, gifts for the villages (wine, cloth, pottery), an olive tree and a white standard topped with the herald's caduceus; staffed, the gate is open, the fire lit, the envoy talks
   with a villager come to trade; unstaffed, the gate is shut and the standard taken in.
   At night the altar fires and the porch's lampstands light the temples while they are staffed; the oracle's tripods always burn.
-* **The actor troupe, the gladiator school, the menagerie and the chariot stable** are 3D models too in the WebGL renderer (looks only: they train and send their performers as before).
+* **The actor troupe, the gladiator school, the menagerie and the chariot stable** are 3D models too (looks only: they train and send their performers as before).
   The **actor troupe** (Grex) is a company's house whose painted front is the wall of a practice stage of boards, with three doors and masks hung on it; the players rehearse on the stage in tragic and
   comic masks to the double pipes while the manager directs from his stool, costumes air on a rail and the touring cart stands loaded in the yard.
   The **gladiator school** (Ludus Gladiatorius) has cells round a sanded court behind a red and white portico, racks of helmets, shields, nets and tridents, a little oval practice ring and two posts: a
@@ -2209,7 +2205,7 @@ None of this changes the simulation: the same seed plays out the same way with e
   While a building's performer is on the road to a venue it shows it: the troupe's cart is gone on tour, a pair of gladiators is gone, the leopard's cage stands open and the cage cart is away, a
   harnessed team has left for the races.
   With no staff the gates are shut and nobody is at work (the beasts and the horses stay in their cages and stalls).
-* **The theatre, the amphitheatre, the Great Arena and the hippodrome** are 3D models too in the WebGL renderer (looks only: they work as before).
+* **The theatre, the amphitheatre, the Great Arena and the hippodrome** are 3D models too (looks only: they work as before).
   A venue shows a show while it is staffed and has a show booked (the same rule that sends its entertainers out); staffed with nothing booked, its gates stand open and attendants rake the sand;
   unstaffed, its gates are shut.
   The **theatre** is a half circle of stone seats round the orchestra, the decurions' chairs on its broad step, the stage before a wall of coloured marble columns in two storeys, three doors and
@@ -2222,7 +2218,7 @@ None of this changes the simulation: the same seed plays out the same way with e
   citizens in white togas sit in the front rows, the poor and the women at the top, as Augustus ruled.
   The torches and lamps are lit at night while a show runs.
   Console: `shows` builds an Arena, an amphitheatre and a Circus beside the city if it has none and books every show.
-* **The Great Baths and the Caravanserai** are 3D models too in the WebGL renderer (looks only: they work as before).
+* **The Great Baths and the Caravanserai** are 3D models too (looks only: they work as before).
   A site shows the stage under way, its walls rising a quarter of the stage at a time as the work goes on (the Great Baths: the trenches and rubble footings with the pool dug, then the tufa walls of the
   tub hall and the two round rooms, then the hall's timber trusses and the round rooms' cones of rafters, then the tiles and the stucco with the exercise court's colonnade; the Caravanserai: the court
   paved, then the ground storey and the colonnade, then the upper rooms, the gallery and the roofs), with scaffolds, cranes and stacks of goods; while a work camp's crew is on the site its men work and
@@ -2240,8 +2236,7 @@ several pitches.
 A **Villa** (2 x 2) is a well-off family's town house: a blank street front with a studded door and a porter's window, two storeys round a colonnaded court, a roof that falls to an open square over
 the atrium, a small kitchen garden and a fig behind.
 A **Garden Villa** (2 x 2) makes the garden of it: the house along one side with a loggia, a walled garden of box-edged beds, a fountain, a herm, a sundial, a vine pergola, cypresses and a gate. *
-**Homes** at every level are 3D models too in the WebGL renderer (looks only: they house, grow and fall as before; the other levels keep their sprites), so a new city is not a field of flat sprites
-among 3D buildings.
+**Homes** at every level are 3D models too (looks only: they house, grow and fall as before).
 A **Tent** is a settler's tent of undyed wool or hide over a ridge pole on crossed poles, guy ropes to pegs, its flap tied back while the family is in and hanging shut when it is empty, a ring of
 stones for the cooking fire before it with a pot on a tripod, a basket, a bundle or a jar beside; some are patched and sag between their poles.
 A **Family Tent** is a larger tent in two bays with a hide awning stretched out in front on two poles as a porch, a rush mat under it, a water jar, a second fire, and in one look washing on a line
@@ -2278,19 +2273,19 @@ columns round its basin), the tablinum between them opening onto a mosaic floor 
 cypresses, and a two-storey range behind with a loggia on its upper floor; the **Imperial Palatium** is the same plan as the governor's own house, with a porch of four Ionic columns on the street
 under a pediment, bronze lampstands, a forecourt with a marble fountain and statues, a belvedere tower at one corner, two peristyles of marble columns with long basins, a summer dining pavilion with
 three couches in the great garden, and a garden gate on the side street.
-* **Ground** (*Settings*: Ground, with the WebGL renderer).
-  The WebGL renderer draws the ground in 3D, lit by the sun: pasture, the fertile meadows (lusher, yellower, with flowers), dry scrub far from water, the forest floor, rocky ground, sand, beaches; the
+* **Ground** (*Settings*: Ground).
+  The ground is lit by the sun: pasture, the fertile meadows (lusher, yellower, with flowers), dry scrub far from water, the forest floor, rocky ground, sand, beaches; the
   streets of the town paved in basalt between limestone kerbs (a road with a building beside it), gravel country roads, plazas of flagstones, the trodden earth of yards round buildings and along walls
   and aqueducts, rubble, and a burned building's ash and charred beams (glowing while it burns); water that deepens from its edge, with ripples, surf on the sea's shore and the sky in it.
   A farm's field is drawn by the ground too: wheat, vegetables and flax sprout in rows, grow and ripen with the farm's progress (wheat turns gold, flax flowers blue), stand as stubble while a farm rests
   for the winter and go to weeds when no one works them; orchards, olive groves and vineyards are hoed round their trees and vines, a pig pen is mud and straw.
   The season colours the grass day by day (flowers in spring, fallen leaves under the trees in autumn), snow settles and melts smoothly (roads stay trodden, a field's rows show through it, a fire melts
   it), rain darkens the ground and leaves puddles, and the well casts its real shadow.
-  *Auto* picks *3D, low quality* on phones, tablets and graphics built into the processor, as most laptops have (the ground's picture is kept while nothing moves, and its water is still), and *Flat* on
-  computers without any graphics chip, where the 3D ground would be slow; it also drops from high to low quality once if frames stay slow at the lowest render scale.
-  *Flat* is the ground as the Classic renderer draws it.
+  *Auto* picks *Low* on phones, tablets and graphics built into the processor, as most laptops have (the ground's picture is kept while nothing moves, and its water is still), and *Plain* on
+  computers without any graphics chip, where the full ground would be slow; it also drops from high to low quality once if frames stay slow at the lowest render scale.
+  *Plain* is flat colours, the fastest.
   Nothing about the city changes: tiles, building and picking are as before.
-* **Render scale** (*Settings*: Render scale, with the WebGL renderer).
+* **Render scale** (*Settings*: Render scale).
   How many of the screen's pixels the 3D city is drawn with: *100%*, *75%*, *50%*, or *Auto* (the default), which lowers it only while frames run slow on the graphics chip, the 3D ground first (it shows
   least: a soft surface under sharp buildings), then the rest, and raises it again once there is room, never flickering between two.
   The menus, the top bar, text, signs and outlines always stay sharp.
@@ -2301,7 +2296,7 @@ three couches in the great garden, and a garden gate on the side street.
   **Esc** leaves fullscreen (that Esc does nothing else); the ⛶ button in the top bar, or *Fullscreen* in the game menu, goes back in.
   Where the page may not go fullscreen (inside some web pages) nothing happens and the button is hidden.
 * **Performance readout** (**F3**, or *Settings*: Show the performance readout).
-  Frames a second, how long frames take and where the time goes (the simulation, working out what to draw, drawing, the graphics chip's own time with WebGL), the screen size and pixel ratio, the render
+  Frames a second, how long frames take and where the time goes (the simulation, working out what to draw, drawing, the graphics chip's own time), the screen size and pixel ratio, the render
   scale, and the graphics chip the browser draws with.
   On a laptop with two graphics chips the browser often uses the slower one built into the processor: the readout then says so, and how to give the browser the graphics card (Windows Settings > System >
   Display > Graphics, pick the browser, *High performance*, then restart the browser).

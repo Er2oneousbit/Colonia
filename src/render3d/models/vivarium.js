@@ -2,8 +2,7 @@
  * models/vivarium.js
  * ----------------------------------------------------------------------------
  * The menagerie (Vivarium) of the 3D look, on a 3 x 3 footprint (12 m):
- * where the beasts for the shows were kept, from the record rather than
- * from the 2D sprite:
+ * where the beasts for the shows were kept, from the record:
  *
  *   - Procopius names Rome's vivarium by the Praenestine gate, where the
  *     beasts were kept for the games; the venationes brought lions,

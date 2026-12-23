@@ -93,29 +93,9 @@ export class Ambient {
   }
 
   /**
-   * Draw clouds and birds. `cam` gives world->device transform, `view` is the
-   * visible world rectangle (used to skip off-screen clouds and aim flocks).
-   */
-  draw(ctx, cam, view, time) {
-    // Cloud shadows
-    for (const p of this.puffs(cam, view)) {
-      const g = ctx.createRadialGradient(p.sx, p.sy, p.r * 0.15, p.sx, p.sy, p.r);
-      g.addColorStop(0, `rgba(${CLOUD_RGB},${p.alpha.toFixed(3)})`);
-      g.addColorStop(1, `rgba(${CLOUD_RGB},0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.ellipse(p.sx, p.sy, p.r, p.r * CLOUD_SQUASH, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Birds: little flapping V shapes with a faint shadow far below them
-    for (const f of this.flocks) this.drawFlock(ctx, f, cam, time);
-  }
-
-  /**
    * The cloud shadows' puffs in view this frame, in device px: { sx, sy, r,
    * alpha } (none without sunshine). Also notes the view for the next flock.
-   * The WebGL back end draws them as quads of one soft disc (cloudPuff()),
-   * the 2D canvas as gradients: the same shape.
+   * The back end draws them as quads of one soft disc (cloudPuffSpec()).
    */
   puffs(cam, view) {
     this.lastView = view;
@@ -202,4 +182,46 @@ export function cloudPuffSpec(size = 512) {
       ctx.fill();
     },
   };
+}
+
+/**
+ * A few gulls wheeling over the fishing ground at screen point (x, y) (the
+ * water's surface, device px), and now and then a fish rising. `t` is the
+ * time in seconds (0 for a still picture), `seed` keeps grounds out of step.
+ */
+export function drawGulls(ctx, x, y, k, t, seed) {
+  // rings where fish rise
+  for (let n = 0; n < 2; n++) {
+    const p = (t * 0.35 + n * 0.5 + seed * 0.13) % 1;
+    ctx.strokeStyle = `rgba(235,245,250,${0.45 * (1 - p)})`;
+    ctx.lineWidth = 0.8 * k;
+    ctx.beginPath();
+    ctx.ellipse(x + (n ? 9 : -7) * k, y + (n ? -2 : 3) * k, (2 + p * 9) * k, (1 + p * 4.5) * k, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let g = 0; g < 4; g++) {
+    const a = t * (0.55 + g * 0.08) + g * 1.7 + seed;
+    const r = (12 + g * 4) * k;
+    const gx = x + Math.cos(a) * r;
+    const gy = y - (26 + g * 5 + Math.sin(a * 1.3) * 3) * k + Math.sin(a) * r * 0.45;
+    const flap = Math.sin(t * 9 + g * 2.1) * 1.8 * k;
+    const s = (4.8 + (g % 2) * 0.8) * k;
+    // shadow on the water
+    ctx.fillStyle = 'rgba(0,30,50,0.18)';
+    ctx.beginPath(); ctx.ellipse(gx, y + Math.sin(a) * r * 0.45 + 2 * k, s * 0.7, s * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+    // the bird: a white body and two wings in a shallow V
+    ctx.strokeStyle = '#f4f6f6';
+    ctx.lineWidth = 1.5 * k;
+    ctx.beginPath();
+    ctx.moveTo(gx - s, gy - flap);
+    ctx.quadraticCurveTo(gx - s * 0.4, gy - flap * 0.2 - 0.8 * k, gx, gy);
+    ctx.quadraticCurveTo(gx + s * 0.4, gy - flap * 0.2 - 0.8 * k, gx + s, gy - flap);
+    ctx.stroke();
+    ctx.strokeStyle = '#5a6066'; // dark wing tips
+    ctx.lineWidth = 1.2 * k;
+    ctx.beginPath();
+    ctx.moveTo(gx - s, gy - flap); ctx.lineTo(gx - s * 0.75, gy - flap * 0.8);
+    ctx.moveTo(gx + s, gy - flap); ctx.lineTo(gx + s * 0.75, gy - flap * 0.8);
+    ctx.stroke();
+  }
 }

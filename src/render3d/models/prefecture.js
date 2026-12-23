@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * The prefecture of the 3D look: a watch house of the vigiles (an
  * excubitorium) on one 4 m tile, from what is known of Rome's watch and
- * fire brigade rather than from the 2D sprite:
+ * fire brigade:
  *
  *   - Augustus raised the vigiles in AD 6: seven cohorts of freedmen, each
  *     keeping two of the city's fourteen regions from a barracks (statio)

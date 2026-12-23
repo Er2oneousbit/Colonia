@@ -6,7 +6,7 @@
  * (paint/painter.js; how a recipe is written: paint/recipe.js) as
  * surfaces.js paints the well's stone, but for ground seen from a city
  * builder's height: a tile is 4 m, 2x shows about 45 px a metre, so 256 px
- * textures over 2 to 5 m are sharp enough and cheap (the WebGL renderer's
+ * textures over 2 to 5 m are sharp enough and cheap (the game's
  * 4x shows about 90, about a texel a pixel for grass; 6x about 136, a little
  * soft, with no repeat to be seen: docs/ARCHITECTURE.md "The textures").
  *
@@ -147,10 +147,10 @@ const scrub = {
     glsl: `
       float cav = cavity( F.x, B.x, 4.0 );
       float b = F.y;
-      col = mix( ${rgb('#94805e')}, ${rgb('#7f6c50')}, sstep( 0.4, 0.7, soilN ) );
+      col = mix( ${rgb('#8f7d58')}, ${rgb('#7a6a4a')}, sstep( 0.4, 0.7, soilN ) );
       // Dry grass over most of it, in tussocks (straw on top, still green at the base).
       float tuss = sstep( 0.3, 0.55, tussN );
-      col = mix( col, mix( ${rgb('#7c8448')}, ${rgb('#9c9558')}, sstep( 0.35, 0.7, blades ) ), tuss * 0.9 );
+      col = mix( col, mix( ${rgb('#75823f')}, ${rgb('#97984e')}, sstep( 0.35, 0.7, blades ) ), tuss * 0.9 );
       if ( F.z > 0.0 ) col = mix( col, ${rgb('#a59c88')}, F.z * 0.8 );
       if ( b > 0.0 ) {
         vec3 leaf[4] = ${rgbs(['#4a5530', '#56603a', '#5d5a35', '#3f4b2c'])};
@@ -192,7 +192,7 @@ const forest = {
       float leaf2 = sstep( 1.0, 0.75, length( l2 ) ) * ( 1.0 - leaf );
       float needles = sstep( 0.64, 0.76, max( needleA, needleB ) ) * sstep( 0.4, 0.65, needleM ) * ( 1.0 - leaf );
       float twig = pow( twigN, 22.0 ) * sstep( 0.5, 0.65, twigMask );
-      float moss = sstep( 0.5, 0.64, mossN ) * ( 0.75 + mossFine * 0.5 );
+      float moss = sstep( 0.4, 0.58, mossN ) * ( 0.75 + mossFine * 0.5 );
       return vec4( leaf * 0.35 + leaf2 * 0.22 + needles * 0.12 + base * 0.3 + twig * 0.35 + moss * 0.18, leaf + leaf2 * 0.6, moss, max( twig, needles * 0.5 ) );`,
   },
   blur: [2],
@@ -201,16 +201,16 @@ const forest = {
     glsl: `
       float cav = cavity( F.x, B.x, 6.0 );
       // Old litter is olive-brown and grey-brown; the last leaves down, tan and ochre.
-      vec3 litter[6] = ${rgbs(['#6a5a3c', '#77623f', '#5c4f36', '#836a42', '#6d6145', '#8a7650'])};
+      vec3 litter[6] = ${rgbs(['#5e5638', '#6b603c', '#524a32', '#75683f', '#5f5a3e', '#7c7048'])};
       bool top = F.y > 0.7;
       int id = top ? int( leafC.id ) : int( leafD.id );
-      col = mix( ${rgb('#57472f')}, ${rgb('#685539')}, soilN );
+      col = mix( ${rgb('#494229')}, ${rgb('#595033')}, soilN );
       vec3 lc = litter[int( hash2( id, 1, uSeed ) * 6.0 )] * ( 0.88 + hash2( id, 2, uSeed ) * 0.25 );
       col = mix( col, top ? lc : lc * 0.88, clamp( F.y, 0.0, 1.0 ) );
       // Drier, paler litter in patches where the canopy opens; darker and damp where it does not.
       col *= mix( 0.86, 1.14, sstep( 0.3, 0.7, dryN ) );
       col = mix( col, ${rgb('#866744')}, F.w * 0.55 );
-      col = mix( col, mix( ${rgb('#4e5d2a')}, ${rgb('#66753a')}, mossTone ), clamp( F.z, 0.0, 1.0 ) * 0.85 );
+      col = mix( col, mix( ${rgb('#46592a')}, ${rgb('#667a38')}, mossTone ), clamp( F.z, 0.0, 1.0 ) * 0.85 );
       col = mix( col, ${rgb('#231b13')}, cav * 0.55 );
       orm = vec3( 1.0 - cav * 0.6, 0.86 - F.z * 0.05, clamp( F.z, 0.0, 1.0 ) );
       // The last leaves to fall lie on top (the shader turns them russet in autumn).
@@ -235,8 +235,8 @@ const rock = {
       // A rounded stone round its point, its outline roughened.
       float r = hash2( int( rockC.id ), 1, uSeed );
       float boulder = 0.0;
-      if ( r <= 0.75 ) {
-        float R = 0.22 + r * 0.32;
+      if ( r <= 0.45 ) {
+        float R = 0.2 + r * 0.4;
         float x = clamp( 1.0 - rockC.f1 * ( 0.85 + rough * 0.3 ) / R, 0.0, 1.0 );
         boulder = sqrt( x ) * ( 0.6 + r * 0.5 );
       }
@@ -254,8 +254,8 @@ const rock = {
       float b = F.y;
       vec3 greys[5] = ${rgbs(['#8e897e', '#827d73', '#99927f', '#7d776d', '#9d9584'])};
       // Between the stones: brown stony soil, tufts of grass in its pockets.
-      col = mix( ${rgb('#86735a')}, ${rgb('#74644c')}, sstep( 0.4, 0.7, soilN ) );
-      float tuft = sstep( 0.6, 0.7, tuftN ) * ( 1.0 - sstep( 0.0, 0.1, b ) );
+      col = mix( ${rgb('#8a7857')}, ${rgb('#75674a')}, sstep( 0.4, 0.7, soilN ) );
+      float tuft = sstep( 0.5, 0.62, tuftN ) * ( 1.0 - sstep( 0.0, 0.1, b ) );
       col = mix( col, ${rgb('#66703a')}, tuft * 0.75 );
       if ( F.z > 0.0 ) col = mix( col, greys[int( hash2( int( screeC.id ), 2, uSeed ) * 5.0 )], sstep( 0.0, 0.15, F.z ) * 0.7 );
       if ( b > 0.0 ) {
@@ -523,7 +523,7 @@ const ripples = {
 
 /**
  * A yard: the trodden earth round a building and under it (what shows of
- * it between the sprites, and a farm's farmhouse yard): packed, pale where
+ * it between the models, and a farm's farmhouse yard): packed, pale where
  * feet go most, grit and small stones worked up, dry cracks, a weed in a
  * corner.
  */

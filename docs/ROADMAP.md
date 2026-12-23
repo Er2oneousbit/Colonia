@@ -180,9 +180,6 @@ Ideas that would change the original's economy or rules; each would come as an o
 ## Polish ideas
 
 * More building animation: turning mill wheels, laundry flapping, working farmers and fishermen.
-* Optional sprite packs: load PNG art (hand-drawn or AI-assisted) over the procedural sprites, keyed like the sprite cache, with the procedural art as the fallback (Augustus can load outside images
-  too).
-  The art sheet (`tests/e2e/artsheet.html`) is the reference for sizes and anchors.
 * Keyboard remapping and a colorblind-friendly overlay palette.
 * Performance: cache static terrain into chunk canvases for the most zoomed-out view.
   When the screen is full of tiles (the middle of a Large or Uber map) that view costs about 16 ms a frame in headless Chromium against 4 ms one zoom level in; chunks would cut its thousands of ground
@@ -197,14 +194,17 @@ Ideas that would change the original's economy or rules; each would come as an o
 * **A street-level camera (WebGL)**: tilt and turn the camera down to street height to see the 3D art up close, at first as a photo mode for looking round the city.
   Since v0.30 nearly everything is 3D (every building, all twenty home levels, walkers, units, ships, trees and rocks); what is still flat (missiles in flight, overlays) would
   read as cards lying on the ground from low down, so those come first.
-* **The WebGL renderer, what is left** (status at v0.30.21):
+* **The art, redone** (from v0.30.24): every model and surface gone over again for how it reads at the game's own distance, one group a patch release, the light and the shared surfaces first since every model stands in them.
+  Done: the day's light, the woods, the pasture and the forest floor (v0.30.24); roads, streets, dry ground, rocks and the sea (v0.30.25).
+  To do, in order: roofs and plaster (shared by nearly everything), the twenty homes, temples and civic buildings, industry and farms, the waterside and ships, forts and walls, people and beasts.
+* **The renderer, what is left** (status at v0.30.26, when the 2D renderer was removed):
+  * Still painted, not modelled: bridges, roadblocks, the gateways at the map's ends, the forts' standards, fires.
   * Still flat: the missiles in flight (arrows, sling stones and fire pots are quads of shared textures) and the overlays. Every building the player can build is a model.
-  * Period check: still to check that the 2D sprites of the other rebuilt monuments (render/monumentArt.js) match their models; the senate house, warehouse, forts, prefecture, engineer's post, baths and arena do.
   * Below the bar, noted at release: venue crowds crude at 4x to 6x; mules, oxen, wolves, goats, sheep and the elephant toy-like close up; faces mannequin-like at extreme close range; steam and smoke
     faint; a first-build stall of 30 to 60 ms the first time the theater, the Arena, a monument stage or the tenement appears close up; the treadwheel crane's load vanishes at the top of its lift; zoomed
     out, the homes read redder than the plaster asked for.
-  * Then: terrain relief; real lighting and shadows for what is still a sprite; the night lit in 3D, so water and stone catch the lamps; models fading in as they are built; overlays, coverage and signs
-    merged into the scene's depth; a sprite atlas to cut the sprites' draw calls; loading three.js only for players who pick WebGL, so Classic players do not download it.
+  * Then: terrain relief; real lighting and shadows for what is still painted; the night lit in 3D, so water and stone catch the lamps; models fading in as they are built; overlays, coverage and signs
+    merged into the scene's depth.
 
 ## Decisions
 
@@ -257,11 +257,9 @@ Ideas that would change the original's economy or rules; each would come as an o
 * **Music**: about 10 tracks of a few minutes for day, night and the menu, picked at random; festivals and raids keep their own music, also a few minutes long.
   The settings do not name the tracks; the console does (`music`, `music tracks`).
 * **Saves**: until 1.0 a release may stop loading older saves (always with a readable message).
-* **The renderer for 1.0**: the canvas renderer and procedural sprites stay through the 0.x releases while gameplay is fleshed out.
-  A three.js (WebGL, MIT) renderer is the plan for 1.0: the same deterministic sim, procedural 3D models in place of the 2D sprites (no outside art), free rotation and tilt, real lighting and shadows,
-  instancing for big maps.
-  It starts as a proof of concept (one district in 3D beside the 2D view, measured for speed and file size) before the move; phase 1 shipped behind a setting (*Settings > Renderer*, WebGL beta: the same
-  picture through three.js, and the well as the first 3D model).
+* **One renderer** (v0.30.26): the city is drawn in 3D with three.js (WebGL 2) and nothing else.
+  The 2D sprite renderer (Classic) was removed once every building, person and ship had a model: keeping two pictures of everything in step doubled the art's work.
+  Free rotation and tilt are still ahead.
 * **Version numbers**: after 0.9 comes 0.10; 1.0 only when the game is ready for it. Since v0.17.0 every change is a patch release (0.17.1, 0.17.2...) until the next minor version is called for.
 
 Made with ❤️ from your friendly hacker - er2oneousbit

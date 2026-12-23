@@ -5,7 +5,7 @@
  * footprint (8 m), as a town of Italy had it about 300 BC: not yet the
  * Roman bath with its hypocaust, vaults and glass (those are of the first
  * century BC), but the Greek bathhouse (balaneion) the Greek cities of the
- * south brought, from the record rather than from the 2D sprite:
+ * south brought, from the record:
  *
  *   - The round room, a tholos: the circular bath rooms of the Greek
  *     bathhouses at Gela, Olympia and Eretria of the fifth and fourth

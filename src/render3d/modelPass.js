@@ -28,7 +28,7 @@
  * through and tinted (green where it can go, orange where no road would
  * reach it, as the 2D ghost's tints), its opaque parts only, from the same
  * kits through InstancedMeshes of their own (two materials, one program),
- * in the rig's ghost slot: drawn after the sprites, over everything, as the
+ * in the rig's ghost slot: drawn after the painted quads, over everything, as the
  * 2D ghost is.
  *
  * Ready. A model draws only once its materials' textures are painted and
@@ -84,7 +84,7 @@ const COMPILE_GIVE_UP_S = 30;
  * nothing to draw in its place.
  */
 const BUILD_MS = 8;
-/** Tries at compiling that may throw before the models give way to the sprites for good. */
+/** Tries at compiling that may throw before the models are given up for good. */
 const WARM_TRIES = 3;
 
 /**
@@ -119,6 +119,45 @@ export function lodFor(scale) {
 function topOf(geometry) {
   if (!geometry.boundingBox) geometry.computeBoundingBox();
   return geometry.boundingBox.max.y;
+}
+
+/** Cells along a tile's side in a look's height field (heightField): a metre each. */
+export const COVER_CELLS = 4;
+
+/**
+ * How high a geometry reaches over each metre of an S x S tile footprint
+ * (metres; row by row along z): every triangle sampled finely enough to
+ * touch each cell it crosses.
+ */
+export function heightField(geometry, S) {
+  const n = S * COVER_CELLS;
+  const out = new Float32Array(n * n);
+  const pos = geometry.attributes.position;
+  const idx = geometry.index;
+  const count = idx ? idx.count : pos.count;
+  const at = (i) => (idx ? idx.getX(i) : i);
+  const mid = (S * TILE_M) / 2;
+  const cell = TILE_M / COVER_CELLS;
+  for (let i = 0; i < count; i += 3) {
+    const [a, b, c] = [at(i), at(i + 1), at(i + 2)];
+    const [ax, ay, az] = [pos.getX(a), pos.getY(a), pos.getZ(a)];
+    const [bx, by, bz] = [pos.getX(b) - ax, pos.getY(b) - ay, pos.getZ(b) - az];
+    const [cx, cy, cz] = [pos.getX(c) - ax, pos.getY(c) - ay, pos.getZ(c) - az];
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(bx), Math.abs(bz), Math.abs(cx), Math.abs(cz), Math.abs(bx - cx), Math.abs(bz - cz)) / (cell / 2)));
+    for (let u = 0; u <= steps; u++) {
+      for (let v = 0; v <= steps - u; v++) {
+        const s = u / steps;
+        const t = v / steps;
+        // (A hair inside the triangle's own middle, so a wall on a cell's edge does not fill the cell beside it.)
+        const gx = Math.floor((ax + bx * s + cx * t + mid) / cell - 1e-4 * Math.sign(ax + bx * s + cx * t));
+        const gz = Math.floor((az + bz * s + cz * t + mid) / cell - 1e-4 * Math.sign(az + bz * s + cz * t));
+        if (gx < 0 || gz < 0 || gx >= n || gz >= n) continue;
+        const y = ay + by * s + cy * t;
+        if (y > out[gz * n + gx]) out[gz * n + gx] = y;
+      }
+    }
+  }
+  return out;
 }
 
 const _m = new Matrix4();
@@ -156,6 +195,7 @@ export class ModelPass {
     this.rig = rig;
     this.slot = rig.modelSlot;
     this.kits = new Map(); // `${key}|${lod}` -> { kit, meshes: [InstancedMesh], seen }
+    this.fields = new Map(); // key -> [{ when, cells }]: how high each part reaches over each metre of the footprint (coverCells)
     this.tops = new Map(); // key -> [{ when, y }]: how high each of a look's parts reaches, metres (coverPx); kept when kits are dropped
     this.tiers = new Map(); // building id -> { t, seen }
     this.frame = 0;
@@ -168,7 +208,7 @@ export class ModelPass {
     this.people = new PeopleBatch(rig.modelSlot);
     this.peopleOn = true;
     // Why models cannot draw on this GPU (a program that does not link, textures that could not
-    // be painted): null while all is well. The sprites draw instead, for good.
+    // be painted): null while all is well. Flat footprints are drawn instead, for good.
     this.failed = null;
     this.warmTries = 0;
     this.retryAt = 0;
@@ -187,7 +227,7 @@ export class ModelPass {
   fail(why) {
     if (this.failed) return;
     this.failed = why;
-    console.error(`3D models: ${why}. The buildings keep their sprites.`);
+    console.error(`3D models: ${why}. The buildings show as flat footprints.`);
   }
 
   /**
@@ -222,7 +262,7 @@ export class ModelPass {
     const now = performance.now();
     if (!this.slowSaid && now - this.since > SLOW_S * 1000) {
       this.slowSaid = true;
-      console.error(`3D models: still not ready after ${SLOW_S} s (${this.status()}); the buildings show their sprites meanwhile.`);
+      console.error(`3D models: still not ready after ${SLOW_S} s (${this.status()}); the buildings show as flat footprints meanwhile.`);
     }
     if (this.warming && now - this.warmStart > COMPILE_GIVE_UP_S * 1000) {
       console.error(`3D models: their programs never reported compiled after ${COMPILE_GIVE_UP_S} s; drawing them anyway.`);
@@ -234,7 +274,7 @@ export class ModelPass {
   /**
    * After the compile: did every model program link? A program the GPU's
    * compiler refused draws nothing (three says so at its first use), which
-   * would leave a hole where the building stands: so the sprites instead.
+   * would leave a hole where the building stands: so flat footprints instead.
    */
   checkLinked() {
     const ctx = this.gl.getContext();
@@ -321,6 +361,25 @@ export class ModelPass {
     let y = 0;
     for (const p of parts) if (p.cover !== false && partShows(p.when, state, ice) && p.y > y) y = p.y;
     return y / TILE_M / ART_PX;
+  }
+
+  /**
+   * How high a look stands over each cell of its S x S footprint (world px of
+   * art, heightField's grid, unturned), in `state`: what hides a figure from a
+   * click (render/coverArt.js). Worked out from its kit the first time it is
+   * asked for, on a click; undefined while no kit of it is built.
+   */
+  coverCells(key, state, ice, S) {
+    let parts = this.fields.get(key);
+    if (!parts) {
+      const kit = [2, 1, 0].map((l) => this.kits.get(`${key}|${l}`)).find(Boolean);
+      if (!kit) return undefined;
+      parts = kit.kit.parts.filter((p) => p.cover !== false && !p.material.transparent).map((p) => ({ when: p.when, cells: heightField(p.geometry, S) }));
+      this.fields.set(key, parts);
+    }
+    const out = new Float32Array((S * COVER_CELLS) ** 2);
+    for (const p of parts) if (partShows(p.when, state, ice)) p.cells.forEach((y, i) => { if (y > out[i]) out[i] = y; });
+    return out.map((y) => y / TILE_M / ART_PX);
   }
 
   /** An InstancedMesh of a part with room for `room` copies, in `slot` (the models', or the ghosts'). */

@@ -13,22 +13,19 @@ Everything is original: the art is drawn in code, the sound and music are synthe
 Nothing from any commercial game is included.
 (If you want the *original* Caesar III, you need to own it; the open-source [Julius](https://github.com/bvschaik/julius) engine runs it on modern systems.)
 
-![A colony in summer: plastered homes with red-tiled roofs round a market, temples, a theatre and an aqueduct, in the WebGL renderer](docs/screenshots/city.jpg)
+![A colony in summer: plastered homes with red-tiled roofs round a market, temples, a theatre and an aqueduct](docs/screenshots/city.jpg)
 
 | | |
 |---|---|
 | ![The market street up close: stalls under striped awnings, a fountain, people on the road](docs/screenshots/market-street.jpg) | ![The same city at night, lamps lit at the temples and homes](docs/screenshots/night.jpg) |
 | ![Winter: snow on every roof and on the aqueduct](docs/screenshots/winter.jpg) | ![The harbour: a naval station with three liburnians at their berths and a beacon tower](docs/screenshots/harbour.jpg) |
 
-*The WebGL renderer (Settings > Renderer) draws the city in 3D; the Classic renderer draws the same city as sprites:*
-
-![The Classic renderer: the same city as 2D sprites](docs/screenshots/classic.jpg)
-
 ---
 
 ## Play it
 
 **[Play in your browser](https://er2oneousbit.github.io/Colonia/)**: Chrome, Edge or Firefox, on a computer or a phone.
+It needs WebGL 2, which every current browser has.
 
 Or download **[`dist/colonia.html`](dist/colonia.html)** (the *Download raw file* button on that page) and open it.
 It is the whole game in one file: no install, no account, nothing to set up.
@@ -121,7 +118,7 @@ To keep a backup or move a city to another computer, press 💾 beside any save 
   out of what your favor would make them do; win back his favor before they arrive and they turn for home.
   He also calls for troops to save a city of the empire: send your forts (and, for a city by the sea, your fleet) in time and strong enough, and he grants you a triumphal arch to build across a road.
 * **A living world:** day and night, four seasons with snow in winter, rain and thunderstorms, fluttering flags, busy markets, crowds at the shows, chariots racing round the spina.
-* **A WebGL renderer (beta):** *Settings > Renderer* draws the same city with your graphics card, on lit 3D ground (meadows, scrub, forest floor, beaches, roads, water with depth and reflections; farms'
+* **The whole city in 3D:** lit 3D ground (meadows, scrub, forest floor, beaches, roads, water with depth and reflections; farms'
   fields that sprout, grow and ripen, yards, burned ruins; the seasons, snow and rain on it), every building as a 3D model: the service, religious, entertainment, government, military and harbour
   buildings, the monuments at every stage of their building and all twenty home levels, the industry and the harbour works, with the people in them, the walkers, soldiers
   and ships in 3D too (the fountain's look follows its neighbourhood, from a plain lava basin in a poor quarter to a marble fountain house among villas; a farm shows its season, its harvest and its
@@ -133,9 +130,8 @@ To keep a backup or move a city to another computer, press 💾 beside any save 
   gallery, its archers on watch and a torch out of its window at night; the Navalia builds its liburnian on an open slip beside a ship shed, keel, planks and paint as the work goes on, the Statio's
   beacon burns on its tower at night, and at the Portus a new ship's crew pulls at the rowing benches on the shore while the boarding bridge drops onto a practice hulk), the countryside's trees and
   rocks in 3D too (cypress, stone pine, holm and downy oak, chestnut, plane, poplar and pollard willow by the rivers, wild olive, laurel, myrtle, wild cherry and almond in blossom, date palms at the
-  oases; limestone outcrops and lava boulders), swaying in the wind, turning with the seasons and holding the snow, more to come, and closer zooms (3x, 4x and 6x) to see them up close; the Classic
-  renderer stays the default.
-* **Living people in 3D (WebGL renderer):** every building with people in it is peopled by moving, dressed Romans: a priest with his toga drawn over his head walks from the temple steps to the altar and
+  oases; limestone outcrops and lava boulders), swaying in the wind, turning with the seasons and holding the snow, and a zoom close enough (6x) to see it all.
+* **Living people in 3D:** every building with people in it is peopled by moving, dressed Romans: a priest with his toga drawn over his head walks from the temple steps to the altar and
   pours from his dish over the fire, a boy holds the incense box, a flute player plays at a festival while the crowd in wreaths cheers and prays; boys write on their wax tablets and read their rolls
   while the master in his chair raises his hand; a clerk counts coin and a citizen pays from his purse; senators in the toga talk on the steps of the senate while the magistrate speaks at the door and
   his lictors wait with the fasces (soldiers with spears and shields come out when trouble nears); a fireman rocks the pump's beam; the librarian takes rolls down from the cupboards; the barber shaves
@@ -143,19 +139,19 @@ To keep a backup or move a city to another computer, press 💾 beside any save 
   new ship's crew rows at the Portus's frame in time to the hortator's mallet.
   Tunics with their stripes, the toga, the stola and palla, soldiers' mail; weight shifting, breathing and looking about, never two in step unless they keep time together (a crew to its hortator's
   beat); snow settles on their shoulders in winter.
-* **Walkers in 3D (WebGL renderer):** every walker of the city is a moving, dressed Roman: a vigil in red with his bucket (running to a fire, then throwing water at it), a priest with his toga over his
+* **Walkers in 3D:** every walker of the city is a moving, dressed Roman: a vigil in red with his bucket (running to a fire, then throwing water at it), a priest with his toga over his
   head, a market woman with her basket on her head, a cart pusher leaning into a handcart loaded with what he carries, a farm wagon behind its ox, a trader leading his pack mules, a charioteer on his
   chariot, a family of newcomers with their bundles, a rioter with his torch.
   Their legs step with the ground they cover at any game speed and stop when you pause, and they turn at a corner as a walker does.
   A click on one, or on his cart, opens his panel.
-* **Soldiers, raiders and wolves in 3D (WebGL renderer):** your legionaries march in step in bronze helmets with horsehair crests, mail and the curved scutum painted with the legion's wings and
+* **Soldiers, raiders and wolves in 3D:** your legionaries march in step in bronze helmets with horsehair crests, mail and the curved scutum painted with the legion's wings and
   thunderbolts, behind a standard bearer in a bear's skin; they close ranks behind their shields when the enemy comes near, throw the pilum and fight with the gladius.
   Syrian archers in conical helmets draw and loose, troopers gallop on saddled horses.
   Each people raids in its own dress: Gauls with limed hair, moustaches, checked trousers and long swords, Ligurian hillmen with slings, Numidians with javelins riding bareback, Iberians with the
   falcata, Germanic warriors with their hair in a knot, the Boii's war chariots, Carthage's elephant with its tower.
   Caesar's legion comes in plate armour under the eagle; rebel gladiators in their arena kit; a village's men with spears and pitchforks; wolves trot, lope and bite.
   Every blow lands as the game strikes, the fallen lie a while, and a click picks a man as before.
-* **Ships and boats in 3D (WebGL renderer):** the Roman merchantman (a round-bellied corbita with its swan's-neck sternpost, a square sail striped in its trading partner's colour, the little foresail
+* **Ships and boats in 3D:** the Roman merchantman (a round-bellied corbita with its swan's-neck sternpost, a square sail striped in its trading partner's colour, the little foresail
   raked over the bow and amphorae in the hold), a smaller coaster for the near ports, the fleet's liburnians with their bronze rams and painted eyes, the raiders' own craft (the Ligurians' and
   Illyrians' light galleys, Carthage's black galleys with a horse's head on the stem, the Gauls' high oak ships with sails of hide) and the fishing boats with their nets.
   The rowers pull together to the stroke while their oars dip and lift; sailors haul on the sheets; marines stand on the warships' decks and draw their bows in a fight; fishermen cast and haul their
@@ -163,31 +159,31 @@ To keep a backup or move a city to another computer, press 💾 beside any save 
   Sails fill with the wind and are braced round to it, brailed up at the quay and to fight; hulls rock on the swell and leave a wake; merchant ships moor alongside, warships stern-to their station; a
   lantern burns at the stern at night, and a ship that is sunk goes down.
   A click on a hull opens its panel.
-* **Aqueducts and reservoirs in 3D (WebGL renderer):** an aqueduct is a Roman arcade, an arch a tile, carrying an open channel lined in pink signinum; you see the water running along the top while it
+* **Aqueducts and reservoirs in 3D:** an aqueduct is a Roman arcade, an arch a tile, carrying an open channel lined in pink signinum; you see the water running along the top while it
   carries water, and silt in it when it is dry.
   It turns and branches on solid piers, crosses a road on a wide dressed arch with a blank tablet over it, and steps down into a reservoir in a stair of little falls.
   The reservoir is a castellum aquae: a lined tank on a paved podium with a small distribution house at its back (three outlets behind bronze grilles, three lead pipes out of its back), two water towers
   at its corners and overflows running into troughs; full of water or empty with a puddle, as the game says.
   Drag an aqueduct and its ghost shows the pieces it will build.
-* **Forts, barracks and the military academy in 3D (WebGL renderer):** the legion fort is a camp of the Republic, a ditch, a turf-faced earth bank and a palisade of sharpened stakes, watch platforms at the corners and a timber gate tower under LEGIO I,
+* **Forts, barracks and the military academy in 3D:** the legion fort is a camp of the Republic, a ditch, a turf-faced earth bank and a palisade of sharpened stakes, watch platforms at the corners and a timber gate tower under LEGIO I,
   the headquarters with the eagle and the standards before it (gone out with the men while the fort is deployed); the archer fort is turf and timber, towers on posts, leather tents and straw
   butts; the cavalry fort is limewashed, with a stable where a horse stands in a stall for each of its troopers and the cavalry's dragon standard.
   Your soldiers at rest still stand in the yard where you can see and click them.
   The barracks' racks fill with the shields, pila, helmets and arrows it holds and its horse line with its horses, and a recruit drills at the post while one trains; the academy is a training ground
   with a painted hall, posts, butts and a riding ring, busy while men train there.
-* **The school, the library and the academy in 3D (WebGL renderer):** the school is a master's portico open to the street, boys on benches with their wax tablets round the master in his wicker chair
+* **The school, the library and the academy in 3D:** the school is a master's portico open to the street, boys on benches with their wax tablets round the master in his wicker chair
   under a striped awning, ARMA VIRVMQVE CANO, the Aeneid's first words that Pompeii's schoolboys scratched on its walls, painted on a whitened board; the library is a marble-columned book hall with
   cupboards of scrolls, Minerva on her pedestal and herms of its authors; the academy is a garden court with a half-round exedra where the master sits among his pupils, a sundial, cypresses and a pupil
   declaiming from a platform.
   Busy while staffed, shut and empty without workers, lanterns lit at night.
-* **Gardens, statues and the triumphal arch in 3D (WebGL renderer):** gardens after the excavated gardens of Pompeii, with box hedges, gravel walks, roses, oleander, myrtle, laurel, acanthus and lilies
+* **Gardens, statues and the triumphal arch in 3D:** gardens after the excavated gardens of Pompeii, with box hedges, gravel walks, roses, oleander, myrtle, laurel, acanthus and lilies
   round a marble basin, a sundial, a pool or a vine pergola hung with marble discs; side by side, gardens grow into one garden, and they follow the seasons (roses in May, oleanders in high summer, the
   vintage in autumn, bare vines in winter).
   The statues are a herm, a bust or a gilt Victory, the Augustus of Prima Porta, a patron in his toga or a bronze general, and a gilded horseman after Marcus Aurelius or an emperor enthroned, on bases
   cut in Roman capitals.
   Left untended, gardens run wild and statues weather green and streaked with a fallen wreath.
   The gardeners' yard has its shed, pots of seedlings and a gardener clipping box; the triumphal arch, after the Arch of Titus, spans its road with its four-horse chariot on top.
-* **The barber, the physician, the baths and the hospital in 3D (WebGL renderer):** the barber's is a shop open to the street, TONSOR over the door, a client on a stool under a linen cloth being shaved
+* **The barber, the physician, the baths and the hospital in 3D:** the barber's is a shop open to the street, TONSOR over the door, a client on a stool under a linen cloth being shaved
   while a neighbour waits on the bench and another talks, a bronze mirror and towels inside, boarded up when it has no staff; the physician's is an ochre consulting room under a little pediment, MEDICVS
   over the door, the doctor taking a patient's pulse by the couch, instruments laid out, a remedy ground in a mortar, coals in a brazier, herbs in pots and the staff of Asclepius with its serpent by the
   door; the baths have a brick caldarium under a barrel vault, a round room under a cone of a dome, a portico, a palaestra with ball players and a pool with a bronze spout, the furnace, its stoker and
@@ -195,7 +191,7 @@ To keep a backup or move a city to another computer, press 💾 beside any save 
   without water it is dry, and the pool freezes in a hard frost; the hospital is a court of wards after the army's hospitals, a bed seen through each door, a corridor of columns round a garden of herbs,
   the operating hall at the back with the surgeon at work, VALETVDINARIVM over the gate.
   Their lanterns (and the caldarium's window) light at night while they work.
-* **Monuments rising in 3D (WebGL renderer):** the Hall of Justice goes up before your eyes, stage by stage and course by course as its work is done: the plan set out with stakes and cords, the podium's
+* **Monuments rising in 3D:** the Hall of Justice goes up before your eyes, stage by stage and course by course as its work is done: the plan set out with stakes and cords, the podium's
   concrete in its shuttering, brick walls climbing inside scaffolds of lashed poles with masons on their top boards, column drums swung up by a treadwheel crane with a man walking in its wheel, the arch
   over the apse on its timber centering, the roof's trusses one by one, then the tiles, the apse's half dome cast on its frame; finished, a white basilica with a portico of Ionic columns where an
   advocate pleads, litigants argue and a money changer counts coin.
@@ -203,12 +199,11 @@ To keep a backup or move a city to another computer, press 💾 beside any save 
   The goods the carts bring pile up on site.
   The work camp is a builders' yard: masons' and carpenters' sheds, the crews' leather tents, the clerk's plans and his groma, a kitchen fire, water jars, ox wagons parked while they are not on the
   road, braziers at its gate at night, its crew at home or away at the site, its fire cold and its jars dry when it runs short.
-* **Homes in 3D (WebGL renderer):** the Hut, the Cottage, the Townhouse, the Apartment House and the Tenement, each in four looks picked by the home: a hut of mud brick and thatch with its smoke pot, a
+* **Homes in 3D:** the Hut, the Cottage, the Townhouse, the Apartment House and the Tenement, each in four looks picked by the home: a hut of mud brick and thatch with its smoke pot, a
   plastered cottage with a fig in its yard, a townhouse with a shop open to the street and a balcony over it, a three-storey apartment house of plaster over a tufa ground floor with timber balconies, a
   four-storey tenement round a light court (no bare brick and no chimneys: the games are set in the Republic, when Rome's tall houses were rubble and timber under plaster); shutters open when people
   live there and shut when it is empty, a shopkeeper or a woman at her door at the closest zooms, a lit window here and there at night.
-  The other levels keep their sprites for now.
-* **The senate house and the governor's residences in 3D (WebGL renderer):** the senate house is a plain hall of tufa on a low podium after the Curia Hostilia, its walls stuccoed cream over a red dado and scored as blocks, a
+* **The senate house and the governor's residences in 3D:** the senate house is a plain hall of tufa on a low podium after the Curia Hostilia, its walls stuccoed cream over a red dado and scored as blocks, a
   porch of four Tuscan columns under a low tiled gable hung with painted terracotta plaques, studded timber doors under S·P·Q·R; in session senators in the toga come up the steps and talk in the porch while a magistrate's
   lictors wait with the fasces.
   The governor's house is a Pompeian atrium house (HAVE in the threshold, a porch over the door, the atrium round its pool, a garden behind red-and-white columns, painted walls, a guard at the door);
@@ -217,7 +212,7 @@ To keep a backup or move a city to another computer, press 💾 beside any save 
   AVG PR PR on its frieze and a gilt eagle on its gable.
   Lived in, the lamps are lit at night; with no servants the house is shut up; when a mob makes for it or an enemy comes near, the doors are barred, the household goes in and soldiers line the door.
   Their pools freeze in a hard frost.
-* **The temples, the oracle and the mission post in 3D (WebGL renderer):** a small temple is a Roman podium temple in small (after the Temple of Portunus in Rome and the Maison Carree at Nimes): steps
+* **The temples, the oracle and the mission post in 3D:** a small temple is a Roman podium temple in small (after the Temple of Portunus in Rome and the Maison Carree at Nimes): steps
   up the front, a porch of four columns, bronze doors, the frieze painted in the god's colours with the dedication in gilt letters, the god's emblems in the pediment and on the gable, and the altar in
   front of the steps, where the rite was done.
   Each god is its own: Ceres in the old Tuscan way with a gilt sheaf and terracotta palmettes, sheaves at the altar and a plough; Neptune Ionic in sea blue with a trident between dolphins and an anchor
@@ -229,7 +224,7 @@ To keep a backup or move a city to another computer, press 💾 beside any save 
   doors are shut and the altar cold; and when a god is angry, the smoke over its altars turns black.
   The oracle is a round shrine of ten Corinthian columns over a spring, vapour rising from the cleft in the rock beside it, bronze tripods burning; the mission post a walled yard with a shrine of Peace,
   the envoys' lodging and gifts for the villages.
-* **The theatre, the amphitheatre, the Great Arena and the hippodrome in 3D (WebGL renderer):** the theatre is a small Roman theatre after Pompeii's: a half circle of stone seats round the orchestra,
+* **The theatre, the amphitheatre, the Great Arena and the hippodrome in 3D:** the theatre is a small Roman theatre after Pompeii's: a half circle of stone seats round the orchestra,
   the decurions in their chairs, a stage in front of a two-storey wall of coloured marble columns with its three doors and statues, an awning on masts; on a play day masked actors declaim and a piper
   plays while the audience watches.
   The amphitheatre is Pompeii's in small, its banks held by a wall of blind arches with the double stair up the outside; the Great Arena is the Colosseum in miniature, three storeys of arches framed by
@@ -238,7 +233,7 @@ To keep a backup or move a city to another computer, press 💾 beside any save 
   The hippodrome is the Circus Maximus: the spina with its obelisk, the seven eggs and seven dolphins that count the laps, the gilded turning posts, the starting gates, and four chariots of the red,
   white, green and blue racing round at the gallop.
   The seats fill with the crowd as far as your city can fill them, citizens in white togas at the front, and the crowd jumps up as the chariots pass.
-* **The Great Baths and the Caravanserai in 3D (WebGL renderer):** the Great Baths are the imperial baths in miniature, after Caracalla's and Diocletian's: the open-air swimming pool before a façade of
+* **The Great Baths and the Caravanserai in 3D:** the Great Baths are the imperial baths in miniature, after Caracalla's and Diocletian's: the open-air swimming pool before a façade of
   columns and statues, the cold hall under three cross vaults lit by half-round windows, the domed hot room bulging out at the back with its tall windows, an exercise court down each side with its
   colonnade, the furnaces, the woodstore and the cistern behind.
   Working, bathers swim and stand in the pool, ball players and weightlifters exercise, the stoker feeds the fire and smoke rises from the flues; in a frost steam pours from the windows and the dome.
@@ -246,11 +241,11 @@ To keep a backup or move a city to another computer, press 💾 beside any save 
   The Caravanserai is a great road station: two storeys of rooms round a court, a gallery over a colonnade, a gate tall enough for a wagon, stables with mules and horses at their mangers, an ox wagon
   unloading at the stores, travellers eating under the vine at the tavern.
   Both rise stage by stage on their building site, with scaffolds, cranes and centering, and show the raiders' damage when sacked.
-* **The training buildings of the shows in 3D (WebGL renderer):** the actor troupe rehearses in masks on a stage of boards before its house, the piper playing and the manager directing, its touring cart
+* **The training buildings of the shows in 3D:** the actor troupe rehearses in masks on a stage of boards before its house, the piper playing and the manager directing, its touring cart
   in the yard; at the gladiator school a murmillo and a thraex spar in a little practice ring, a retiarius casts his net, recruits strike the posts; the menagerie's lion paces its cage and roars, the
   bear rises on its hind feet, keepers carry the meat; the chariot stable shows its faction's colour, its horses at their mangers and a team trotting round a turning post.
   Each shows when a performer is on the road (the cart gone, the leopard's cage open, a team away).
-* **Native villages in 3D (WebGL renderer):** the Ligurians live as their hillforts are dug: round and oval huts on footings of dry stone, wattle and daub under cones of thatch with smoke seeping out,
+* **Native villages in 3D:** the Ligurians live as their hillforts are dug: round and oval huts on footings of dry stone, wattle and daub under cones of thatch with smoke seeping out,
   and higher up small stone huts whose thatch is roped down with hanging stones; their meeting place a ring round a great hearth under an old oak, a carved statue-stele of their own Lunigiana, a lean-to
   and a fold of goats and sheep; their plots terraced behind dry stone walls, spelt, barley, millet and beans growing and ripening with the months.
   The sandbox's villagers build the oval huts with crossed roof timbers of the old Latin hut urns, pale round houses and hipped longhuts round a ring of carved posts.
@@ -258,7 +253,7 @@ To keep a backup or move a city to another computer, press 💾 beside any save 
   talk by the cooking pot and a plot is hoed; angry, the men gather at the fire with their spears while the war horn sounds; attacking, the men are away; trading, hides, fleeces, honey, cheese and
   timber are laid out for your mission's trader.
   Each hut's door faces its meeting place and glows with its hearth at night.
-* **The Great Sanctuaries, the Pantheon and the Lighthouse in 3D (WebGL renderer):** a Great Sanctuary is a terraced hillside sanctuary after Praeneste, Terracina and Tibur: ramps across a face of
+* **The Great Sanctuaries, the Pantheon and the Lighthouse in 3D:** a Great Sanctuary is a terraced hillside sanctuary after Praeneste, Terracina and Tibur: ramps across a face of
   polygonal stone, a terrace of arched rooms, a stair up to the summit court with its porticoes and the god's own temple, painted and gilded as the god's temples are, FANVM MARTIS (or the god's own
   name) cut over the arches; each god's ground on the lowest terrace: Ceres's sacred grove and her mystic basket, Neptune's spring in marble basins with bronze dolphins spouting, Mercury's market stalls
   and caduceus, Mars's trophies of captured arms and his sacred spears, Venus's roses in myrtle hedges and her doves.
@@ -293,7 +288,7 @@ Press **F1** in the game for the full manual. The rules and numbers are in [docs
 | Input | Action |
 |---|---|
 | W A S D / arrows, left-drag, middle-drag | Scroll |
-| Mouse wheel, `+` / `-` | Zoom (0.5x to 2x; the WebGL renderer goes on to 3x, 4x and 6x, to see the 3D models up close) |
+| Mouse wheel, `+` / `-` | Zoom (0.5x to 6x, to see the city up close) |
 | Left click | Inspect / place |
 | Right click | Cancel tool / close panel |
 | Space or P | Pause |
@@ -324,7 +319,7 @@ Press **F1** in the game for the full manual. The rules and numbers are in [docs
 | An old save will not load | Until version 1.0 a new release may not load older saves, and says so. Start a new city. |
 | "Could not save: storage is full" | Delete old slots in *Load game* (each shows its size), or export them to files first. |
 | Slow when zoomed far out | Switch off *Ambient effects* and *Weather* in *Settings*. |
-| WebGL slow on a laptop | Press **F3**: the readout shows frames a second and the graphics chip the browser uses. If it names the chip in the processor (Intel UHD or Iris, AMD Radeon Graphics) and the laptop has a graphics card, give the browser the card: Windows Settings > System > Display > Graphics, pick the browser, *High performance*, restart the browser. *Settings > Render scale* (Auto, or 75% / 50%) and *Ground* (3D, low quality) make it lighter. |
+| Slow on a laptop | Press **F3**: the readout shows frames a second and the graphics chip the browser uses. If it names the chip in the processor (Intel UHD or Iris, AMD Radeon Graphics) and the laptop has a graphics card, give the browser the card: Windows Settings > System > Display > Graphics, pick the browser, *High performance*, restart the browser. *Settings > Render scale* (Auto, or 75% / 50%) and *Ground* (*Low*, or *Plain*) make it lighter. |
 | Fullscreen | Starting a game goes fullscreen (*Settings > Fullscreen when a game starts*); **Esc** leaves it, the ⛶ button in the top bar goes back in. |
 | The game paused by itself | An auto-pause switch in *Settings* (raiders arriving is on at first). The note in the corner says why: click it to look, Space resumes. |
 | Night too dark, or rain distracting | Switch off *Day and night* or *Weather* in *Settings* (both are purely visual). |
@@ -349,7 +344,7 @@ Steps to reproduce, your browser, and a save file or crash report help most.  Un
 [MIT License](LICENSE).
 Designed and developed with Claude (Anthropic) using Claude Code.
 Inspired by the classic Roman city builders of the late 1990s; Roman gods, places and history belong to everyone.
-The WebGL renderer is built on [three.js](https://threejs.org/) (MIT License, copyright the three.js authors).
+The 3D graphics are built on [three.js](https://threejs.org/) (MIT License, copyright the three.js authors).
 
 Developer notes (building, testing, debug tools): [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 

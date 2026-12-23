@@ -23,7 +23,7 @@ import { vendorSupply } from '../src/sim/market.js';
 import { Building, newHouseData } from '../src/sim/entities.js';
 import { newGame, build, findFree, waiveMarble } from './helpers.mjs';
 import { Terrain } from '../src/world/map.js';
-import { raceSpot, ghostOrder } from '../src/render/renderer.js';
+import { ghostOrder } from '../src/render/renderer.js';
 
 /** A hippodrome placed at a free 15x5 spot (with a 1-tile margin for roads), or fails the test. */
 function placeHippodrome(game) {
@@ -354,22 +354,6 @@ test('hippodrome: north-south, demolish and undo take the whole; fire and Rebuil
   const lm = [...loaded.buildings.values()].find((b) => b.type === 'hippodrome');
   assert.equal(lm.turn, 3);
   assert.deepEqual(linkedGroup(loaded, lm).map((b) => [b.x, b.y, b.turn]), [[h.x, h.y + 10, 3], [h.x, h.y + 5, 3], [h.x, h.y, 3]]);
-});
-
-test('hippodrome: the races run along the track whichever way it is turned', () => {
-  for (let t = 0; t < 4; t++) {
-    const game = waiveMarble(newGame({ size: 96, seed: `hip-race-${t}` }));
-    const { main, x, y } = placeTurnedHippodrome(game, t);
-    const ns = t % 2 === 1;
-    // The spina's ends and middle, as hippodromeArt.js draws them, on the map: inside the row, along its length.
-    for (const [U, v] of [[2.9, 2.5], [7.5, 2.5], [12.1, 2.5], [0.2, 0.2], [14.8, 4.8]]) {
-      const [px, py] = raceSpot(main, U, v);
-      assert.ok(px >= x && px <= x + (ns ? 5 : 15) && py >= y && py <= y + (ns ? 15 : 5), `turn ${t}: (${U}, ${v}) on the track (${px}, ${py})`);
-      // The track point lies on the section that draws it.
-      const sec = game.buildings.get(game.map.buildingAt(Math.floor(Math.min(px, x + (ns ? 4.99 : 14.99))), Math.floor(Math.min(py, y + (ns ? 14.99 : 4.99)))));
-      assert.equal(sec.section || 0, Math.min(2, Math.floor(U / 5)), `turn ${t}: U ${U} in section ${Math.floor(U / 5)}`);
-    }
-  }
 });
 
 test('hippodrome: the ghost draws back to front at every turn; a save whose sections disagree lies the main\'s way', () => {

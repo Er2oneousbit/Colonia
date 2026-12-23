@@ -1,33 +1,14 @@
 /**
  * liveArt.js
  * ----------------------------------------------------------------------------
- * Small animated details drawn on top of building sprites every frame:
- *
- *   drawFlag()       flag and banner cloth fluttering in the wind (the poles
- *                    are in the sprite; see buildingArt.js FLAG_SPECS)
- *   drawShoppers()   people browsing along the front of a stocked market
- *   drawCrowd()      spectators in a theater or arena while a show is on
- *   drawAltarFlame() the small fire on a temple's altar
- *   drawMapGate()    the gateway over the Imperial road at the map entrance
- *                    (green pennants) and exit (red pennants)
- *   drawNoRoadSign() the red "no road" sign over a building that has no road
- *                    touching it (sim/roadAccess.js)
- *
- * Like walkerArt.js, these work in device pixels: (ox, oy) is a building's
- * footprint top corner on screen and k the pixel scale (zoom * dpr). Local
- * art coordinates (from the building's sprite) are multiplied by k.
- * Everything here is visual only.
+ * Small painted details drawn anew each frame, in device px (`k` the pixel
+ * scale, zoom * dpr): the gateway over the Imperial road where it enters the
+ * map (green pennants) and leaves it (red), with its cloth in the wind, and
+ * the signs over a building with no road to use or a sick home. Visual only.
  * ----------------------------------------------------------------------------
  */
 
-import { HALF_W, HALF_H } from '../config.js';
 import { hash01, shade, SNOW } from './draw.js';
-import { turnUV, turnedRect } from './turn.js';
-import { THEATER_BOWL, THEATER_ROW_R } from './buildingArt.js';
-
-/** Tunic colors for crowds and shoppers. */
-const CLOTHES = ['#b8573a', '#5d7fa3', '#d9a13a', '#7a9c5a', '#e8dcc0', '#8a5a8a', '#c9c2b0', '#a8322b'];
-const SKIN = ['#e0b48f', '#c99a74', '#a8764f', '#eac3a0'];
 
 /**
  * Flag cloth waving from a pole top at (sx, sy) (device px).
@@ -80,138 +61,6 @@ function person(ctx, x, y, k, cloth, skin) {
   ctx.fillRect(x - 1.3 * k, y - 5.4 * k, 2.6 * k, 3.4 * k); // tunic
   ctx.fillStyle = skin;
   ctx.fillRect(x - 0.9 * k, y - 7.2 * k, 1.8 * k, 1.8 * k); // head
-}
-
-/**
- * Shoppers strolling along the two front edges of a market (in front of the
- * stalls, so they never need to hide behind an awning).
- */
-export function drawShoppers(ctx, ox, oy, k, S, t, seed, count = 5) {
-  for (let i = 0; i < count; i++) {
-    // Ping-pong along the edge, lingering a little at each end.
-    const raw = Math.sin(t * (0.28 + hash01(seed, i, 1) * 0.12) + hash01(seed, i, 2) * 6.28);
-    const p = 0.5 + 0.5 * Math.max(-1, Math.min(1, raw * 1.25));
-    const pos = 0.3 + p * (S - 0.6);
-    const [u, v] = i % 2 ? [S - 0.1, pos] : [pos, S - 0.12];
-    const x = ox + (u - v) * HALF_W * k;
-    const moving = Math.abs(Math.cos(t * 0.3 + i)) > 0.2;
-    const y = oy + (u + v) * HALF_H * k - (moving ? Math.abs(Math.sin(t * 8 + i * 1.7)) * 0.6 * k : 0);
-    person(ctx, x, y, k, CLOTHES[(seed + i * 3) % CLOTHES.length], SKIN[(seed + i) % SKIN.length]);
-  }
-}
-
-const crowdCache = new Map();
-
-/** Local P(u, v, z) (same projection as draw.js). */
-const lp = (u, v, z = 0) => [(u - v) * HALF_W, (u + v) * HALF_H - z];
-
-/** Screen outline (hexagon) of an iso box, for hiding things behind it. */
-function boxOutline(u0, v0, du, dv, h) {
-  const u1 = u0 + du;
-  const v1 = v0 + dv;
-  return [lp(u0, v0, h), lp(u1, v0, h), lp(u1, v0, 0), lp(u1, v1, 0), lp(u0, v1, 0), lp(u0, v1, h)];
-}
-
-/** Point-in-polygon (even-odd rule). */
-function inside(poly, x, y) {
-  let hit = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i];
-    const [xj, yj] = poly[j];
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
-  }
-  return hit;
-}
-
-/**
- * Seats for spectators in local px (matching theaterArt / arenaArt), sorted
- * back to front. Cached per venue type and size.
- */
-function crowdSeats(type, S, turn = 0) {
-  const key = `${type}:${S}:${type === 'theater' ? turn & 3 : 0}`;
-  let seats = crowdCache.get(key);
-  if (seats) return seats;
-  seats = [];
-  if (type === 'theater') {
-    // The bowl as theaterArt draws it (its centre and rows), turned with the
-    // theater. The stage building (box u 0.35..S-0.35, v S-0.55..S-0.25,
-    // 14 px tall) stands in front of part of the seating at some turns: skip
-    // seats behind it.
-    const [cu, cv] = THEATER_BOWL(S);
-    const [su, sv, sdu, sdv] = turnedRect(0.35, S - 0.55, S - 0.7, 0.3, S, turn);
-    const stage = boxOutline(su, sv, sdu, sdv, 14);
-    for (let row = 0; row < 5; row++) {
-      const r = THEATER_ROW_R(row) * 0.88;
-      const n = 12 - row * 2;
-      for (let j = 0; j < n; j++) {
-        const a = Math.PI * (0.8 + (0.9 * (j + 0.5)) / n); // (the back of the bowl)
-        const [u, v] = turnUV(cu + Math.cos(a) * r, cv + Math.sin(a) * r, S, turn);
-        const seat = lp(u, v, 2.5 * row + 0.5);
-        if (!inside(stage, seat[0], seat[1] - 3)) seats.push(seat);
-      }
-    }
-  } else {
-    // Arena seating ring (see arenaArt): top at cy - h + 1, steps inward.
-    const levels = type === 'colosseum' ? 3 : 2;
-    const f = type === 'colosseum' ? 0.78 : 0.9; // (the arena's own ellipse: colosseumArt)
-    const cx = 0;
-    const cy = S * HALF_H;
-    const h = levels * 11;
-    const rx0 = S * 28 * f;
-    const ry0 = S * 14 * f;
-    for (let step = 0; step < 5; step++) {
-      const r = 0.87 - step * 0.065;
-      const n = Math.round((type === 'colosseum' ? 64 : 40) * r);
-      for (let j = 0; j < n; j++) {
-        const a = ((j + step * 0.5) / n) * Math.PI * 2;
-        const x = cx + Math.cos(a) * rx0 * r;
-        const y = cy - h + 1 + step * 2 + Math.sin(a) * ry0 * r;
-        // The sand floor (drawn over the ring in arenaArt) hides the inner front seats.
-        const fx = x / (rx0 * 0.5);
-        const fy = (y - 3 - (cy - 2)) / (ry0 * 0.5);
-        if (fx * fx + fy * fy >= 1) seats.push([x, y]);
-      }
-    }
-  }
-  seats.sort((a, b) => a[1] - b[1]);
-  crowdCache.set(key, seats);
-  return seats;
-}
-
-/**
- * Spectators filling a venue during a show; some jump up and cheer.
- * `excitement` 0..1 (gladiator fights get the crowd going more).
- */
-export function drawCrowd(ctx, ox, oy, k, type, S, t, seed, excitement = 0.4, turn = 0) {
-  const seats = crowdSeats(type, S, turn);
-  for (let i = 0; i < seats.length; i++) {
-    if (hash01(seed, i, 3) < 0.12) continue; // a few empty seats
-    const [lx, ly] = seats[i];
-    const cheer = hash01(seed, i, 4) < excitement ? Math.max(0, Math.sin(t * 7 + i * 1.3)) * 1.4 * k : 0;
-    const x = ox + lx * k;
-    const y = oy + ly * k - cheer;
-    ctx.fillStyle = CLOTHES[(i * 7 + seed) % CLOTHES.length];
-    ctx.fillRect(x - 1.1 * k, y - 2.2 * k, 2.2 * k, 1.8 * k); // shoulders
-    ctx.fillStyle = SKIN[(i + seed) % SKIN.length];
-    ctx.fillRect(x - 0.75 * k, y - 3.6 * k, 1.5 * k, 1.4 * k); // head
-  }
-}
-
-/** A small flickering fire (temple altar), base at (sx, sy) in device px. */
-export function drawAltarFlame(ctx, sx, sy, k, t, seed) {
-  for (let f = 0; f < 2; f++) {
-    const ph = t * 8 + seed + f * 2.4;
-    const h = (4.5 + Math.sin(ph) * 1.2 - f * 1.4) * k;
-    const x = sx + Math.sin(ph * 0.7) * 0.5 * k;
-    ctx.fillStyle = f ? 'rgba(255,225,120,0.95)' : 'rgba(255,120,30,0.9)';
-    const w = (f ? 1.1 : 1.9) * k;
-    ctx.beginPath();
-    ctx.moveTo(x - w, sy);
-    ctx.quadraticCurveTo(x - w * 0.8, sy - h * 0.6, x, sy - h);
-    ctx.quadraticCurveTo(x + w * 0.8, sy - h * 0.6, x + w, sy);
-    ctx.closePath();
-    ctx.fill();
-  }
 }
 
 /** Radius of the no-road sign's disc (art px, before scaling). */

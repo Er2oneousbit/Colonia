@@ -2,7 +2,7 @@
  * models/templum.js
  * ----------------------------------------------------------------------------
  * The grand temple of the 3D look (templum) on a 3 x 3 footprint (12 m),
- * from the record rather than the 2D sprite:
+ * from the record:
  *
  *   - Augustus's temple of Mars Ultor in his forum: of white Luna marble
  *     on a high podium, a deep porch of Corinthian columns across the

@@ -2,7 +2,7 @@
  * models/sacellum.js
  * ----------------------------------------------------------------------------
  * The mission post of the 3D look (Sacellum Pacis, a shrine of peace) on a
- * 2 x 2 footprint (8 m), from the record rather than the 2D sprite:
+ * 2 x 2 footprint (8 m), from the record:
  *
  *   - A sacellum was a small sacred place open to the sky, walled about,
  *     with an altar and often a little shrine (aedicula) for the god's

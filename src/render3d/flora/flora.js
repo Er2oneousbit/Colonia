@@ -8,7 +8,8 @@
  * What stands where comes from layout.js (the map's variant layer, the
  * tile's place, its distance to water, the province's climate). A tile
  * has trees while it is forest with no road or building on it, rocks while
- * it is rock with no building (as the 2D renderer draws their sprites).
+ * it is rock with no building;
+ * open grass left alone has the shrubs and stones of its kind of ground.
  *
  *   - Chunks of 16 x 16 tiles hold their tiles' plants and rocks. A change
  *     of the map (its revision) is looked for in its layers (terrain, roads,
@@ -29,7 +30,7 @@
  *     changed (or a chunk did), never otherwise: a still view costs nothing.
  *   - A new look (a month, a level of detail) is prepared behind the old
  *     one, a few kits a frame (`budget` ms), and swapped in whole once
- *     every base has it, as the sprites' looks are (renderer.js lookStep).
+ *     every base has it.
  *
  * The world is the view's tiles (x = u, z = v, y up, a tile a unit), as the
  * models' (models.js modelMatrix); the lab puts the slot in a group scaled
@@ -42,7 +43,8 @@ import { Terrain } from '../../world/map.js';
 import { toView } from '../../render/view.js';
 import { kitOf, disposeKit } from '../kit.js';
 import { SPECIES, lookOf, TREE_VARIANTS } from './species.js';
-import { treesOfTile, rocksOfTile } from './layout.js';
+import { treesOfTile, rocksOfTile, shrubsOfTile } from './layout.js';
+import { kindOf, KIND } from '../ground/groundMap.js';
 import { buildTree } from './treeModel.js';
 import { buildRock } from './rockModel.js';
 import { ImpostorAtlas, impostorGeometry, CAM_R, CAM_B, UPRIGHT } from './impostors.js';
@@ -70,12 +72,15 @@ export function floraLod(px) {
   return px >= FLORA_LOD0_PX ? 0 : px >= FLORA_LOD1_PX ? 1 : 2;
 }
 
-/** What tile i of `map` shows: 0 nothing, 1 trees, 2 rocks (as the 2D renderer draws their sprites). */
+/** What tile i of `map` shows: 0 nothing, 1 trees, 2 rocks, 3 garrigue, 4 open pasture. */
 export function tileFlora(map, i) {
   const t = map.terrain[i];
   if (map.building[i]) return 0;
   if (t === Terrain.TREES) return map.road[i] ? 0 : 1;
   if (t === Terrain.ROCK) return 2;
+  if (t === Terrain.GRASS && !map.road[i] && !map.rubble[i]) {
+    return kindOf(t, i % map.w, (i / map.w) | 0, map.waterDist[i]) === KIND.SCRUB ? 3 : 4;
+  }
   return 0;
 }
 
@@ -197,9 +202,9 @@ export class Flora {
             const b = this.baseOf(treeBase(p.sp, p.v), true, p.sp, p.v);
             ch.recs.push({ b, i, x: x + p.x, z: y + p.z, yaw: p.yaw, s: p.s });
           }
-        } else if (s === 2) {
-          for (const p of rocksOfTile(map, i, this.ctx)) {
-            const b = this.baseOf(rockBase(p.kind, p.v, this.ctx && this.ctx.desert), false, p.kind, p.v);
+        } else if (s >= 2) {
+          for (const p of s === 2 ? rocksOfTile(map, i, this.ctx) : shrubsOfTile(map, i, this.ctx, s === 3)) {
+            const b = p.sp ? this.baseOf(treeBase(p.sp, p.v), true, p.sp, p.v) : this.baseOf(rockBase(p.kind, p.v, this.ctx && this.ctx.desert), false, p.kind, p.v);
             ch.recs.push({ b, i, x: x + p.x, z: y + p.z, yaw: p.yaw, s: p.s });
           }
         }

@@ -32,7 +32,7 @@
  * (people/: tradeDockActors, fishYardActors, fishWharfActors), turned to
  * the side here and packed once a side and state.
  *
- * A hard frost (the sprites' deep snow) takes the foam from round the
+ * A hard frost (deep snow) takes the foam from round the
  * piles, as the fleet's do ('<type>:ice').
  * ----------------------------------------------------------------------------
  */
@@ -42,9 +42,9 @@ import { WARE_GOODS } from './wares.js';
 import { buildTradeDock, tradeDockActors, TRADE_DOCK } from './tradeDock.js';
 import { buildFishYard, buildFishHull, fishYardActors, fishHullStep, FISH_YARD } from './fishYard.js';
 import { buildFishWharf, fishWharfActors, basketCount, FISH_WHARF } from './fishWharf.js';
-import { SIDE_MATS, placeMats, cached, castOf, turnActors, waterSideOf, staffedState, overWater, lampsAt } from './fleet.js';
+import { SIDE_MATS, placeMats, cached, castOf, turnActors, waterSideOf, staffedState, lampsAt } from './fleet.js';
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3), as models.js reads it; the water's margins freeze. */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3), as models.js reads it; the water's margins freeze. */
 const frost = (place) => ((place && place.snow) || 0) >= 2;
 
 /** Units in a cart's load (the warehouse's load kit shows this many). */
@@ -101,7 +101,6 @@ const isGhost = (b) => b.id === null || b.id === undefined;
 
 export const WATERSIDE_MODELS = Object.freeze({
   dock: Object.freeze({
-    fits: overWater,
     warm: ['dock', 'warehouse:load:timber'],
     lamps: (b) => (b.efficiency > 0 ? DOCK_LAMPS[waterSideOf(b, null)] : []),
     variant(b, place, ctx) {
@@ -129,7 +128,6 @@ export const WATERSIDE_MODELS = Object.freeze({
     },
   }),
   shipyard: Object.freeze({
-    fits: overWater,
     warm: ['shipyard', 'shipyard:hull:4', 'warehouse:load:timber', 'sacra:smoke:thin'],
     lamps: (b) => (b.efficiency > 0 ? YARD_LAMPS[waterSideOf(b, null)] : []),
     variant(b, place, ctx) {
@@ -158,7 +156,6 @@ export const WATERSIDE_MODELS = Object.freeze({
     },
   }),
   wharf: Object.freeze({
-    fits: overWater,
     warm: ['wharf', 'vessel:catch', 'sacra:smoke:thin'],
     lamps: (b) => (b.efficiency > 0 ? WHARF_LAMPS[waterSideOf(b, null)] : []),
     variant(b, place, ctx) {

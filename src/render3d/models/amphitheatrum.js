@@ -2,7 +2,7 @@
  * models/amphitheatrum.js
  * ----------------------------------------------------------------------------
  * The amphitheatre of the 3D look on its 3 x 3 footprint (12 m), from the
- * record rather than the 2D sprite:
+ * record:
  *
  *   - Pompeii's amphitheatre, the oldest that stands (about 70 BC, built by
  *     the duoviri Quinctius Valgus and Porcius at their own cost "for the

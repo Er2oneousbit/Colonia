@@ -8,7 +8,7 @@
  * its last blow and of the last blow it took).
  *
  *   - The unit stands exactly where the sim puts it (interpolated between
- *     ticks as the sprite is), lifted onto a bridge's deck as the sprite is.
+ *     ticks ) and lifted onto a bridge's deck.
  *   - It faces the way it moves, or its foe while it stands to fight, turning
  *     smoothly: over the ground it covers walking, over game time standing,
  *     so at any game speed a turn looks the same and none happens paused.

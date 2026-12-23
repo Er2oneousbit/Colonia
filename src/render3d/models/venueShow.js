@@ -52,8 +52,8 @@ export function localDirToMap(b, dx, dz) {
 /**
  * A point of the Circus's track on the map: U tiles along its 15 from the
  * rounded end (the main section's outer edge), v across its 5, for the
- * hippodrome whose main section is `b` (as renderer.js raceSpot lays the
- * 2D race: the sections in the row sim/entities.js spanLayout makes).
+ * hippodrome whose main section is `b` (its sections in the row
+ * sim/entities.js spanLayout makes).
  */
 export function trackToMap(b, U, v) {
   const t = (b.turn || 0) & 3;

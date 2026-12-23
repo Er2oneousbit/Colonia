@@ -39,9 +39,6 @@ import { healthTip, healthColumn, riskWords } from '../src/ui/healthInfo.js';
 import { problemOf, PROBLEM_LEGEND, UNREST_COLOR } from '../src/ui/problems.js';
 import { SICK_COLOR } from '../src/data/disease.js';
 import { overlayByKey } from '../src/render/overlays.js';
-import { buildingKey } from '../src/render/renderer.js';
-import { buildingSpec } from '../src/render/buildingArt.js';
-import { recordingContext } from '../src/render/draw.js';
 import { cityTrouble, walkerSays, walkerDoing } from '../src/ui/walkerTalk.js';
 import { newGame, build, findFree } from './helpers.mjs';
 
@@ -428,22 +425,6 @@ test('Problems overlay: sick homes, then homes falling back, then homes in unres
   h1.house.mood = 5;
   h1.house.blocked = [];
   assert.equal(problemOf(c1, h1), null);
-});
-
-test('a sick home has a sprite of its own (before the snow suffix), drawn with its sign', () => {
-  const { game, x0, y } = street('sprite');
-  const b = home(game, x0 + 3, y + 1, { tier: 5, pop: 10 });
-  assert.equal(buildingKey(b, 2, 5), `b:house:1:2:5`);
-  b.house.sick = 4;
-  const key = buildingKey(b, 2, 5);
-  assert.equal(key, 'b:house:1:2:5:sick');
-  assert.ok(`${key}~n2`.endsWith('~n2'), 'the snow suffix still comes last');
-  b.house.pop = 0;
-  assert.equal(buildingKey(b, 2, 5), 'b:house:1:2:5', 'an empty home is not sick');
-  for (const [S, tier] of [[1, 5], [2, 11], [3, 16], [4, 20]]) {
-    const { ctx } = recordingContext();
-    buildingSpec('house', S, 1, tier, true, 0, true).draw(ctx);
-  }
 });
 
 test('citizens talk about disease; a physician sent to the sick says so', () => {

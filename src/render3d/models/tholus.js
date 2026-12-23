@@ -2,7 +2,7 @@
  * models/tholus.js
  * ----------------------------------------------------------------------------
  * The oracle of the 3D look (oraculum) on a 2 x 2 footprint (8 m), from the
- * record rather than the 2D sprite: a round shrine over a sacred spring.
+ * record: a round shrine over a sacred spring.
  *
  *   - The tholos: the round temple the Greeks built in their sanctuaries
  *     (the tholos of Athena Pronaia below Delphi, on three steps) and the

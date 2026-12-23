@@ -2,7 +2,7 @@
  * models/signa.js
  * ----------------------------------------------------------------------------
  * The statues of the 3D look, designed from the Roman statues themselves
- * and the bases that carried them, not from the 2D sprites:
+ * and the bases that carried them:
  *
  *   small (1 x 1)  a modest dedication on a patch of paving, one of three:
  *                  a herm of Liber (Bacchus), bearded and wreathed in ivy,

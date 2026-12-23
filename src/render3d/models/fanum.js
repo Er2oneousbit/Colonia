@@ -2,7 +2,7 @@
  * models/fanum.js
  * ----------------------------------------------------------------------------
  * The Great Sanctuary (fanum) of the 3D look on its 5 x 5 footprint (20 m),
- * one design for the five gods, from the record rather than the 2D sprite:
+ * one design for the five gods, from the record:
  * the terraced hillside sanctuaries of the late Republic.
  *
  *   - Fortuna Primigenia at Praeneste: terraces stacked up the hill, faced

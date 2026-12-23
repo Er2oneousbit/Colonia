@@ -1,7 +1,7 @@
 /**
  * aqueducts/aqueductGame.js
  * ----------------------------------------------------------------------------
- * The aqueducts and reservoirs in the game's WebGL renderer: how
+ * The aqueducts and reservoirs in the game: how
  * render/renderer.js hands an aqueduct tile or a dragged aqueduct's ghost
  * to the model pass (modelPass.js) as a stand-in building, as the town
  * walls are (walls/wallGame.js), and which inlets and intakes a reservoir
@@ -83,7 +83,7 @@ export function aqueductLookOfGame(game) {
   return aqueductLookOf(game ? lookOfGame(game) : 'polygonal');
 }
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3). */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3). */
 const frost = (snow) => (snow || 0) >= 2;
 
 /**

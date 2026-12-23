@@ -22,10 +22,7 @@
  * ----------------------------------------------------------------------------
  */
 
-import { CONFIG, HALF_W, HALF_H } from '../config.js';
-import { recordingContext, hash01 } from './draw.js';
-import { buildingSpec, templeAltar, SAME_EVERY_WAY } from './buildingArt.js';
-import { turnUV } from './turn.js';
+import { CONFIG } from '../config.js';
 import { makeCanvas } from './sprites.js';
 
 /** One day and night: 5 minutes of game time at 1x speed. */
@@ -94,79 +91,6 @@ export function skyAt(t) {
 export const NOON = Object.freeze(skyAt(0.3));
 
 // ---------------------------------------------------------------------------
-// Which buildings light up, and where
-// ---------------------------------------------------------------------------
-
-/** Kinds that stay dark at night (their workers go home). */
-const DARK_KINDS = new Set(['farm', 'raw', 'workshop', 'granary', 'warehouse', 'decor', 'well', 'fountain', 'reservoir']);
-
-/**
- * Torches and lanterns [u, v, z] (footprint tiles, height px) by building
- * type. Functions get the footprint size S.
- */
-const TORCHES = {
-  // the altar's fire at the front right, torches either side of the steps
-  temple: (S) => [[...templeAltar(S), 6], [0.4, S - 0.12, 10], [S - 0.4, S - 0.12, 10]],
-  oracle: (S) => [[S / 2, S / 2, 8]],
-  forum: (S) => [[0.3, S - 0.2, 12], [S - 0.2, 0.3, 12], [1.35, 1.3, 8]],
-  senate: (S) => [[S * 0.3, S - 0.3, 8], [S * 0.7, S - 0.3, 8]], // the lampstands in the porch
-  theater: (S) => [[0.35, S - 0.2, 14], [S - 0.35, S - 0.2, 14]],
-  amphitheater: (S) => [[S / 2, S - 0.05, 24], [S - 0.05, S / 2, 24], [S * 0.15, S * 0.85, 22]],
-  colosseum: (S) => [[S / 2, S - 0.05, 33], [S - 0.05, S / 2, 33], [S * 0.12, S * 0.88, 31], [S * 0.88, S * 0.12, 31]],
-  prefecture: () => [[0.62, 0.8, 8]],
-  barracks: (S) => [[S * 0.4, 1.2, 12], [S * 0.6, 1.2, 12]],
-  fort: (S) => [[S / 2 - 0.36, S - 0.12, 15], [S / 2 + 0.36, S - 0.12, 15], [S - 0.24, S - 0.24, 13]], // the gate tower's deck and a corner platform
-  tower: (S) => [[S / 2, S / 2, 50]],
-  dock: (S) => [[S * 0.2, S * 0.2, 12], [S * 0.8, S * 0.8, 12]],
-  market: (S) => [[S / 2, S / 2, 12]],
-  gladiator_school: (S) => [[S * 0.5, S - 0.1, 10]],
-};
-
-function torchesFor(type, S, state) {
-  if (type === 'house') return state === 1 && S === 1 ? [[0.3, 0.8, 2]] : []; // tents: the campfire
-  const fn = TORCHES[type] || (type.startsWith('temple_') ? TORCHES.temple : type.startsWith('fort_') ? TORCHES.fort : null);
-  return fn ? fn(S) : [];
-}
-
-/** Local point P(u, v, z) (same projection as draw.js). */
-const lp = (u, v, z = 0) => [(u - v) * HALF_W, (u + v) * HALF_H - z];
-
-const lightCache = new Map(); // sprite key -> { windows, doors, torches, cx, cy }
-
-/**
- * Where a building's lights are, in local world px from its footprint's top
- * corner. Cached per sprite key (type, size, variant, art state).
- */
-export function lightsOf(key, type, S, variant, state, turn = 0) {
-  if (SAME_EVERY_WAY.has(type)) turn = 0; // (drawn as written at every turn: its torches stay put too)
-  let info = lightCache.get(key);
-  if (info) return info;
-  const { ctx, lights } = recordingContext();
-  try {
-    buildingSpec(type, S, variant, state, false, 0, false, turn).draw(ctx);
-  } catch {
-    // Art that cannot be recorded simply has no windows at night.
-  }
-  const windows = [];
-  const doors = [];
-  for (const l of lights) (l.kind === 'door' ? doors : windows).push([l.x, l.y, Math.max(1.6, Math.min(l.w, l.h) * 0.8)]);
-  const [cx, cy] = lp(S / 2, S / 2, 8);
-  info = { windows, doors, torches: torchesFor(type, S, state).map(([u, v, z]) => lp(...turnUV(u, v, S, turn), z)), cx, cy };
-  if (lightCache.size > 2000) lightCache.clear();
-  lightCache.set(key, info);
-  return info;
-}
-
-/** Is this building lit at night (at this lamp level)? Homes switch on one by one. */
-export function isLit(b, lamps) {
-  if (b.house) return b.house.pop > 0 && lamps > 0.1 + hash01(b.id, 7) * 0.5;
-  const kind = b.def.kind;
-  if (DARK_KINDS.has(kind)) return false;
-  if (b.def.workers && !(b.efficiency > 0)) return false; // closed: no staff
-  return lamps > 0.05 + hash01(b.id, 7) * 0.2;
-}
-
-// ---------------------------------------------------------------------------
 // Drawing
 // ---------------------------------------------------------------------------
 
@@ -186,13 +110,12 @@ function makeGlow(size, rgb, core = 0.15) {
 }
 
 /**
- * Collects this frame's lights (screen device px) and composites them.
- * Queue with pool()/glow() between begin() and apply().
+ * Collects this frame's lights (screen device px), queued with pool() and
+ * glow() after begin(); the back end lays them over the scene
+ * (render3d/postPass.js).
  */
 export class NightLights {
   constructor() {
-    this.map = null; // light map canvas (half resolution)
-    this.mctx = null;
     this.sprites = null; // glow sprites, made on first use (needs a DOM)
     this.pools = []; // [x, y, rx, ry, alpha, fire]
     this.glows = []; // [x, y, r, alpha, fire]
@@ -228,49 +151,5 @@ export class NightLights {
       fireGlow: makeGlow(32, '255,150,60', 0.12),
     };
     return this.sprites;
-  }
-
-  /**
-   * Darken the scene by the sky tint, let the queued pools of light through,
-   * then add the glows. `W`, `H` are the canvas size in device px.
-   */
-  apply(ctx, W, H, sky) {
-    const spr = this.ensureSprites();
-    const mw = Math.max(1, Math.ceil(W / 2));
-    const mh = Math.max(1, Math.ceil(H / 2));
-    if (!this.map || this.map.width !== mw || this.map.height !== mh) {
-      this.map = makeCanvas(mw, mh);
-      this.mctx = this.map.getContext('2d');
-    }
-    const m = this.mctx;
-    m.globalCompositeOperation = 'source-over';
-    m.globalAlpha = 1;
-    m.fillStyle = `rgb(${sky.tint[0]},${sky.tint[1]},${sky.tint[2]})`;
-    m.fillRect(0, 0, mw, mh);
-    if (this.nPools) {
-      m.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < this.nPools; i++) {
-        const [x, y, rx, ry, a, fire] = this.pools[i];
-        if (a <= 0.01) continue;
-        m.globalAlpha = Math.min(1, a);
-        m.drawImage(fire ? spr.firePool : spr.pool, (x - rx) / 2, (y - ry) / 2, rx, ry);
-      }
-      m.globalCompositeOperation = 'source-over';
-      m.globalAlpha = 1;
-    }
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.drawImage(this.map, 0, 0, mw, mh, 0, 0, mw * 2, mh * 2);
-    if (this.nGlows) {
-      ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < this.nGlows; i++) {
-        const [x, y, r, a, fire] = this.glows[i];
-        if (a <= 0.01) continue;
-        ctx.globalAlpha = Math.min(1, a);
-        ctx.drawImage(fire ? spr.fireGlow : spr.glow, x - r, y - r, r * 2, r * 2);
-      }
-    }
-    ctx.restore();
   }
 }

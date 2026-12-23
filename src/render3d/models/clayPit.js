@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * The clay pit (Cretifodina) of the 3D look, on a 2 x 2 footprint (8 m),
  * from what is known of how the Romans dug and prepared clay for bricks,
- * tiles and pots, not from the 2D sprite:
+ * tiles and pots:
  *
  *   - Vitruvius (II.3) on bricks: the clay must be white and chalky, or red
  *     and gravelly, dug in spring or autumn and left to weather a season

@@ -2,8 +2,8 @@
  * main.js - Colonia entry point
  * ----------------------------------------------------------------------------
  * Colonia: an original browser city builder in the spirit of the classic
- * Roman city-building games. Plain JavaScript on Canvas 2D, plus three.js for the
- * optional WebGL renderer (the only dependency; the build bundles it).
+ * Roman city-building games. Plain JavaScript, drawn with WebGL through three.js
+ * (the only dependency; the build bundles it).
  *
  * Boot sequence:
  *   1. parse URL flags (?debug=1 etc., see core/debug.js)

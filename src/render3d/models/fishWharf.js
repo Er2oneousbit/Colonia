@@ -2,8 +2,7 @@
  * models/fishWharf.js
  * ----------------------------------------------------------------------------
  * The Piscatoria (the Fishing Wharf) in the 3D look: designed from the
- * fishermen's landings of the ancient shores that are known, not from the
- * 2D sprite:
+ * fishermen's landings of the ancient shores that are known:
  *
  *   - A landing stage of driven piles and planks where the boats lie
  *     alongside to unload, as at the small harbours of Ostia, Cosa and the

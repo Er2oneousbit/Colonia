@@ -2,7 +2,7 @@
  * models/arena.js
  * ----------------------------------------------------------------------------
  * The Great Arena of the 3D look on its 5 x 5 footprint (20 m): the earliest
- * kind of stone amphitheatre, from the record rather than the 2D sprite.
+ * kind of stone amphitheatre, from the record.
  * The game is set about 300 BC, when Rome's shows were held in timber stands
  * in the Forum; the first amphitheatre of stone, Pompeii's (about 70 BC, the
  * oldest that stands), was itself still of the Republic and still, in

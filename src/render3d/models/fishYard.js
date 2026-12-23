@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * The Fabrica Navalis (the Shipyard, which builds the fishing boats) in the
  * 3D look: designed from the small boatyards of the ancient shores that
- * are known, not from the 2D sprite:
+ * are known:
  *
  *   - Boatbuilding as the wrecks and the texts show it: shell first, the
  *     keel laid on blocks with the stem and sternpost raised and braced,

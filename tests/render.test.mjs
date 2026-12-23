@@ -16,13 +16,8 @@
  *   - weather: snow only in winter and nothing but snow in winter, spring is
  *     the rainy season, a new season draws new weather, levels ease, and a
  *     storm throws lightning with thunder
- *   - edge blending: a tile learns which stronger ground borders it
  *   - water hints: which water is tinted under which tool
- *   - art: aqueduct joins (reservoirs, road bridges), every temple, statue
- *     and mine draws; each god's temple has a look of its own
- *   - carts: what a cart holds by who sent it, the load as 1 to 4 items,
- *     cargo art for every good (horses led instead), a cheap draw, both
- *     facings mirrored
+ *   - carts: what a cart holds by who sent it, the load as 1 to 4 items
  * ----------------------------------------------------------------------------
  */
 
@@ -32,21 +27,16 @@ import assert from 'node:assert/strict';
 import { CONFIG, HALF_W, HALF_H } from '../src/config.js';
 import { Camera, worldOf } from '../src/render/camera.js';
 import { SpriteCache } from '../src/render/sprites.js';
-import { flatSprite, modelCoverH, modelCoverKey, modelCoverSpec } from '../src/render/coverArt.js';
 import { skyAt, dayTime, DAY_TICKS } from '../src/render/lighting.js';
 import { seasonOf, seasonPalette, seasonalKind, Weather, WEATHER, SEASON_NAMES, MONTH_LOOK, SNOW_LEVELS, coverLevelOf, FLAKE_COLOR } from '../src/render/weather.js';
-import { groundColor } from '../src/render/terrainArt.js';
 import { GameTime } from '../src/sim/time.js';
-import { blendCode, mapGateOffset, lookStep, waterHintLayers, waterHintOf, meadowHintLayer, aqueductMaskAt, altarFlameOffset } from '../src/render/renderer.js';
-import { aqueductSpec } from '../src/render/terrainArt.js';
-import { buildingSpec, TEMPLE_LOOKS, templeAltar } from '../src/render/buildingArt.js';
-import { recordingContext } from '../src/render/draw.js';
+import { mapGateOffset, waterHintLayers, waterHintOf, meadowHintLayer } from '../src/render/renderer.js';
+import { paintContext } from './paintContext.mjs';
 import { GODS, GOD_KEYS } from '../src/data/gods.js';
 import { GOODS, GOOD_KEYS } from '../src/data/goods.js';
 import { BUILDINGS } from '../src/data/buildings.js';
-import { CARGO_ART, CARGO_STEPS, LED_GOODS, cargoArtOf, cargoLevel, cartCapacity, isWagon, horsesLed, drawCargo } from '../src/render/cargoArt.js';
+import { CARGO_STEPS, cargoLevel, cartCapacity, isWagon, horsesLed } from '../src/render3d/walkers/cargo.js';
 import { WAREHOUSE_GET_LOAD, GRANARY_GET_LOAD } from '../src/sim/storageOrders.js';
-import { drawWalker } from '../src/render/walkerArt.js';
 import { generateMap } from '../src/world/mapgen.js';
 import { GameMap, Terrain, WaterBits } from '../src/world/map.js';
 
@@ -163,88 +153,33 @@ test('camera: setting zoomIndex directly jumps (saves, test views)', () => {
   assert.equal(cam.zoom, CONFIG.ZOOM_LEVELS[4]);
 });
 
-test('camera: Classic keeps its five zoom levels, WebGL has closer ones', () => {
+test('camera: the wheel reaches every zoom level and stops at the ends', () => {
   const cam = makeCamera(false);
-  assert.deepEqual(CONFIG.ZOOM_LEVELS, [0.5, 0.75, 1, 1.5, 2], 'Classic exactly as it was');
-  assert.deepEqual(CONFIG.ZOOM_LEVELS_3D.slice(0, CONFIG.ZOOM_LEVELS.length), CONFIG.ZOOM_LEVELS, 'an index means the same zoom under both');
-  assert.ok(CONFIG.ZOOM_LEVELS_3D.at(-1) >= 4, 'WebGL zooms in to 4x at least');
-  assert.equal(cam.levels, CONFIG.ZOOM_LEVELS, "a camera starts with Classic's");
-  while (cam.zoomStep(1)) { /* in as far as it goes */ }
-  assert.equal(cam.zoom, 2, 'Classic stops at 2x');
-  cam.setLevels(CONFIG.ZOOM_LEVELS_3D);
-  assert.equal(cam.zoom, 2, 'taking the closer levels changes nothing on screen');
-  const seen = [];
+  while (cam.zoomStep(-1)) { /* out as far as it goes */ }
+  const seen = [cam.zoom];
   while (cam.zoomStep(1)) seen.push(cam.zoom);
-  assert.deepEqual(seen, CONFIG.ZOOM_LEVELS_3D.slice(CONFIG.ZOOM_LEVELS.length), 'the wheel or + reaches every closer level');
-  assert.equal(cam.zoomStep(1), false, 'and stops at the closest');
+  assert.deepEqual(seen, CONFIG.ZOOM_LEVELS);
+  assert.ok(seen.at(-1) >= 4, 'close enough to see the models');
   cam.zoomIndex = 99;
-  assert.equal(cam.zoom, CONFIG.ZOOM_LEVELS_3D.at(-1), 'an index past the end is the closest');
-});
-
-test("camera: back to Classic from a closer WebGL zoom takes Classic's closest, the middle kept", () => {
-  const cam = makeCamera();
-  cam.setLevels(CONFIG.ZOOM_LEVELS_3D);
-  cam.zoomIndex = 6; // 4x
-  cam.centerOnTile(20, 30);
-  const c = cam.center();
-  cam.setLevels(CONFIG.ZOOM_LEVELS);
-  assert.equal(cam.zoomIndex, CONFIG.ZOOM_LEVELS.length - 1);
-  assert.equal(cam.zoom, 2);
-  assert.equal(cam.moving, false, 'at once, no ease from a level Classic does not have');
-  const c2 = cam.center();
-  near(c2.x, c.x, 1e-6, 'center x');
-  near(c2.y, c.y, 1e-6, 'center y');
-  // A level both have is kept as it is, an ease in progress too.
-  cam.setLevels(CONFIG.ZOOM_LEVELS_3D);
-  cam.zoomStep(-1);
-  cam.update(1 / 60);
-  const z = cam.zoom;
-  cam.setLevels(CONFIG.ZOOM_LEVELS);
-  assert.equal(cam.zoom, z);
-  assert.equal(cam.targetZoom, 1.5);
-});
-
-test('camera: a save made at 4x under WebGL opens in Classic at 2x on the same spot', () => {
-  const webgl = makeCamera(false);
-  webgl.setLevels(CONFIG.ZOOM_LEVELS_3D);
-  webgl.zoomIndex = 6;
-  webgl.centerOnTile(40, 12);
-  const at = webgl.center();
-  const state = JSON.parse(JSON.stringify(webgl.serialize()));
-  assert.equal(state.zoomIndex, 6, 'the save keeps the closer level');
-  const classic = makeCamera(false);
-  classic.restore(state);
-  assert.equal(classic.zoom, 2, "Classic's closest");
-  near(classic.center().x, at.x, 1e-6, 'center x');
-  near(classic.center().y, at.y, 1e-6, 'center y');
-  const again = makeCamera(false);
-  again.setLevels(CONFIG.ZOOM_LEVELS_3D);
-  again.restore(state);
+  assert.equal(cam.zoom, CONFIG.ZOOM_LEVELS.at(-1), 'an index past the end is the closest');
+  // A save keeps the level's index: the old five stay where they were.
+  assert.deepEqual(CONFIG.ZOOM_LEVELS.slice(0, 5), [0.5, 0.75, 1, 1.5, 2]);
   // A save with no usable corner (null, as a NaN is written to JSON) keeps the camera's own.
   const blank = makeCamera(false);
   const keep = { x: blank.x, y: blank.y };
-  blank.restore({ ...state, x: null, y: null });
-  assert.equal(blank.zoom, 2);
-  assert.deepEqual({ x: blank.x, y: blank.y }, keep, 'no centre worked out from a missing corner');
-  assert.equal(again.zoom, 4, 'WebGL opens it at 4x');
-  assert.equal(again.x, state.x);
-  assert.equal(again.y, state.y);
+  blank.restore({ x: null, y: null, zoomIndex: 6 });
+  assert.equal(blank.zoom, CONFIG.ZOOM_LEVELS[6]);
+  assert.deepEqual({ x: blank.x, y: blank.y }, keep);
 });
 
-test('camera: sprites are drawn at most at SPRITE_SCALE_MAX, never capped under Classic', () => {
+test('camera: sprites are drawn at most at SPRITE_SCALE_MAX', () => {
   for (const dpr of [1, 1.5, 2]) {
     const cam = makeCamera(false);
     cam.resize(800, 600, dpr);
     for (let i = 0; i < CONFIG.ZOOM_LEVELS.length; i++) {
       cam.zoomIndex = i;
-      assert.equal(cam.spriteScale, cam.targetZoom * cam.dpr, `Classic zoom ${cam.targetZoom} at ${dpr}`);
+      assert.equal(cam.spriteScale, Math.min(cam.targetZoom * cam.dpr, CONFIG.SPRITE_SCALE_MAX), `zoom ${cam.targetZoom} at ${dpr}`);
     }
-    cam.setLevels(CONFIG.ZOOM_LEVELS_3D);
-    for (let i = 0; i < CONFIG.ZOOM_LEVELS_3D.length; i++) {
-      cam.zoomIndex = i;
-      assert.equal(cam.spriteScale, Math.min(cam.targetZoom * cam.dpr, CONFIG.SPRITE_SCALE_MAX), `WebGL zoom ${cam.targetZoom} at ${dpr}`);
-    }
-    assert.ok(cam.spriteScale <= CONFIG.SPRITE_SCALE_MAX);
   }
 });
 
@@ -338,31 +273,18 @@ test('seasons: months map to seasons, palettes shift month by month', () => {
     ['Winter', 'Winter', 'Spring', 'Spring', 'Spring', 'Summer', 'Summer', 'Summer', 'Fall', 'Fall', 'Fall', 'Winter']);
   const t = new GameTime();
   assert.equal(t.season(), 'winter', 'a new game starts in mid-winter (Ianuarius)');
-  const keys = new Set();
-  for (let m = 0; m < 12; m++) keys.add(seasonPalette(m).grass);
-  assert.equal(keys.size, 9, 'the three winter months and Iunius/Iulius share a look; the rest each have their own');
   assert.equal(seasonPalette(null).key, 's', 'seasons off: one fixed look');
-  assert.equal(seasonPalette(null).grass, seasonPalette(6).grass, 'the fixed look is summer');
-  assert.ok(seasonPalette(0).bare > 0.3, 'many winter trees are bare');
-  assert.equal(seasonPalette(6).bare, 0, 'no bare trees in summer');
-  assert.ok(seasonPalette(3).blossom > 0.3, 'spring blossoms');
+  assert.equal(seasonPalette(null).season, 'summer');
 });
 
 test('seasons: every month it can snow in looks fully wintry', () => {
-  const winter = seasonPalette(0);
   for (let m = 0; m < 12; m++) {
-    const p = seasonPalette(m);
-    if (seasonOf(m) === 'winter') {
-      assert.equal(MONTH_LOOK[m], 0, `month ${m} is pure winter`);
-      assert.equal(p.key, winter.key, `month ${m} shares the winter sprites`);
-      assert.deepEqual(p.leaves, winter.leaves, `month ${m}: no autumn leaves left`);
-    } else {
-      assert.notEqual(p.key, winter.key, `month ${m} is not winter`);
-    }
+    if (seasonOf(m) === 'winter') assert.equal(MONTH_LOOK[m], 0, `month ${m} is pure winter`);
+    else assert.notEqual(MONTH_LOOK[m], 0, `month ${m} is not winter`);
   }
   // The shoulder months blend: early spring and late autumn are part winter.
-  assert.ok(seasonPalette(2).bare > 0 && seasonPalette(2).bare < winter.bare, 'Martius: a few trees still bare');
-  assert.ok(seasonPalette(10).bare > seasonPalette(9).bare && seasonPalette(10).bare < winter.bare, 'November: leaves falling');
+  assert.ok(MONTH_LOOK[2] > 0 && MONTH_LOOK[2] < 1, 'Martius');
+  assert.ok(MONTH_LOOK[10] > 3 && MONTH_LOOK[10] < 4, 'November');
 });
 
 test('seasons: snow cover is part of the palette (and never with seasons off)', () => {
@@ -374,15 +296,11 @@ test('seasons: snow cover is part of the palette (and never with seasons off)', 
     assert.equal(p.snowLevel, l);
     assert.ok(p.snow > last, 'deeper snow is whiter');
     last = p.snow;
-    assert.equal(p.grass, seasonPalette(0).grass, 'the season colors are the same under the snow');
   }
   assert.equal(keys.size, SNOW_LEVELS + 1, 'each snow level has its own sprites');
   assert.equal(seasonPalette(0, 0).key, seasonPalette(0).key, 'no snow: the plain winter key');
   assert.equal(seasonPalette(null, 3).key, 's', 'seasons off: never any snow');
   assert.equal(seasonPalette(null, 3).snow, 0);
-  const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) & 255) + ((n >> 8) & 255) + (n & 255); };
-  assert.ok(lum(groundColor(Terrain.GRASS, seasonPalette(0, 3))) > lum(groundColor(Terrain.GRASS, seasonPalette(0))) + 200, 'deep snow whitens the grass');
-  assert.equal(groundColor(Terrain.WATER, seasonPalette(0, 3)), groundColor(Terrain.WATER, seasonPalette(0)), 'water stays water');
 });
 
 // --- weather ---------------------------------------------------------------
@@ -552,70 +470,6 @@ test('weather: snow settles over a few days and melts after, faster in spring an
   assert.equal(w.coverLevel, 0);
 });
 
-test('sprite keys: dropping one look or snow level never drops another', () => {
-  // The renderer forgets an old look with key.endsWith(suffix): ground and
-  // tree keys end in ~{palette key} (p0, p0n2, p10...), building and rock keys
-  // in ~n{level} (or nothing without snow).
-  const looks = new Set();
-  for (let m = 0; m < 12; m++) for (let l = 0; l <= SNOW_LEVELS; l++) looks.add(seasonPalette(m, l).key);
-  looks.add(seasonPalette(null).key);
-  const ground = [...looks].map((k) => `g1.3.12~${k}`);
-  const snowSuffixes = ['', ...Array.from({ length: SNOW_LEVELS }, (_, i) => `~n${i + 1}`)];
-  const builds = snowSuffixes.map((sfx) => `b:house:1:0:3${sfx}`);
-  const all = [...ground, ...builds, 'k2', 'k2~n1'];
-  for (const k of looks) {
-    const hit = all.filter((key) => key.endsWith(`~${k}`));
-    assert.deepEqual(hit, [`g1.3.12~${k}`], `dropping look ${k}`);
-  }
-  for (const sfx of snowSuffixes.slice(1)) {
-    const hit = all.filter((key) => key.endsWith(sfx));
-    assert.ok(hit.every((key) => key.startsWith('b:') || key.startsWith('k')), `dropping ${sfx} keeps ground and trees`);
-    assert.ok(hit.length >= 1);
-  }
-});
-
-test('look changes: overlapping changes keep the complete old look as the stand-in', () => {
-  // A single change: p0 is drawn while p0n1 is prepared.
-  assert.deepEqual(lookStep('p0', null, 'p0n1'), { prev: 'p0', drop: [] });
-  // Snow deepens again before p0n1 is ready: drop the half-made p0n1, keep p0.
-  assert.deepEqual(lookStep('p0n1', 'p0', 'p0n2'), { prev: 'p0', drop: ['p0n1'] });
-  // It flips back to the complete look: the change simply ends.
-  assert.deepEqual(lookStep('p0n1', 'p0', 'p0'), { prev: null, drop: ['p0n1'] });
-  // Snow levels start from '' (no snow): that is a change in progress too.
-  assert.deepEqual(lookStep('~n1', '', '~n2'), { prev: '', drop: ['~n1'] });
-  assert.deepEqual(lookStep('', null, '~n1'), { prev: '', drop: [] });
-  // A new or loaded game switches at once and forgets any stand-in.
-  assert.deepEqual(lookStep('p40', null, 'p0', true), { prev: null, drop: ['p40'] });
-  assert.deepEqual(lookStep('p40n1', 'p40', 'p0', true), { prev: null, drop: ['p40', 'p40n1'] });
-});
-
-test('sprite cache: a new look is prepared behind the old one, then swapped whole', () => {
-  const had = globalThis.OffscreenCanvas;
-  globalThis.OffscreenCanvas = FakeCanvas;
-  try {
-    const cache = new SpriteCache();
-    const spec = () => ({ w: 10, h: 10, ax: 5, ay: 5, draw() {} });
-    cache.beginFrame(1);
-    const old = cache.get('g1~p0', spec);
-    cache.beginFrame(1, 0);
-    cache.spentMs = 1; // budget used up
-    assert.equal(cache.get('g1~p0n1', spec, 'g1~p0'), old, 'the old look is drawn');
-    assert.equal(cache.pending, 1, 'the new sprite is still missing');
-    assert.ok(!cache.current.has('g1~p0n1'));
-    assert.notEqual(cache.get('g2~p0n1', spec, 'g2~p0'), undefined, 'no old art: drawn anyway');
-    cache.beginFrame(1); // a frame with time
-    assert.equal(cache.get('g1~p0n1', spec, 'g1~p0'), old, 'still the old look while the change runs');
-    assert.ok(cache.current.has('g1~p0n1'), 'but the new sprite is prepared');
-    assert.equal(cache.pending, 0, 'nothing missing: the renderer may swap');
-    cache.beginFrame(1);
-    const next = cache.get('g1~p0n1', spec); // after the swap (no fallback)
-    assert.notEqual(next, old);
-    assert.equal(cache.get('g1~p0n1', spec), next, 'cached');
-  } finally {
-    globalThis.OffscreenCanvas = had;
-  }
-});
-
 // --- map gates ---------------------------------------------------------------
 
 test('map gates: the entrance and exit pillars stand across the Imperial road', () => {
@@ -668,36 +522,6 @@ test('map gates: the road direction survives a save', () => {
 
 // --- edge blending ----------------------------------------------------------
 
-test('blend: a sand tile next to grass gets a grass fringe on that edge', () => {
-  const map = new GameMap(16, 16);
-  map.terrain.fill(Terrain.SAND);
-  map.terrain[map.idx(5, 4)] = Terrain.GRASS; // north of (5, 5)
-  const code = blendCode(map, 5, 5);
-  assert.equal(code >> 8, Terrain.GRASS);
-  assert.equal((code >> 4) & 15, 1, 'north edge');
-  assert.equal(code & 15, 0, 'no corners');
-  // The grass tile itself is stronger: nothing blends onto it.
-  assert.equal(blendCode(map, 5, 4), 0);
-  // Only a diagonal neighbour: a corner blob (north-east).
-  const c2 = blendCode(map, 4, 5);
-  assert.equal((c2 >> 4) & 15, 0);
-  assert.equal(c2 & 15, 1, 'NE corner');
-  // Water never blends.
-  map.terrain[map.idx(9, 9)] = Terrain.WATER;
-  map.terrain[map.idx(9, 8)] = Terrain.GRASS;
-  assert.equal(blendCode(map, 9, 9), 0);
-});
-
-test('blend: a corner is skipped when an edge next to it already blends', () => {
-  const map = new GameMap(16, 16);
-  map.terrain.fill(Terrain.MEADOW);
-  map.terrain[map.idx(5, 4)] = Terrain.GRASS; // N
-  map.terrain[map.idx(6, 4)] = Terrain.GRASS; // NE (touches the N edge's end)
-  const code = blendCode(map, 5, 5);
-  assert.equal((code >> 4) & 15, 1);
-  assert.equal(code & 15, 0);
-});
-
 test('water hints: housing shows well and fountain water, piped-water buildings the reservoir area', () => {
   const house = waterHintLayers('house');
   assert.deepEqual(house.map((l) => l.key), ['well', 'fountain'], 'weakest first');
@@ -737,7 +561,7 @@ test('falling snow: a flake per 4,000 px of screen at full snow, a little see-th
   const w = new Weather(seeded(5));
   w.snow = 1;
   w.rain = 0;
-  const { ctx } = recordingContext();
+  const ctx = paintContext();
   for (let f = 0; f < 30; f++) w.draw(ctx, 1000, 800, 1, 0.016, 0); // the flakes grow in over a few frames
   assert.equal(w.flakes.length, 200);
   // 0.8 still hid the city behind the snow (playtest): half see-through.
@@ -755,109 +579,6 @@ test('meadow hint: every farm placed on meadow shows the meadow while in hand, c
   const alpha = (rgba) => Number(rgba.match(/,\s*([\d.]+)\)$/)[1]);
   assert.ok(alpha(st.edge) >= 0.9 && st.width >= 2, JSON.stringify(st));
 });
-
-test('aqueducts: a reservoir beside one is marked, so the channel steps down to its rim', () => {
-  const map = new GameMap(16, 16);
-  const buildings = new Map([[7, { def: { kind: 'reservoir' } }], [8, { def: { kind: 'house' } }]]);
-  map.aqueduct[map.idx(3, 3)] = 2;
-  map.aqueduct[map.idx(2, 3)] = 2; // W: another aqueduct
-  map.building[map.idx(4, 3)] = 7; // E: a reservoir
-  map.building[map.idx(3, 4)] = 8; // S: a house (no connection)
-  const mask = aqueductMaskAt(map, buildings, 3, 3);
-  assert.equal(mask & 15, 2 | 8, 'connected east and west');
-  assert.equal(mask >> 4, 2, 'the east one is a reservoir');
-});
-
-test('art: every aqueduct piece, every temple (small and large), statue and mine, the Military Academy and the Portus draw without error', () => {
-  const draw = (spec) => { const { ctx } = recordingContext(); spec.draw(ctx); };
-  for (let mask = 0; mask < 256; mask++) {
-    if ((mask >> 4) & ~(mask & 15)) continue; // a reservoir bit is always also a connection
-    for (const filled of [false, true]) for (const road of [false, true]) draw(aqueductSpec(mask, filled, road));
-  }
-  for (const g of Object.keys(TEMPLE_LOOKS)) draw(buildingSpec(`temple_${g}`, 2, 0, 0));
-  for (const g of Object.keys(TEMPLE_LOOKS)) draw(buildingSpec(`temple_large_${g}`, 3, 0, 0));
-  draw(buildingSpec('military_academy', 3, 0, 0));
-  for (let side = 0; side < 4; side++) draw(buildingSpec('portus', 3, 0, side)); // (each edge to the water)
-  for (const [k, S] of [['statue_small', 1], ['statue_medium', 2], ['statue_large', 3], ['iron_mine', 2], ['marble_quarry', 2]]) draw(buildingSpec(k, S, 0, 0));
-});
-
-test('art: a temple\'s live altar flame burns on its altar, not over the god\'s piece', () => {
-  for (const S of [2, 3]) {
-    const [u, v] = templeAltar(S);
-    const [fx, fy] = altarFlameOffset(S);
-    assert.equal(fx, (u - v) * HALF_W, `size ${S}: over the altar`);
-    assert.equal(fy, (u + v) * HALF_H - 5, `size ${S}: its fire, 5 px up`);
-    // The god's piece stands at the front left, (0.24, S - 0.1): the flame
-    // used to burn there.
-    const pieceX = (0.24 - (S - 0.1)) * HALF_W;
-    assert.ok(Math.abs(fx - pieceX) > HALF_W, `size ${S}: well clear of the piece (${fx} vs ${pieceX})`);
-  }
-});
-
-test('art: a large temple wears its own god\'s colors, as the small one does, and is taller', () => {
-  /** Every fillStyle a drawing sets. */
-  const fills = (spec) => {
-    const seen = new Set();
-    const { ctx } = recordingContext();
-    const proxy = new Proxy(ctx, {
-      set: (t, k, v) => { if (k === 'fillStyle') seen.add(v); t[k] = v; return true; },
-      get: (t, k) => (typeof t[k] === 'function' ? t[k].bind(t) : t[k]),
-    });
-    spec.draw(proxy);
-    return seen;
-  };
-  for (const g of GOD_KEYS) {
-    const large = fills(buildingSpec(`temple_large_${g}`, 3, 0, 0));
-    const small = fills(buildingSpec(`temple_${g}`, 2, 0, 0));
-    assert.ok(large.has(TEMPLE_LOOKS[g].field) && small.has(TEMPLE_LOOKS[g].field), `${g}: its pediment color`);
-    for (const o of GOD_KEYS) if (o !== g) assert.equal(large.has(TEMPLE_LOOKS[o].field), false, `${g}: none of ${o}'s`);
-    assert.ok(buildingSpec(`temple_large_${g}`, 3).h > buildingSpec(`temple_${g}`, 2).h, `${g}: grander`);
-  }
-});
-
-test('art: each of the five gods has a temple of its own look, told apart at icon size', () => {
-  assert.deepEqual(Object.keys(TEMPLE_LOOKS), [...GOD_KEYS], 'a look for each god, and none for gods that are gone');
-  const looks = Object.values(TEMPLE_LOOKS);
-  assert.equal(new Set(looks.map((l) => l.emblem)).size, looks.length, 'every god its own emblem');
-  assert.equal(new Set(looks.map((l) => l.front)).size, looks.length, 'something of its own in front');
-  for (const g of GOD_KEYS) assert.equal(TEMPLE_LOOKS[g].field, GODS[g].color, `${g}: the pediment wears the god's color, as its priests do`);
-  // In the build menu's small icons the roof and the pediment are what tell
-  // temples apart: no two may be near the same color. (Jupiter's gilded roof
-  // and Ceres's ochre one, 25 apart, looked the same there.)
-  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const dist = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
-  for (const part of ['roof', 'field']) {
-    for (let i = 0; i < GOD_KEYS.length; i++) {
-      for (let j = i + 1; j < GOD_KEYS.length; j++) {
-        const [a, b] = [GOD_KEYS[i], GOD_KEYS[j]];
-        const d = dist(TEMPLE_LOOKS[a][part], TEMPLE_LOOKS[b][part]);
-        assert.ok(d >= 60, `${a} and ${b}: ${part} colors ${Math.round(d)} apart`);
-      }
-    }
-  }
-});
-
-/**
- * A stand-in 2D context that counts paint calls (fill, stroke, fillRect) and
- * keeps every x it was given (path points, centers, rectangle edges).
- */
-function countingContext() {
-  const log = { paints: 0, xs: [] };
-  const target = {};
-  const ctx = new Proxy(target, {
-    get: (t, key) => {
-      if (key in t) return t[key];
-      return (...a) => {
-        if (key === 'fill' || key === 'stroke') log.paints++;
-        if (key === 'fillRect') { log.paints++; log.xs.push(a[0], a[0] + a[2]); }
-        if (key === 'moveTo' || key === 'lineTo' || key === 'arc' || key === 'ellipse') log.xs.push(a[0]);
-        if (key === 'quadraticCurveTo') log.xs.push(a[0], a[2]);
-      };
-    },
-    set: (t, key, v) => { t[key] = v; return true; },
-  });
-  return { ctx, log };
-}
 
 test('carts: what a cart holds follows who sent it', () => {
   assert.equal(cartCapacity(BUILDINGS.farm_wheat), CONFIG.FARM_CART_LOAD, 'a farm wagon hauls the harvest');
@@ -891,73 +612,6 @@ test('carts: the load shows as 1 to 4 items, full when full', () => {
   assert.deepEqual([50, 100, 200, 300, 400, 800].map(horsesLed), [1, 1, 2, 3, 4, 4], 'one horse per 100 units, 1 to 4');
 });
 
-test('carts: every good has cargo art or is led; unknown goods get a plain block', () => {
-  for (const g of GOOD_KEYS) {
-    assert.ok(CARGO_ART[g] || LED_GOODS.includes(g), `${g} has cargo art (or is led on foot)`);
-    assert.ok(!(CARGO_ART[g] && LED_GOODS.includes(g)), `${g} is either carted or led, not both`);
-  }
-  for (const g of Object.keys(CARGO_ART)) assert.ok(GOODS[g], `cargo art for ${g} matches a good`);
-  for (const g of LED_GOODS) assert.ok(GOODS[g], `led good ${g} is a good`);
-  assert.equal(cargoArtOf('wine'), CARGO_ART.wine);
-  const fallback = cargoArtOf('no-such-good');
-  assert.equal(typeof fallback.draw, 'function', 'an unknown good still has something to draw');
-  const { ctx, log } = countingContext();
-  drawCargo(ctx, 'no-such-good', 2, 0, 0, 1, 1);
-  assert.equal(log.paints, 4, 'two plain blocks, each with a shadow');
-});
-
-test('carts: cheap to draw, more load draws more, both facings mirror', () => {
-  for (const g of GOOD_KEYS.filter((x) => !LED_GOODS.includes(x))) {
-    let last = 0;
-    for (let n = 1; n <= CARGO_STEPS; n++) {
-      const right = countingContext();
-      const left = countingContext();
-      drawCargo(right.ctx, g, n, 0, 0, 1, 1);
-      drawCargo(left.ctx, g, n, 0, 0, 1, -1);
-      assert.ok(right.log.paints > last, `${g}: ${n} items draw more than ${n - 1}`);
-      assert.ok(right.log.paints <= 24, `${g}: ${n} items stay cheap (${right.log.paints} paints)`);
-      last = right.log.paints;
-      assert.equal(left.log.paints, right.log.paints, `${g}: the same shapes facing left`);
-      const r = [Math.min(...right.log.xs), Math.max(...right.log.xs)];
-      const l = [Math.min(...left.log.xs), Math.max(...left.log.xs)];
-      near(r[0], -l[1], 1e-9, `${g} x${n}: mirrored (back edge)`);
-      near(r[1], -l[0], 1e-9, `${g} x${n}: mirrored (front edge)`);
-    }
-  }
-});
-
-test('carts: every carter with every load draws in both facings', () => {
-  const cart = (cargo) => ({ id: 7, type: 'cart', anim: 0, moving: true, cargo });
-  const senders = [BUILDINGS.pottery_ws, BUILDINGS.farm_wheat, BUILDINGS.warehouse, BUILDINGS.horse_ranch, null];
-  const empty = {};
-  for (const face of [1, -1]) {
-    for (const origin of senders) {
-      for (const g of [...GOOD_KEYS, 'no-such-good']) {
-        for (const amount of [100, 200, 300, 400]) {
-          const { ctx, log } = countingContext();
-          drawWalker(ctx, cart({ good: g, amount }), 100, 100, 2, 0, face, 1, 0.5, origin);
-          assert.ok(log.paints > 0);
-          assert.ok(log.paints <= 60, `${g} ${amount}: a whole carter stays cheap (${log.paints} paints)`);
-        }
-      }
-      const { ctx, log } = countingContext();
-      drawWalker(ctx, cart(null), 100, 100, 2, 0, face, 1, 0.5, origin);
-      empty[origin?.name || 'none'] = log.paints;
-    }
-  }
-  const shop = empty[BUILDINGS.pottery_ws.name];
-  assert.ok(empty[BUILDINGS.farm_wheat.name] > shop, 'a farm wagon (with its ox) is more than a hand cart');
-  assert.equal(empty[BUILDINGS.warehouse.name], shop, 'a warehouse pushes a hand cart');
-  assert.equal(empty.none, shop, 'so does a carter whose building is gone');
-  assert.ok(empty[BUILDINGS.horse_ranch.name] < shop, "a ranch's drover walks home with his rope, no wagon");
-  // A caravan's mule: bales on the way in, what it bought on the way out, or an empty saddle.
-  for (const packs of [undefined, [], ['wine'], ['marble', 'oil'], ['no-such-good']]) {
-    const { ctx, log } = countingContext();
-    drawWalker(ctx, { id: 9, type: 'caravan', anim: 0, moving: true, packs }, 100, 100, 2, 0, 1, 0, 0.5);
-    assert.ok(log.paints > 0);
-  }
-});
-
 test('menu backdrop: the tour keeps the whole screen on the map', async () => {
   const { fitTour, worldOf, tileOfWorld } = await import('../src/render/camera.js');
   const onMap = (W, H, x, y) => { const t = tileOfWorld(x, y); return t.x >= 0 && t.y >= 0 && t.x <= W && t.y <= H; };
@@ -982,19 +636,9 @@ test('menu backdrop: the tour keeps the whole screen on the map', async () => {
   assert.equal(fitTour(64, 64, worldOf(32, 32), 3000, 2000, 320, 112), null);
 });
 
-test('baths show their water: a full pool with piped water, a dry one without', async () => {
-  const { artState } = await import('../src/render/buildingArt.js');
-  const baths = { def: BUILDINGS.baths, hasWater: true };
-  assert.equal(artState(baths), 1, 'in a reservoir\'s reach: full');
-  baths.hasWater = false;
-  assert.equal(artState(baths), 0, 'out of reach: dry (it used to be drawn full)');
-  assert.equal(artState({ def: BUILDINGS.fountain, hasWater: false }), 0);
-  assert.equal(artState({ def: BUILDINGS.school, hasWater: false }), 0, 'buildings that need no water: one look');
-});
-
 test('bridges: a ship passes under the deck, a walker crosses on it (playtest: ships sailed over bridges)', async () => {
   const { bridgeSpan } = await import('../src/render/renderer.js');
-  const { BRIDGE_DECK_Z } = await import('../src/render/terrainArt.js');
+  const { BRIDGE_DECK_Z } = await import('../src/render/bridgeArt.js');
   const map = new GameMap(16, 16);
   map.terrain.fill(Terrain.WATER);
   map.road[map.idx(5, 5)] = 3; // Road.BRIDGE
@@ -1021,35 +665,3 @@ test('the menu city opens in daylight (it always opened at nightfall)', async ()
   }
 });
 
-test('sprite cache: a spent budget with nothing to borrow draws stand-ins, never every sprite in one frame', () => {
-  // A fall back from WebGL to the 2D view: the cache holds no building at its zoom, and every
-  // visible building asks at once. Past the budget each gets a flat footprint, and the real
-  // sprites are made over the following frames.
-  const had = globalThis.OffscreenCanvas;
-  globalThis.OffscreenCanvas = FakeCanvas;
-  try {
-    const cache = new SpriteCache();
-    const flats = new Map();
-    const spec = () => ({ w: 128, h: 100, ax: 64, ay: 68, draw() {} });
-    const standIn = (sp) => flatSprite(flats, sp);
-    cache.beginFrame(4, 5);
-    cache.spentMs = 6; // the budget is already used up
-    for (let k = 0; k < 40; k++) {
-      const spr = cache.get(`b${k}`, spec, null, standIn);
-      assert.equal(spr.s, 1, 'a stand-in, at one world px a pixel');
-    }
-    assert.equal(cache.created, 0, 'no sprite made past the budget');
-    assert.equal(cache.pending, 40, 'every one still to be sharpened');
-    assert.equal(flats.size, 1, 'one flat footprint serves every building of a size');
-    // A frame with time: the real sprite is made, and drawn from then on.
-    cache.beginFrame(4, Infinity);
-    assert.equal(cache.get('b0', spec, null, standIn).s, 4, 'sharpened');
-    assert.equal(cache.created, 1);
-    // Without a stand-in the sprite is still made (something must show): the rule for a few sprites.
-    cache.beginFrame(4, 0);
-    cache.spentMs = 1;
-    assert.equal(cache.get('lone', spec).s, 4);
-  } finally {
-    globalThis.OffscreenCanvas = had;
-  }
-});

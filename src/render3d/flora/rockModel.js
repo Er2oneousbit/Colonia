@@ -118,7 +118,7 @@ function stone({ detail, sx, sy, sz, cuts = 0, rough = 0.08, round = 0.25, sink 
  * per face by its own normal (on the stone's faces as cut: a seam between
  * two projections falls between faces), shifted per stone.
  */
-function finish(g, { tone = 1, moss = 0.5, seed = 1, base = [1, 1, 1] }) {
+function finish(g, { tone = 1, moss = 0.5, seed = 1, base = [1, 1, 1], facet = 0.6 }) {
   const rnd = artRng(seed * 31 + 7);
   const n = noise3(seed * 5 + 3);
   const pos = g.attributes.position;
@@ -171,46 +171,51 @@ function finish(g, { tone = 1, moss = 0.5, seed = 1, base = [1, 1, 1] }) {
     }
   }
   flat.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  // Broken limestone has faces: each triangle's own facing counts for more than the rounded shape's.
+  if (facet > 0) {
+    const fn = flat.attributes.normal;
+    for (let i = 0; i < fp.count; i += 3) {
+      a.fromBufferAttribute(fp, i);
+      b.fromBufferAttribute(fp, i + 1).sub(a);
+      c.fromBufferAttribute(fp, i + 2).sub(a);
+      const f = b.cross(c).normalize();
+      for (let k = i; k < i + 3; k++) {
+        c.fromBufferAttribute(fn, k).lerp(f, facet).normalize();
+        fn.setXYZ(k, c.x, c.y, c.z);
+      }
+    }
+  }
   return flat;
 }
 
 /** Ball detail by level of detail for a stone of `size` metres. */
 const detailOf = (lod, size) => (lod === 0 ? (size > 1 ? 4 : size > 0.4 ? 3 : 1) : lod === 1 ? (size > 1 ? 2 : 1) : size > 1 ? 1 : 0);
 
-/** A bedded limestone outcrop: courses of jointed blocks, each stepped back. */
+/**
+ * A limestone crag: the hill's bones where the soil has gone. One great
+ * block, leaning, and others split from it along its joints standing against
+ * its sides, each lower and turned its own way, their beds all dipping alike.
+ */
 function outcrop(rnd, seed, lod) {
   const parts = [];
-  const beds = 2 + Math.floor(rnd() * 2);
-  let w = 3.0 + rnd() * 0.6;
-  let d = 2.6 + rnd() * 0.5;
-  let y = -0.25;
-  let cx = 0;
-  let cz = 0;
-  const dip = (rnd() - 0.5) * 0.18;
-  for (let b = 0; b < beds; b++) {
-    const th = 0.42 + rnd() * 0.3;
-    // Joints part the bed into blocks along its length.
-    const blocks = 1 + Math.floor(rnd() * 2.6);
-    const axisX = rnd() < 0.5;
-    for (let k = 0; k < blocks; k++) {
-      const share = 1 / blocks;
-      const along = (k + 0.5) * share - 0.5;
-      const bw = (axisX ? w : d) * share * (0.86 + rnd() * 0.1);
-      const bd = (axisX ? d : w) * (0.86 + rnd() * 0.14);
-      const s = stone({
-        detail: detailOf(lod, Math.max(bw, bd)), sx: (axisX ? bw : bd) * 0.5, sy: th * 0.62, sz: (axisX ? bd : bw) * 0.5,
-        cuts: lod === 2 ? 1 : 3, rough: 0.07, round: 0.22, sink: 0, seed: seed * 17 + b * 5 + k, box: 4.5,
-      });
-      s.rotateZ(dip);
-      s.translate(cx + (axisX ? along * w : 0) + (rnd() - 0.5) * 0.1, y, cz + (axisX ? 0 : along * d) + (rnd() - 0.5) * 0.1);
-      parts.push(finish(s, { tone: 0.9 + rnd() * 0.16, moss: 0.55, seed: seed * 17 + b * 5 + k }));
-    }
-    y += th * 0.92;
-    // The next bed stepped back to one side, smaller.
-    cx += (rnd() - 0.5) * w * 0.25;
-    cz += (rnd() - 0.5) * d * 0.25;
-    w *= 0.62 + rnd() * 0.12;
-    d *= 0.62 + rnd() * 0.12;
+  const dip = (rnd() - 0.5) * 0.3;
+  const a0 = rnd() * Math.PI * 2;
+  const n = 4 + Math.floor(rnd() * 2);
+  for (let b = 0; b < n; b++) {
+    const main = b === 0;
+    const k = main ? 1 : 0.72 - b * 0.07 + rnd() * 0.14;
+    const sx = (main ? 1.0 : 0.85) * k * (0.9 + rnd() * 0.25);
+    const sz = (main ? 0.8 : 0.7) * k * (0.9 + rnd() * 0.25);
+    const sy = (main ? 1.12 : 0.95) * k * (0.85 + rnd() * 0.25);
+    const g = stone({
+      detail: detailOf(lod, sx * 2), sx, sy, sz, cuts: lod === 2 ? 2 : 6, rough: 0.07, round: 0.07, sink: 0.22, seed: seed * 17 + b * 5, box: 5,
+    });
+    g.rotateY(a0 + (rnd() - 0.5) * 0.9);
+    g.rotateZ(dip + (main ? 0 : (rnd() - 0.5) * 0.25));
+    const a = a0 + b * 2.4 + (rnd() - 0.5) * 0.5;
+    const r = main ? 0.15 : 0.85 + rnd() * 0.4;
+    g.translate(Math.cos(a) * r, -0.05, Math.sin(a) * r);
+    parts.push(finish(g, { tone: 0.92 + rnd() * 0.16, moss: 0.5, seed: seed * 17 + b * 5 }));
   }
   return parts;
 }
@@ -220,7 +225,7 @@ function boulder(rnd, seed, lod) {
   const s = 1.2 + rnd() * 0.5;
   const g = stone({
     detail: detailOf(lod, s), sx: s * (0.5 + rnd() * 0.15), sy: s * (0.34 + rnd() * 0.12), sz: s * (0.42 + rnd() * 0.12),
-    cuts: lod === 2 ? 2 : 3 + Math.floor(rnd() * 3), rough: 0.08, round: 0.2, sink: 0.22, seed, box: 3.2,
+    cuts: lod === 2 ? 2 : 5 + Math.floor(rnd() * 3), rough: 0.08, round: 0.08, sink: 0.22, seed, box: 3.2,
   });
   return [finish(g, { tone: 0.88 + rnd() * 0.2, moss: 0.5, seed })];
 }
@@ -248,7 +253,7 @@ function lavaBoulder(rnd, seed, lod) {
     detail: detailOf(lod, s), sx: s * 0.5, sy: s * (0.36 + rnd() * 0.1), sz: s * (0.44 + rnd() * 0.1),
     cuts: lod === 2 ? 0 : 2, rough: 0.14, round: 0.4, sink: 0.25, seed, box: 2.4,
   });
-  return [finish(g, { tone: 0.95 + rnd() * 0.1, moss: 0.3, seed, base: [0.85, 0.82, 0.8] })];
+  return [finish(g, { tone: 0.95 + rnd() * 0.1, moss: 0.3, seed, base: [0.85, 0.82, 0.8], facet: 0.15 })];
 }
 
 const BUILDERS = { outcrop, boulder, scree, lava: lavaBoulder };

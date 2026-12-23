@@ -79,7 +79,7 @@ const SHIPS = [
 
 const INFO = `<button class="close" type="button" aria-label="Close">Close</button>
 <h2>The ships</h2>
-<p>Every vessel of the game as the WebGL renderer draws it, from the record rather than the 2D sprites. The <b>corbita</b>, the Roman
+<p>Every vessel of the game as the WebGL renderer draws it, from the record. The <b>corbita</b>, the Roman
 merchantman of the Torlonia relief and the Madrague de Giens wreck: a round deep hull, the sternpost curling into a swan's neck over
 the master's cabin, a square mainsail and the small artemon raked over the bow, a steering oar on each quarter, amphorae in the hold.
 The <b>coaster</b>, a small trader of the same build. The <b>liburnian</b>, the fleet's light bireme as the Navalia builds it, its

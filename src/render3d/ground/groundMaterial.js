@@ -307,11 +307,24 @@ float gSmin( float a, float b, float k ) {
 }
 float gRoad( vec2 q, int links, float a ) {
   float r = 0.07;
-  float d = gRect( q, vec2( a ), vec2( 1.0 - a ), r );
+  // (The middle's corners are what shows of a bend's outside: a cart cuts no square corner.)
+  float d = gRect( q, vec2( a ), vec2( 1.0 - a ), a > 0.1 ? 0.3 : 0.16 );
   if ( ( links & 1 ) != 0 ) d = gSmin( d, gRect( q, vec2( a, -1.0 ), vec2( 1.0 - a, 0.5 ), r ), 0.08 );
   if ( ( links & 2 ) != 0 ) d = gSmin( d, gRect( q, vec2( 0.5, a ), vec2( 2.0, 1.0 - a ), r ), 0.08 );
   if ( ( links & 4 ) != 0 ) d = gSmin( d, gRect( q, vec2( a, 0.5 ), vec2( 1.0 - a, 2.0 ), r ), 0.08 );
   if ( ( links & 8 ) != 0 ) d = gSmin( d, gRect( q, vec2( -1.0, a ), vec2( 0.5, 1.0 - a ), r ), 0.08 );
+  return d;
+}
+
+// How far (tiles) a point of the road's tile lies from the line down its middle: from the tile's middle out to each
+// linked side, so it runs on unbroken from tile to tile (gRoad's own depth does not: its arms overlap).
+float gRoadLine( vec2 q, int links ) {
+  vec2 c = q - 0.5;
+  float d = links == 0 ? length( c ) : 1.0;
+  if ( ( links & 1 ) != 0 ) d = min( d, length( vec2( c.x, max( c.y, 0.0 ) ) ) );
+  if ( ( links & 4 ) != 0 ) d = min( d, length( vec2( c.x, max( -c.y, 0.0 ) ) ) );
+  if ( ( links & 2 ) != 0 ) d = min( d, length( vec2( max( -c.x, 0.0 ), c.y ) ) );
+  if ( ( links & 8 ) != 0 ) d = min( d, length( vec2( max( c.x, 0.0 ), c.y ) ) );
   return d;
 }
 
@@ -436,7 +449,7 @@ void groundSurface() {
   float snowHold = 0.0, season = 0.0, soak = 0.0, puddle = 0.0, wsum = 0.0, decF = 0.0, decL = 0.0;
   for ( int a = 0; a < 4; a++ ) {
     if ( score[a] < -1e2 ) continue;
-    float ww = max( score[a] - best + 0.2, 0.0 );
+    float ww = max( score[a] - best + 0.28, 0.0 );
     ww *= ww;
     if ( ww <= 0.0 ) continue;
     alb += SM[a].alb * ww;
@@ -461,7 +474,7 @@ void groundSurface() {
   // Large soft variation across a field: tone, and patches drier or lusher.
   float macro = ${N.macro};
   float macro2 = ${N.macro2};
-  col *= 0.88 + 0.24 * macro;
+  col *= 0.8 + 0.4 * macro;
   // The season: living things take its colour (the soil between them keeps its own).
   {
     float l = gLum( col );
@@ -475,6 +488,13 @@ void groundSurface() {
     // wood's floor turn russet and gold in autumn, then brown into the litter.
     if ( decF > 0.0 ) col = mix( col, uGVeg * ( 0.1 / max( gLum( uGVeg ), 1e-3 ) ) * mix( 1.0, 0.75 + 0.5 * h, 0.5 ), decF * ( 1.0 - uGFlowers ) );
     if ( decL > 0.0 ) col = mix( col, mix( vec3( 0.42, 0.13, 0.03 ), vec3( 0.55, 0.32, 0.05 ), macro2 ) * ( 0.7 + 0.5 * h ), decL * uGLeaves );
+  }
+  // Pasture is never one green: sun-dried on the rises, deeper where the damp gathers, in drifts tens of metres across.
+  {
+    float drift = clamp( ( macro - 0.5 ) * 2.4 + ( macro2 - 0.5 ) * 0.7, -1.0, 1.0 );
+    vec3 sere = col * vec3( 1.5, 1.14, 0.8 );
+    vec3 lush = col * vec3( 0.66, 0.84, 0.7 );
+    col = mix( col, drift > 0.0 ? sere : lush, abs( drift ) * plants );
   }
 
   // How much of the surface's high relief stays clear of snow (a field's ridges, rubble's lumps:
@@ -493,7 +513,7 @@ void groundSurface() {
       bool resting = ( sb & 16 ) != 0;
       bool idle = ( sb & 32 ) != 0;
       float SZ = float( ( sb >> 6 ) + 1 );
-      // Where the pixel lies in the building's art (render/buildingArt.js draws at turn 0).
+      // Where the pixel lies in the building's art (its plan at turn 0).
       vec2 art = gArt( vec2( float( sa & 7 ), float( ( sa >> 3 ) & 7 ) ) + q, SZ, turn );
       float inset = site == ${SITE.YARD} ? 0.012 : site == ${SITE.FOOTING} ? 0.08 : 0.03;
       vec2 lo = vec2( ( sl & 8 ) != 0 ? -1.0 : inset, ( sl & 1 ) != 0 ? -1.0 : inset );
@@ -580,8 +600,8 @@ void groundSurface() {
           fr = mix( fr, C.orm.g, cov );
           fao = mix( fao, C.orm.r, cov );
         } else if ( site == ${SITE.ORCHARD} || site == ${SITE.OLIVE} || site == ${SITE.VINES} ) {
-          // Trees and vines stand in grass (the sprite draws them); the earth is worked round each tree
-          // and along each row of vines, where the sprite stands them.
+          // Trees and vines stand in grass (the farm's model); the earth is worked round each tree
+          // and along each row of vines, where the model stands them.
           float worked = 0.0;
           if ( site == ${SITE.VINES} ) {
             float rv = ( art.y - 0.3 ) / 0.48;
@@ -650,6 +670,8 @@ void groundSurface() {
     float sd = gRoad( q, surf == 3 ? 15 : links, inset );
     if ( surf == 3 ) sd = gRect( q, vec2( ( links & 8 ) != 0 ? -1.0 : 0.03 , ( links & 1 ) != 0 ? -1.0 : 0.03 ), vec2( ( links & 2 ) != 0 ? 2.0 : 0.97, ( links & 4 ) != 0 ? 2.0 : 0.97 ), 0.04 );
     float edgeN = ( ${N.edge} - 0.5 ) * 0.025;
+    // (A country road was never laid out with a line: it wanders and widens a hand or two.)
+    if ( surf == 1 ) sd += ( ${N.wob2} - 0.5 ) * 0.09 + ( ${N.wob4} - 0.5 ) * 0.05;
     // The road's own surface.
     GSmp R = SM[6];
     vec3 rc = R.alb.rgb;
@@ -658,9 +680,27 @@ void groundSurface() {
     vec3 rn = R.n;
     float rao = R.orm.r;
     if ( surf == 1 ) {
-      rc = mix( rc, rc * vec3( 0.86, 0.84, 0.8 ), smoothstep( -0.02, 0.0, sd + 0.04 ) * 0.5 );
+      // Two ruts where the wheels run, a set way out from its middle line (so they follow every
+      // bend and meet at a crossing), pressed dark and fine; between them the crown no wheel or hoof touches,
+      // where grass comes through; the shoulders crumble into the verge.
+      float mid = gRoadLine( q, links ) + ( ${N.wob3} - 0.5 ) * 0.07;
+      float rut = smoothstep( 0.07, 0.015, abs( mid - 0.17 ) );
+      float crown = smoothstep( 0.115, 0.05, mid - ( h - 0.5 ) * 0.08 ) * smoothstep( 0.3, 0.62, ${N.wob1} * 0.6 + ${N.macro2} * 0.4 );
+      float shoulder = smoothstep( -0.1, 0.0, sd );
+      rc *= mix( vec3( 1.0 ), vec3( 0.7, 0.64, 0.56 ), rut * 0.85 );
+      rh = mix( rh, rh * 0.45, rut );
+      rao *= 1.0 - rut * 0.18;
+      rc = mix( rc, rc * vec3( 0.82, 0.76, 0.66 ), shoulder * 0.7 );
+      rc = mix( rc, col * 0.94, crown * 0.72 );
+      rn = mix( rn, nrm, crown * 0.7 );
+      rh = mix( rh, h, crown );
     } else if ( surf == 2 ) {
       // Kerbs of pale limestone blocks along the paving, a gravel margin outside them.
+      // Lava weathers to a warm grey; the middle is worn smooth by wheels, and grit gathers in the gutter.
+      rc *= vec3( 1.2, 1.09, 0.95 ) * ( 0.92 + 0.2 * ${N.macro2} );
+      float gutter = smoothstep( -0.17, -0.075, sd );
+      rc = mix( rc, rc * vec3( 0.66, 0.6, 0.52 ), gutter * 0.75 );
+      rao *= 1.0 - gutter * 0.25;
       float kerb = smoothstep( -0.07, -0.065, sd ) * smoothstep( -0.015, -0.02, sd );
       float margin = smoothstep( -0.02, -0.015, sd );
       if ( kerb > 0.0 || margin > 0.0 ) {
@@ -669,7 +709,7 @@ void groundSurface() {
         // Kerb blocks: about half a metre long, joints across the kerb.
         float along = links == 5 || ( links & 10 ) == 0 ? p.y : p.x;
         float joint = smoothstep( 0.0, 0.012, abs( fract( along * 8.0 + gHash( floor( p * 8.0 ) ) * 0.3 ) - 0.5 ) - 0.47 );
-        vec3 kc = mix( K.alb.rgb * vec3( 1.02, 1.0, 0.95 ), vec3( 0.25, 0.22, 0.18 ), joint );
+        vec3 kc = K.alb.rgb * vec3( 0.86, 0.82, 0.74 ) * mix( 1.0, 0.5, joint );
         rc = mix( rc, kc, kerb );
         rh = mix( rh, 0.9, kerb );
         rr = mix( rr, 0.8, kerb );
@@ -690,7 +730,7 @@ void groundSurface() {
     nrm = mix( nrm, rn, cover );
     ao = mix( ao, rao, cover );
     plants *= 1.0 - cover;
-    // Roads and plazas are kept clear (as the 2D art keeps them): snow only in patches, trodden grey.
+    // Roads and plazas are kept clear: snow only in patches, trodden grey.
     snowHold = mix( snowHold, surf == 3 ? 0.22 : 0.16, cover );
     puddle = mix( puddle, surf == 1 ? 0.8 : 0.35, cover );
     soak = mix( soak, surf == 1 ? 0.7 : 0.35, cover );
@@ -811,8 +851,11 @@ void groundSurface() {
     float depth = max( -dc, 0.0 );
     // The bed (the kinds' own colour under water) seen through the water, fading into its colour.
     vec3 deep = mix( uGWaterFresh, uGWaterSea, seaW );
+    // The sea is not one blue: greener over the shelf, and darker and lighter in slow patches as the wind lies on it.
+    deep = mix( deep, vec3( 0.016, 0.12, 0.15 ), seaW * exp( -depth * 0.55 ) );
+    deep *= 0.78 + 0.44 * macro;
     vec3 bed = col * uGShallow;
-    float t = 1.0 - exp( -depth * mix( 2.2, 1.4, seaW ) );
+    float t = 1.0 - exp( -depth * mix( 1.9, 1.05, seaW ) );
     vec3 wc = mix( bed, deep, t );
     // Ripples: two scales drifting different ways.
     vec2 pr = p * 4.0;
@@ -825,7 +868,11 @@ void groundSurface() {
     // A thin broken line of foam where the water laps (more on the sea).
     // Surf only where the sea comes in; a river or a pond lies still against its banks.
     float foam = smoothstep( 0.1, 0.01, -dc + lap ) * smoothstep( 0.4, 0.75, ${N.foam0} * 0.7 + ${N.foam1} * 0.3 ) * seaW;
-    wc = mix( wc, vec3( 0.7, 0.73, 0.72 ), foam * 0.55 );
+    // And a swell or two breaking further out, coming in as it goes.
+    float surge = fract( uGTime * 0.07 + ${N.macro2} * 0.8 );
+    float breaker = smoothstep( 0.05, 0.0, abs( depth - ( 0.62 - 0.55 * surge ) ) ) * smoothstep( 0.0, 0.25, surge ) * smoothstep( 0.38, 0.7, ${N.foam0} * 0.65 + ${N.foam1} * 0.35 ) * seaW;
+    foam = max( foam, breaker * 0.8 );
+    wc = mix( wc, vec3( 0.72, 0.76, 0.75 ), foam * 0.7 );
     // Ice: under deep snow the margins freeze, snow catching on the ice; the
     // middle stays open, so a frozen river still reads as water to build by.
     float ice = smoothstep( 0.55, 0.85, uGSnow ) * smoothstep( 0.32, 0.12, depth + ( ${N.ice} - 0.5 ) * 0.2 );
@@ -842,7 +889,7 @@ void groundSurface() {
     // The sun glittering on the ripples: two drifting fields of tiny facets, lit where both are.
     float g1 = ${N.glint0};
     float g2 = ${N.glint1};
-    gGlint += vec3( 1.0, 0.96, 0.86 ) * smoothstep( 0.82, 0.97, g1 * g2 ) * uGSun * gSpecBoost * t * 1.6;
+    gGlint += vec3( 1.0, 0.96, 0.86 ) * smoothstep( 0.82, 0.97, g1 * g2 ) * uGSun * gSpecBoost * t * 0.7;
 #endif
   } else {
     gSpecBoost = 0.0;
@@ -936,7 +983,7 @@ float apronD = uGApron > 0.0 ? length( max( max( -vGroundPos, vGroundPos - uMapS
 if ( apronD > 0.0 ) {
   // A shade darker than the map at the rim, easing to the ground's own colour, and a faint dark kerb of stones along the rim itself.
   gl_FragColor.rgb *= 0.8 + 0.2 * smoothstep( 0.0, 2.5, apronD );
-  gl_FragColor.rgb *= 1.0 - 0.5 * smoothstep( 0.0, 0.02, apronD ) * ( 1.0 - smoothstep( 0.07, 0.12, apronD ) );
+  gl_FragColor.rgb *= 1.0 - 0.28 * smoothstep( 0.0, 0.04, apronD ) * ( 1.0 - smoothstep( 0.05, 0.16, apronD ) );
 }
 #ifdef GROUND_OWN_OUTPUT
 gl_FragColor.rgb = gSrgb( gAces( gl_FragColor.rgb ) );
@@ -976,7 +1023,7 @@ export function groundMaterial(tex, types, quality = 'high', ownOutput = false, 
     uGLeaves: { value: 0 },
     uGWaterFresh: { value: new Vector3(0.022, 0.085, 0.085) },
     uGWaterSea: { value: new Vector3(0.012, 0.05, 0.115) },
-    uGShallow: { value: new Vector3(0.32, 0.46, 0.44) },
+    uGShallow: { value: new Vector3(0.4, 0.62, 0.56) },
     uGSkyRefl: { value: 0.3 },
     uGSun: { value: 1 },
     uGSkyColor: { value: new Vector3(0.6, 0.75, 1.0) },

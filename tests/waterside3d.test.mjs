@@ -370,14 +370,6 @@ test('waterside3d: the lamps light while staffed, on the footprint, seen at ever
   }
 });
 
-test('waterside3d: an older save\'s building wholly on land keeps its sprite', () => {
-  for (const type of TYPES) {
-    assert.equal(MODELS[type].fits({ id: 3, type, waterRows: 0 }), false, type);
-    assert.equal(MODELS[type].fits({ id: 3, type, waterRows: waterRowsFor(SIZE[type]) }), true, type);
-    assert.equal(MODELS[type].fits({ id: null, type }), true, `${type}: a ghost`);
-  }
-});
-
 test('waterside3d: a hard frost takes the foam from round the piles (the water\'s margins freeze)', () => {
   for (const type of TYPES) {
     const b = { id: 1, type, waterSide: 2, efficiency: 1, stock: {} };

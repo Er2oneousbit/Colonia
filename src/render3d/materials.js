@@ -418,7 +418,7 @@ export function paintSurfaces() {
     }, (err) => {
       console.warn(`Texture ${t.name} could not be painted:`, err);
       t.ready = true;
-      // (The models read it: a surface left unpainted would draw as garbage, so they give way to the sprites.)
+      // (The models read it: a surface left unpainted would draw as garbage, so they are not drawn.)
       t.failed = true;
       failedCount++;
       t.resolveReady(null);

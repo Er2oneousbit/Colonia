@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * The public granary (horreum frumentarium) of the 3D look, fitted to the
  * game's 3 x 3 footprint (12 m square), from what survives of Roman
- * granaries rather than from the 2D sprite:
+ * granaries:
  *
  *   - Ostia's horrea (the Grandi Horrea, the Horrea Epagathiana et
  *     Epaphroditiana) and Rome's Horrea Galbana: rows of deep store rooms

@@ -19,7 +19,7 @@
  *     the distance as the ground fades, none within the playable rim.
  *
  * It is static per map (the map's shape never changes), made once with it.
- * The sim, the saves, Classic and the minimap never see it, and a click past
+ * The sim, the saves and the minimap never see it, and a click past
  * the rim picks nothing (picking is the map's own).
  * ----------------------------------------------------------------------------
  */

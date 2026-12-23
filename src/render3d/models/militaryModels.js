@@ -41,7 +41,7 @@ import { buildAcademy, ACADEMY, RING_HORSE, academyActors } from './campus.js';
 import { TANK_WATER } from './castra.js';
 import { HORSE_COATS } from './livestock.js';
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
 const frost = (place) => ((place && place.snow) || 0) >= 2;
 
 /**

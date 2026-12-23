@@ -7,7 +7,7 @@
  * tests can check that a rower's oar comes out of its port and dips into
  * the water, and that a moored ship keeps off its quay.
  *
- * Designed from the record, not from the 2D sprites:
+ * Designed from the record:
  *
  *   corbita    the Roman merchantman of the reliefs and mosaics (the
  *              Torlonia relief from Portus, the tomb of Naevoleia Tyche at

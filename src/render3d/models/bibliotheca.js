@@ -2,8 +2,7 @@
  * models/bibliotheca.js
  * ----------------------------------------------------------------------------
  * The library of the 3D look: a public bibliotheca on a 2 x 2 footprint
- * (8 m), from what is known of Roman libraries rather than from the 2D
- * sprite:
+ * (8 m), from what is known of Roman libraries:
  *
  *   - Rome's public libraries began with Asinius Pollio's in the Atrium of
  *     Liberty (39 BC), adorned, Pliny says, with portraits of the authors;

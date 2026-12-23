@@ -2,8 +2,7 @@
  * models/castellum.js
  * ----------------------------------------------------------------------------
  * The reservoir of the 3D look (Castellum Aquae, 3 x 3 tiles: 12 m), from
- * the distribution tanks Rome built where an aqueduct reached a town, not
- * from the 2D sprite:
+ * the distribution tanks Rome built where an aqueduct reached a town:
  *
  *   - A podium of two steps, paved, and on it an open tank of masonry
  *     walls lined with opus signinum (Vitruvius's lining of lime and

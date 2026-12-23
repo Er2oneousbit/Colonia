@@ -11,7 +11,7 @@
  *
  *   1. The renderer hands over the units in view (canDraw, add): where the
  *      sim puts each this frame, which way it stepped, whom it fights. A unit
- *      whose pieces are not built yet keeps its sprite that frame.
+ *      whose pieces are not built yet is not drawn that frame.
  *   2. motion.js works out each figure's place, facing and clips into one
  *      float texture (a cell a figure): the only upload of a frame.
  *   3. When the set in view changes (one comes in, one dies, a legionary
@@ -125,7 +125,7 @@ export class UnitPass extends FigurePass {
   /**
    * Can unit `u` be drawn in 3D this frame? `ctx` { people: the raid's people
    * id }. Works out its threat and its arms (motion.js armsOf), its look, and
-   * asks for any piece not built (it keeps its sprite until they are).
+   * asks for any piece not built (it is not drawn until they are).
    */
   canDraw(u, ctx, foe) {
     if (!unitDrawnIn3D(u.type)) return false;

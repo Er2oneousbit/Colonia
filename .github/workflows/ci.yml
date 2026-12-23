@@ -18,10 +18,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    # The smoke test runs the 3D renderer on a software GL: with the animated people and
-    # walkers it takes about 13 minutes of the job's 16 (v0.20.25). Room to grow, still a
-    # hard limit for a hang.
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -45,10 +42,30 @@ jobs:
             exit 1
           fi
 
+  # The browser smoke test draws in 3D on a software GL (no GPU here), which is slow: its two
+  # halves run side by side. Room to grow, still a hard limit for a hang.
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [game, models]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Install Playwright + Chromium (not a project dependency)
         run: |
           npm i --no-save playwright@1.63.0
           npx playwright install --with-deps chromium
 
       - name: Browser smoke test
-        run: npm run test:e2e
+        run: npm run test:e2e -- --part ${{ matrix.part }}

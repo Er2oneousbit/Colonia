@@ -39,7 +39,7 @@ import { cast } from '../people/actors.js';
 import { buildArch } from './fornix.js';
 import { buildPlot, buildHedge, buildHedgeStub, buildHedgePost, buildGardenWarm, DESIGNS, SEASONS, gardenSeason, STUB } from './hortus.js';
 
-/** The care step (sim/gardens.js) from which a garden or a statue is drawn neglected: as its sprite (buildingArt.js). */
+/** The care step (sim/gardens.js) from which a garden or a statue is drawn neglected. */
 export const NEGLECT_STEP = 2;
 
 /** A garden's or a statue's state: 'tended', or 'worn' from NEGLECT_STEP on. */
@@ -83,7 +83,7 @@ function statue(type, build) {
 // The garden
 // ---------------------------------------------------------------------------
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3) freezes a basin's water. */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3) freezes a basin's water. */
 const frost = (place) => (place && place.snow) >= 2;
 
 /** The sides of a plot in its own frame: +z, +x, -z, -x, and the turn that takes the +z side's kit to each. */

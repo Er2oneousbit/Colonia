@@ -1,61 +1,52 @@
 /**
  * webglBackend.js
  * ----------------------------------------------------------------------------
- * The WebGL back end (three.js): draws what Renderer.render() collected, the
- * same picture as the Classic back end, and can draw a building as a 3D model
- * (render3d/models.js: the look lab's well and fountain) where it has one. Opt-in (Settings > Renderer, or
- * ?renderer=3d); the Classic 2D canvas stays the default. It takes the calls
- * render/canvasBackend.js describes.
+ * Draws the city with WebGL 2 (three.js): what Renderer.render() collected,
+ * in this order each frame:
+ *   begin()                 the frame starts (the camera has moved)
+ *   groundFill(wx, wy, c)   an overlay's tint over one tile
+ *   fill(pts, color)        a flat polygon on the ground (the soft shadows of
+ *                           the ground at Low and Plain)
+ *   model(b, place)         a building, a wall's or an aqueduct's tile
+ *   walker(), unit()        a person or a figure of the army
+ *   items(list)             what is painted, sorted back to front
+ *   ghostModel(g)           a build ghost
+ *   post(layers)            what lies over the scene and under the night
+ *   present()               the scene is complete: draw it
  *
- * How a frame is drawn:
- *   1. Every sprite is a textured quad on the device px that spriteRect()
- *      gives (render/items.js), so it lands where the 2D canvas puts it. A
- *      sprite's canvas is uploaded once as a texture, kept while the sprite
- *      cache keeps the sprite and freed when the cache lets it go
- *      (SpriteCache.onDrop: an old zoom level, last month's look, a snow
- *      level). Flat fills (overlay tints, building shadows) are triangles.
- *   2. What is painted live each frame (walkers, soldiers, ships, fires,
- *      standards, gateways, flags, crowds, stock, overlay columns, glints)
- *      is painted by the very functions the 2D canvas uses, into a cell of
- *      one texture of live art (liveBox.js says how big), uploaded once a
- *      frame and drawn as a quad like a sprite.
- *   3. Models are drawn first, with the depth buffer on (modelPass.js:
- *      instanced, a level of detail by the zoom, in the 3D world's light,
- *      sunRig.js; with the 3D ground at High in the same draw as the ground,
- *      casting their shadows on it). Then the
- *      quads, in the 2D renderer's order (back to front), each tested
- *      against the depth the models wrote but writing none: among
- *      themselves quads keep the painter's order exactly, so with no model
- *      on screen the picture is the 2D one; where a model is, a quad behind
- *      it (by D, projection.js) is hidden and one in front is blended over
- *      it as on the 2D canvas. Ground quads lie on the ground, the others
- *      stand up on the ground line of their depth (projection.js
- *      standDepth): a walker in front of a model's base shows whole and the
- *      model's top does not cut his head off.
- *   0. First of all, the 3D ground (ground/groundPass.js) when it is on
- *      and its textures are painted: one lit mesh per chunk of the map,
- *      tone mapped, in place of the ground's sprites (the renderer asks
- *      `drawsGround` and leaves them out). Settings > Ground: High, Low
- *      (phones; Auto picks it there) or Off (the sprites; Auto's choice
- *      without a GPU).
- *   4. Over the scene (post): particles, gulls and birds as live art, the
- *      cloud shade's puffs, then the night's light map and glows and the
- *      lightning's flash (postPass.js), in the 2D canvas's order, so the
- *      night darkens models and sprites alike.
+ * How it is drawn:
+ *   1. The models (render3d/models.js; modelPass.js: instanced, a level of
+ *      detail by the zoom), the people, units, ships, trees and rocks, with
+ *      the depth buffer on, in the 3D world's light (sunRig.js).
+ *   2. The ground (ground/groundPass.js) behind them: one lit mesh per chunk
+ *      of the map, tone mapped. Settings > Ground: High (casting the models'
+ *      shadows), Low, or Plain (flat colours, for a computer with no graphics
+ *      chip); the plain one also stands in while the others get ready.
+ *   3. The quads: the few cached sprites (bridges, roadblocks: a canvas
+ *      uploaded once as a texture, freed when the cache lets it go,
+ *      SpriteCache.onDrop), flat fills, and what is painted live each frame
+ *      (fires, standards, gateways, overlay columns, rings and health bars),
+ *      painted into a cell of one texture of live art (liveBox.js says how
+ *      big), uploaded once a frame. They keep the painter's order among
+ *      themselves and are tested against the depth the models wrote, writing
+ *      none: a quad behind a model (by D, projection.js) is hidden, one in
+ *      front is blended over it. Ground quads lie on the ground, the others
+ *      stand up on the ground line of their depth (projection.js standDepth).
+ *   4. The build ghost, then the layers over the scene (post): particles,
+ *      gulls and birds, the cloud shade's puffs, the night's light map and
+ *      glows and the lightning's flash (postPass.js).
  *   5. Nothing is copied: this canvas is on the page, under the renderer's
  *      transparent 2D overlay (weather, signs, previews, outlines) and
- *      #view, which takes the input as it always did (Renderer.mountLayers).
- *      It is drawn at `sceneScale` of the view's pixels, the 3D ground at
- *      its own share (the render scale: renderScale.js), and the page
- *      stretches it to the view.
+ *      #view, which takes the input (Renderer.mountLayers). It is drawn at
+ *      `sceneScale` of the view's pixels, the ground at its own share (the
+ *      render scale: renderScale.js), and the page stretches it to the view.
  *
  * Draw calls: quads are batched in the painter's order, up to SLOTS textures
  * a batch (the fragment shader picks the texture by a per-vertex slot), so a
  * new texture only starts a new draw call when the batch has no free slot.
- * An atlas of all sprites would make that one call; not needed yet.
  *
  * A lost WebGL context (the GPU reset, too many contexts) makes `ready`
- * false and the renderer draws with the Classic back end until it is back.
+ * false; the renderer says so on the screen until it is back.
  * ----------------------------------------------------------------------------
  */
 
@@ -81,17 +72,17 @@ import { LOOK, paintSurfaces, resetLook } from './materials.js';
 import { tileOfWorld } from '../render/camera.js';
 import { GpuTimer } from './gpuTimer.js';
 import { PostPass } from './postPass.js';
-import { cloudPuffSpec, CLOUD_RGB } from '../render/ambient.js';
+import { cloudPuffSpec, CLOUD_RGB, drawGulls } from '../render/ambient.js';
 import { FLASH_RGB } from '../render/weather.js';
-import { drawGulls } from '../render/waterArt.js';
 import { AutoScale, startRung, fixedScale } from './renderScale.js';
 import { gpuOf, isSoftwareGpu } from '../render/perf.js';
 import { WalkerPass } from './walkers/pass.js';
 import { ShipPass } from './ships/pass.js';
 import { UnitPass } from './units/pass.js';
 import { venueShows } from './models/venueShow.js';
+import { IconPass } from './iconPass.js';
 
-/** The 2D canvas's background (Renderer.render fills it first). */
+/** What shows where nothing is drawn. */
 const BACKGROUND = 0x2a241c;
 /** Ground quads lie this much (D, tiles) behind the ground, so a model's foot is never painted over by the tile under it. */
 const GROUND_BIAS = 0.02;
@@ -161,16 +152,13 @@ const WHITE = [1, 1, 1, 1];
 export class WebGLBackend {
   /**
    * @param {import('../render/renderer.js').Renderer} r
-   * Throws when WebGL is not available (the caller keeps the Classic back end).
+   * Throws when WebGL 2 is not available (App.startRenderer tells the player).
    */
   constructor(r) {
     this.r = r;
     this.kind = 'webgl';
-    // Closer zoom levels than Classic's, to see the models up close (the renderer gives them to its camera).
-    this.zoomLevels = CONFIG.ZOOM_LEVELS_3D;
     // Its canvas is on the page, under the renderer's 2D overlay (Renderer.mountLayers): its
     // picture is never copied. `sceneScale` is the share of the view's device px it is drawn at.
-    this.composes = true;
     this.sceneScale = 1;
     this.canvas = makeCanvas(r.camera.viewW, r.camera.viewH);
     // Colors are the art's bytes: no conversion to or from linear light anywhere.
@@ -234,12 +222,10 @@ export class WebGLBackend {
     // warehouses' kits, placed through the model pass.
     this.walkers = new WalkerPass(this.rig.modelSlot);
     this.drawsWalkers = false;
-    this.walkersOn = true;
     this.models.extra = (mp, lod) => this.walkers.placeLoads(mp, lod);
     // The ships and boats in 3D (ships/pass.js): hulls and sails as the model pass's kits, crews of the people system.
     this.ships = new ShipPass(this.rig.modelSlot);
     this.drawsShips = false;
-    this.shipsOn = true;
     const walkersExtra = this.models.extra;
     this.models.extra = (mp, lod) => {
       walkersExtra(mp, lod);
@@ -248,22 +234,20 @@ export class WebGLBackend {
     // The land units as 3D figures while the models draw (units/pass.js): soldiers, raiders, wolves.
     this.units = new UnitPass(this.rig.modelSlot);
     this.drawsUnits = false;
-    // (Off: the units' sprites, as before; the console and the measurements compare the two.)
-    this.unitsOn = true;
     this.lastBegin = 0;
-    // The trees and rocks as models (flora/floraPass.js), with the 3D ground: `drawsFlora` tells the
-    // renderer to leave their sprites out this frame.
+    // The trees and rocks (flora/floraPass.js); `drawsFlora` once they are ready.
     this.flora = new FloraPass(gl, this.rig);
     this.drawsFlora = false;
     // The night and the flash over the scene (postPass.js), and the cloud shade's soft disc.
     this.postPass = new PostPass(gl);
     this.puffTex = null;
     this.layers = null; // this frame's (post)
-    // The 3D ground (setGround): null while it is off.
+    // The ground (setGround), and whether the sun casts the models' shadows on it (High, ready).
     this.groundPass = null;
-    this.groundMode = 'off';
-    this.drawsGround = false;
+    this.groundMode = '';
     this.modelShadows = false;
+    // The build menu's icons, taken of the models (icon).
+    this.icons = null;
 
     this.camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
     this.zA = 0;
@@ -304,20 +288,11 @@ export class WebGLBackend {
   /** Can it draw? Not while its WebGL context is lost. */
   get ready() { return !this.lost; }
 
-  /**
-   * The 3D ground: 'high', 'low', 'off' (the ground's sprites, as before),
-   * or 'auto' (low on a software GL or a touch screen, else high). Off frees
-   * its textures; the painted layers stay in memory for the next time.
-   */
+  /** The ground: 'high', 'low', 'plain' (flat colours), or 'auto' (by the graphics chip: autoGround). */
   setGround(mode = 'auto') {
     this.groundAuto = mode === 'auto';
     const q = mode === 'auto' ? autoGround(this.gl, this.gpuClass) : mode;
     this.groundMode = q;
-    if (q === 'off') {
-      if (this.groundPass) this.groundPass.dispose();
-      this.groundPass = null;
-      return q;
-    }
     if (!this.groundPass) this.groundPass = new GroundPass(this.gl, q, this.rig);
     else this.groundPass.setQuality(q);
     this.groundPass.setScale(this.groundShare / this.sceneScale);
@@ -369,16 +344,9 @@ export class WebGLBackend {
     }
   }
 
-  /**
-   * Is a building type drawn as a 3D model now (it has one, and its textures
-   * and programs are ready)? A farm's only with the 3D ground on, which
-   * draws its field (with the ground's sprites, its sprite draws the field).
-   * Given the building, its type's `fits(b)` may keep its sprite (a fleet
-   * building of an older save, standing wholly on land: models/fleet.js).
-   */
-  hasModel(type, b = null) {
-    const def = MODELS[type];
-    return hasModel(type) && this.models.ready && (!def.needsGround || this.drawsGround) && (!b || !def.fits || def.fits(b));
+  /** Can a building type be drawn now (it has a model, and the models' textures and programs are ready)? */
+  hasModel(type) {
+    return this.models.ready && hasModel(type);
   }
 
   /**
@@ -389,6 +357,13 @@ export class WebGLBackend {
   modelCoverPx(b, place) {
     const v = MODELS[b.type].variant(b, place, this.models);
     return this.models.coverPx(v.key, v.state, v.ice);
+  }
+
+  /** What the model a building shows now covers, cell by cell (modelPass.js coverCells): { key, cells }, or null. For a click. */
+  modelCover(b, place) {
+    const v = MODELS[b.type].variant(b, place, this.models);
+    const cells = this.models.coverCells(v.key, v.state, v.ice, b.size);
+    return cells ? { key: `${v.key}|${v.state}|${v.ice ? 1 : 0}`, cells } : null;
   }
 
   /** A model's lamps at night (models.js modelLamps), for the renderer's light map. */
@@ -465,11 +440,11 @@ export class WebGLBackend {
     // The 3D world's light for this hour and sky (the ground's and the models').
     this.rig.ensureEnv();
     this.rig.light(r);
-    // The renderer leaves the ground's sprites out while this draws the ground.
-    this.drawsGround = !!this.groundPass && this.groundPass.sync(r, this.camera);
-    this.modelShadows = this.drawsGround && this.groundPass.quality === 'high';
-    // The trees and rocks: their map's changes, and whether they draw as models this frame.
-    this.drawsFlora = this.flora.sync(r, this.drawsGround, !!this.groundPass);
+    if (!this.groundPass) this.setGround('auto');
+    this.groundPass.sync(r, this.camera);
+    this.modelShadows = this.groundMode === 'high' && this.groundPass.full;
+    // The trees and rocks: their map's changes, and whether they draw this frame.
+    this.drawsFlora = this.flora.sync(r);
     // The models' programs, compiled in the background for the light they are drawn in.
     this.models.warm(this.camera, this.rig.sun.castShadow);
     // (Never waiting silently: a GPU that will not ready them is told to the console and the readout.)
@@ -478,16 +453,16 @@ export class WebGLBackend {
     const now = performance.now();
     const dt = this.lastBegin ? (now - this.lastBegin) / 1000 : 0;
     this.lastBegin = now;
-    if (this.models.ready && this.walkersOn) this.walkers.warm(this.gl, this.camera, this.rig.scene, (fn) => this.rig.withOutput(fn));
-    this.drawsWalkers = this.walkersOn && this.models.ready && this.walkers.compiled;
+    if (this.models.ready) this.walkers.warm(this.gl, this.camera, this.rig.scene, (fn) => this.rig.withOutput(fn));
+    this.drawsWalkers = this.models.ready && this.walkers.compiled;
     if (this.drawsWalkers) this.walkers.begin(cam.scale, r.motionOn ? r.time || 0 : 0, dt);
     // The ships in 3D: once the models draw and the crews' programs are compiled.
-    if (this.models.ready && this.shipsOn) this.ships.warm(this.gl, this.camera, this.rig.scene, (fn) => this.rig.withOutput(fn));
-    this.drawsShips = this.shipsOn && this.models.ready && this.ships.compiled;
+    if (this.models.ready) this.ships.warm(this.gl, this.camera, this.rig.scene, (fn) => this.rig.withOutput(fn));
+    this.drawsShips = this.models.ready && this.ships.compiled;
     if (this.drawsShips) this.ships.begin(r, r.motionOn ? r.time || 0 : 0, dt);
     // The units as 3D figures: likewise, their own programs compiled first.
-    if (this.models.ready && this.walkersOn) this.units.warm(this.gl, this.camera, this.rig.scene, (fn) => this.rig.withOutput(fn));
-    this.drawsUnits = this.walkersOn && this.unitsOn && this.models.ready && this.units.compiled;
+    if (this.models.ready) this.units.warm(this.gl, this.camera, this.rig.scene, (fn) => this.rig.withOutput(fn));
+    this.drawsUnits = this.models.ready && this.units.compiled;
   }
 
   /** The units' frame (units/pass.js begin): the game's ticks (with the frame's share), every unit, the view. */
@@ -664,8 +639,6 @@ export class WebGLBackend {
     this.rect(ATLAS, x0, y0, x0 + w, y1, cx, cy, cx + w, cy + h, d);
   }
 
-  ground(spr, wx, wy) { this.sprite(spr, wx, wy, -1); }
-
   groundFill(wx, wy, color) {
     const cam = this.r.camera;
     const k = cam.scale;
@@ -674,8 +647,6 @@ export class WebGLBackend {
     // (The four corners of Renderer.fillDiamond's tile, from the top round.)
     this.poly([[x, y], [x + HALF_W * k, y + HALF_H * k], [x, y + CONFIG.TILE_H * k], [x - HALF_W * k, y + HALF_H * k]], color, -1);
   }
-
-  groundLive(draw, box) { this.live(draw, box, -1); }
 
   fill(pts, color) { this.poly(pts, color, -1); }
 
@@ -699,8 +670,10 @@ export class WebGLBackend {
     for (const it of items) {
       if (it.kind === K_STRIP) {
         this.sprite(it.spr, it.wx, it.wy, it.d, it.full ? 0 : it.j, it.full ? 0 : it.n, it.alpha || 1);
-      } else if (this.drawsShips && (it.kind === K_WALKER || it.kind === K_UNIT) && !it.ringOnly && this.ships.take(it)) {
-        // A ship or boat drawn in 3D (ships/pass.js): only its marks (the selected one's ring, a warship's health) as live art.
+      } else if ((it.kind === K_WALKER && !it.ringOnly) || (it.kind === K_UNIT && it.marks === undefined)) {
+        // A ship or boat (ships/pass.js), once its programs are compiled: only its marks (the selected
+        // one's ring, a warship's health) are live art.
+        if (!this.drawsShips || !this.ships.take(it)) continue;
         const mk = this.ships.marks;
         if (mk) this.live(mk.draw, mk.box, it.d);
       } else if (it.kind === K_PROJ) {
@@ -716,8 +689,8 @@ export class WebGLBackend {
    * particles, the gulls over the fishing grounds and the birds, painted as
    * live art like a walker; the cloud shade's puffs as quads of one soft
    * disc; then (present) the night and the lightning's flash (postPass.js).
-   * All after the build ghost, in front of everything, in the 2D canvas's
-   * order: particles, gulls, clouds, birds.
+   * All after the build ghost, in front of everything: particles, gulls,
+   * clouds, birds.
    */
   post(layers) {
     const r = this.r;
@@ -739,8 +712,7 @@ export class WebGLBackend {
   }
 
   /**
-   * One smoke, dust or spark particle as a tinted quad, the same shape and
-   * colour as effects.js drawParticle: a puff is a disc of its colour at
+   * One smoke, dust or spark particle (effects.js) as a tinted quad: a puff is a disc of its colour at
    * half alpha fading out, a spark a flat square fading from yellow to red.
    * Up to 600 live at once, so they are quads of two shared textures rather
    * than a Canvas2D cell each, re-uploaded every frame.
@@ -766,9 +738,8 @@ export class WebGLBackend {
 
   /**
    * An arrow, sling stone or fire pot in flight as tinted quads of shared
-   * textures (the shaft, the disc) at its depth in the painter's order:
-   * the picture of militaryArt.drawProjectile without a live-atlas cell
-   * each. The geometry is in projectileQuads.js.
+   * textures (the shaft, the disc) at its depth in the painter's order. The
+   * geometry is in projectileQuads.js.
    */
   projectile(it, cam) {
     const k = cam.scale;
@@ -857,27 +828,17 @@ export class WebGLBackend {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, Math.max(used, this.atlasUsed));
     this.atlasUsed = used;
-    const r = this.r;
-    const origin = r.liveOrigin;
-    try {
-      for (const L of this.lives) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(L.cx, L.cy, L.w, L.h);
-        ctx.clip();
-        ctx.setTransform(1, 0, 0, 1, L.cx - L.x, L.cy - L.y);
-        origin[0] = L.cx - L.x;
-        origin[1] = L.cy - L.y;
-        try {
-          L.draw(ctx);
-        } finally {
-          ctx.restore();
-        }
+    for (const L of this.lives) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(L.cx, L.cy, L.w, L.h);
+      ctx.clip();
+      ctx.setTransform(1, 0, 0, 1, L.cx - L.x, L.cy - L.y);
+      try {
+        L.draw(ctx);
+      } finally {
+        ctx.restore();
       }
-    } finally {
-      // (Back to the 2D canvas's own even if art threw: the Classic back end may draw the next frame.)
-      origin[0] = 0;
-      origin[1] = 0;
     }
     if (used && !fresh) this.gl.copyTextureToTexture(this.atlasSrc, this.atlasTex, this.region.set(this.region.min.set(0, 0), this.region.max.set(W, used)));
     // The live quads' texture coordinates were in px: now the size is known.
@@ -959,11 +920,11 @@ export class WebGLBackend {
       walkers += this.units.end();
     }
     else this.units.hide();
-    const built = this.models.update(r, this.placed, lodFor(this.groundMode === 'low' ? cam.scale / 2 : cam.scale), this.ghosts);
+    const built = this.models.update(r, this.placed, lodFor(this.groundMode === 'high' ? cam.scale : cam.scale / 2), this.ghosts);
     // The trees and rocks in view (or, while they cannot draw yet, their kits and programs prepared).
     const flora = this.flora.update(r, this.camera, this.drawsFlora, this.groundMode);
     const models = built + flora + walkers + ships;
-    if (this.drawsGround || models || this.ghosts.length) {
+    {
       const vw = cam.viewW / cam.scale;
       const vh = cam.viewH / cam.scale;
       const c = [tileOfWorld(cam.x, cam.y), tileOfWorld(cam.x + vw, cam.y), tileOfWorld(cam.x, cam.y + vh), tileOfWorld(cam.x + vw, cam.y + vh)];
@@ -977,26 +938,21 @@ export class WebGLBackend {
       this.ships.setCasting(shadows);
       this.units.setCasting(shadows);
     }
-    if (this.drawsGround) {
-      const gp = this.groundPass;
-      // The models' opaque parts (with the sun's shadow map, High), the ground's picture copied in
-      // behind them (drawn at its own scale: groundPass.js), then their water over it.
-      if (models) this.rig.renderModels(this.camera, 'opaque');
-      gp.render(this.camera, `${cam.x},${cam.y},${cam.scale},${cam.viewW},${cam.viewH},${cam.turn}`);
-      if (models && this.rig.hasSeeThrough()) this.rig.renderModels(this.camera, 'see-through');
-    } else if (models) {
-      this.rig.renderModels(this.camera);
-    }
+    // The models' opaque parts (with the sun's shadow map, High), the ground's picture copied in
+    // behind them (drawn at its own scale: groundPass.js), then their water over it.
+    if (models) this.rig.renderModels(this.camera, 'opaque');
+    this.groundPass.render(this.camera, `${cam.x},${cam.y},${cam.scale},${cam.viewW},${cam.viewH},${cam.turn}`);
+    if (models && this.rig.hasSeeThrough()) this.rig.renderModels(this.camera, 'see-through');
     g.groups = sceneGroups;
     gl.render(this.quadScene, this.camera);
-    // The build ghost over the sprites, as the 2D ghost is drawn (sunRig.js renderGhosts).
+    // The build ghost over the sprites (sunRig.js renderGhosts).
     if (this.ghosts.length) this.rig.renderGhosts(this.camera);
     if (postGroups.length) {
       g.groups = postGroups;
       gl.render(this.quadScene, this.camera);
     }
     g.groups = sceneGroups.concat(postGroups);
-    // The night, then the lightning's flash, over all of it (the 2D canvas's steps, on the GPU).
+    // The night, then the lightning's flash, over all of it.
     const L = this.layers;
     if (L && L.night) this.postPass.night(L.night.tint, L.night.lights, cam.viewW, cam.viewH, this.sceneScale);
     if (L && L.flash > 0) this.postPass.flash(FLASH_RGB.split(',').map((v) => Number(v) / 255), L.flash, cam.viewW, cam.viewH);
@@ -1021,16 +977,27 @@ export class WebGLBackend {
     st.live = this.lives.length;
     st.liveDropped = this.dropped;
     st.liveTexture = `${this.atlas.width}x${this.atlas.height}`;
-    st.ground = this.groundPass ? (this.drawsGround ? this.groundMode : this.groundPass.failed ? 'failed' : 'loading') : 'off';
+    st.ground = this.groundMode === 'plain' || this.groundPass.full ? this.groundMode : this.groundPass.failed ? 'failed' : 'loading';
     // (When the ground's layers were painted on the GPU, from its pass's start.)
-    st.groundMs = this.groundPass ? Math.round(this.groundPass.loadMs) : 0;
-    st.groundTexReady = this.groundPass ? this.groundPass.texturesReady : false;
-    st.groundRedraws = this.groundPass ? this.groundPass.redraws : 0;
-    st.groundCompileMs = this.groundPass ? Math.round(this.groundPass.compileMs) : 0;
-    st.groundSteps = this.groundPass ? this.groundPass.steps : null;
+    st.groundMs = Math.round(this.groundPass.loadMs);
+    st.groundTexReady = this.groundPass.texturesReady;
+    st.groundRedraws = this.groundPass.redraws;
+    st.groundCompileMs = Math.round(this.groundPass.compileMs);
+    st.groundSteps = this.groundPass.steps;
   }
 
-  /** Free everything on the GPU (the player went back to the Classic renderer). */
+  /**
+   * A picture of building tool `key` for the build menu: a canvas (transparent
+   * round the model), or null for a tool with no model. Call it between
+   * frames, once `models.ready`: it draws on this canvas, which the next frame
+   * covers (iconPass.js).
+   */
+  icon(key) {
+    this.icons ||= new IconPass(this);
+    return this.icons.take(key);
+  }
+
+  /** Free everything on the GPU. */
   dispose() {
     if (this.r.sprites.onDrop) this.r.sprites.onDrop = null;
     for (const t of this.textures.values()) t.dispose();
@@ -1071,14 +1038,13 @@ function liveTexture(canvas) {
 }
 
 /**
- * The 3D ground's quality on this device when the player leaves it to the
- * game: off (the flat sprites) on a software GL (no GPU: SwiftShader,
- * llvmpipe, as on the CI), low on touch screens (phones and tablets), high
- * elsewhere.
+ * The ground's quality on this device when the player leaves it to the game:
+ * plain on a software GL (no graphics chip: SwiftShader, llvmpipe, as on the
+ * CI), low on touch screens (phones and tablets), high elsewhere.
  */
 function autoGround(renderer, cls = 'card') {
-  // Without a GPU the ground's shader is a slideshow (groundPass.js): the flat sprites then.
-  if (cls === 'software' || softwareGL(renderer)) return 'off';
+  // (Without a GPU the full ground's shader is a slideshow: groundPass.js.)
+  if (cls === 'software' || softwareGL(renderer)) return 'plain';
   // A GPU in the processor (a laptop's Intel UHD ran High at 100% and sluggish): Low, which keeps
   // its picture while the view is still. The render scale's Auto also draws it smaller there.
   if (cls === 'integrated') return 'low';

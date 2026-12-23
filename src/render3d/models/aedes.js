@@ -2,7 +2,7 @@
  * models/aedes.js
  * ----------------------------------------------------------------------------
  * The small temple of the 3D look (aedes, a god's house) on a 2 x 2
- * footprint (8 m), from the record rather than the 2D sprite: the Roman
+ * footprint (8 m), from the record: the Roman
  * podium temple in small, after the Temple of Portunus by the Tiber (a
  * tetrastyle porch on a high podium, its cella walls set with pilasters,
  * tufa and travertine stuccoed white), the Maison Carree at Nimes (its

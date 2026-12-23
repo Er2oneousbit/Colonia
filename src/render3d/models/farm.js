@@ -19,8 +19,8 @@
  *   horse:coat:pose      paddock's horses, moving by their matrices
  *
  * What the sim says, and what it shows (farmLook):
- *   - the field's step from its progress, as the 2D art reads it
- *     (buildingArt.js artState: 0 to 4 by fifths): 0 just harvested and
+ *   - the field's step from its progress
+ *     (0 to 4 by fifths): 0 just harvested and
  *     sown, 1 sprouting, 2 growing, 3 ripening (fruit growing on the trees
  *     and vines), 4 ripe (the harvest: sheaves, ladders, full baskets)
  *   - resting for the winter (sim/production.js farmDormant, Insane): the
@@ -30,7 +30,7 @@
  *     cart gone, the stacks slumped, the pond gone green
  *   - the herd (a ranch's breeding mares, sim's b.herd: 2 to 8) is the
  *     horses in the paddock; a pig farm's pigs grow in number with its
- *     step, as the 2D art's do, the young ones piglets
+ *     step, the young ones piglets
  *   - the month (the seasons shown) gives the trees' and vines' look:
  *     bare in winter, blossom (apple, pear) or young leaf in spring, full
  *     leaf in summer, autumn colours (orchard.js treeLookOf); the olive
@@ -61,7 +61,7 @@ export const ORCHARD_ROWS = Object.freeze(['apple', 'pear', 'fig']);
 /** A new ranch's mares (data/units.js HERD_START): a ghost's. */
 const GHOST_HERD = 2;
 
-/** The field's step from its progress (0..100), as the 2D art reads it: 0 to 4 by fifths. */
+/** The field's step from its progress (0..100): 0 to 4 by fifths. */
 export function farmStep(progress) {
   return Math.max(0, Math.min(4, Math.floor((progress || 0) / 20)));
 }
@@ -71,7 +71,7 @@ export function fruitOf(step) {
   return step >= 4 ? 2 : step === 3 ? 1 : 0;
 }
 
-/** Pigs in the pen: more as the litter grows (as the 2D art's), two in a winter's rest (the rest in the sty). */
+/** Pigs in the pen: more as the litter grows , two in a winter's rest (the rest in the sty). */
 export function pigCount(step, cond) {
   return cond === 'r' ? 2 : 2 + step * 2;
 }
@@ -229,8 +229,6 @@ const KEEP = 600;
  */
 export function farmModel(type) {
   return Object.freeze({
-    // (Its field is the 3D ground's: with the ground's sprites, the farm keeps its sprite.)
-    needsGround: true,
     // Programs to compile before the first farm draws (every material of a farm is in these).
     warm: type === 'farm_wheat' ? ['farmstead:n', 'dress:wheat:0:n', 'dress:flax:0:i', 'tree:apple:0:leaf:2', 'pig:0:stand'] : [],
     variant(b, place, ctx) {

@@ -2,8 +2,7 @@
  * models/basilica.js
  * ----------------------------------------------------------------------------
  * The Hall of Justice (basilica) of the 3D look, a monument on a 5 x 5
- * footprint (20 m), as the earliest kind of basilica, from the record
- * rather than the 2D sprite:
+ * footprint (20 m), as the earliest kind of basilica, from the record:
  *
  *   - The Basilica Porcia (184 BC) and the Aemilia (179 BC) as first built,
  *     on the Forum Romanum: a long roofed hall beside the forum, a nave

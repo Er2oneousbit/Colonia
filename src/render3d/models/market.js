@@ -2,7 +2,7 @@
  * models/market.js
  * ----------------------------------------------------------------------------
  * The market (Macellum) of the 3D look, 2 x 2 tiles (8 m square), from the
- * Roman provisions market as it survives rather than from the 2D sprite:
+ * Roman provisions market as it survives:
  *
  *   - Pompeii's macellum on the forum (a court ringed by shops, a tholos
  *     over a water basin in its middle, where fish scales were found in the

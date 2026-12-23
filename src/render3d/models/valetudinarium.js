@@ -2,7 +2,7 @@
  * models/valetudinarium.js
  * ----------------------------------------------------------------------------
  * The hospital of the 3D look: a valetudinarium on a 3 x 3 footprint (12 m),
- * from the record rather than from the 2D sprite:
+ * from the record:
  *
  *   - Rome's hospitals were the army's: the legionary fortresses' at
  *     Inchtuthil, Novaesium (Neuss), Vetera (Xanten), Carnuntum, the

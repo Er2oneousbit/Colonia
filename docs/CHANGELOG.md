@@ -3,6 +3,42 @@
 Every release, newest first: what changed and why, with what was measured.
 The plan, the open lists and the decisions live in [ROADMAP.md](ROADMAP.md); the parity numbers (#n) there point at these entries.
 
+## v0.30.26
+
+One renderer: the 2D sprite renderer (Classic) is gone.
+
+* **The city is always drawn in 3D.** *Settings > Renderer* and the `renderer=` flag are gone with the other choice; saves are untouched. The game needs WebGL 2, which every current browser has; without it the page says so and what to do.
+* **The city shows at once.** A plain ground stands in while the full one gets ready, where the 2D sprites used to.
+* ***Settings > Ground*: Plain** (flat colours) takes the place of the flat 2D ground, for a computer with no graphics chip. A stored *Flat* becomes *Auto*.
+* **Build menu icons are pictures of the 3D models**, so an icon shows what will stand on the map.
+* **Clicks see past low walls**: a building hides a person from a click only where its model really stands in front of them, not anywhere under its highest point.
+* A lost graphics context says so on the screen until the browser gives it back.
+* The file is 270 KB smaller, and some 17,000 lines of code lighter.
+* A test fails if a building, walker or soldier is ever added without a 3D model.
+* The smoke test draws in 3D throughout; `--gpu` runs it on the computer's own graphics chip.
+
+## v0.30.25
+
+Roads and the landscape.
+
+* **Country roads are cart roads**: two wheel ruts that follow every bend and meet at the crossings, grass on the crown between them, crumbling shoulders, edges that wander, rounded corners. They were straight ribbons of grit.
+* **Streets** are warmer lava stone with a darker gutter, and the kerbs no longer shout.
+* **Dry ground grows things**: myrtle, wild olive and laurel in thickets and clearings, field stones among them, and a bush here and there in open pasture. They are scenery only: build over them as before.
+* **Rocks are crags**: a leaning block with others split from it, broken faces, where they were stacks of rounded slabs.
+* **The sea** is green over the shelf and deepens in patches, with swells breaking as they come in; fewer sparkles.
+* The map's rim is a soft line, not a black one, and one kind of ground runs into the next more gently.
+* 1509 unit tests
+
+## v0.30.24
+
+The first of the art's second pass: what every building stands in.
+
+* **Woods that look like woods.** A crown was loose cards a metre wide with some fifteen leaves on each, and the bare limbs showed through. It is now a heap of leafy boughs, each a solid body lit on top and dark beneath, dressed in sprays of leaves about two thirds the size. Stone pines read as parasols, and trunks are bark brown, not pink.
+* **Daylight no longer turns stone lavender.** The sky that lights the shade has sunlit haze in it, so white marble in shadow is white and foliage is green, not teal.
+* **Pasture in drifts** of sun-dried and damp green instead of one flat colour, and a forest floor of moss and olive-brown litter instead of red.
+* Frame time on an RTX 5060 Ti at 2x pixels, against v0.30.23: 15.5 ms in a wood at mid zoom (15.3), 16.7 closer (15.8), 13.1 at the closest measured (10.2).
+* 1508 unit tests
+
 ## v0.30.23
 
 * **The last of the audit's leftovers** (#9). 43 exports nothing used are gone (the vault and drum builders the baths' rebuild left behind, name lists, triangle counters), with the imports only they needed; nothing on screen changes. A unit test now fails when an export is used nowhere at all.

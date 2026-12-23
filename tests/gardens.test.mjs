@@ -33,8 +33,6 @@ import { serializeGame, deserializeGame } from '../src/core/save.js';
 import { planCity, SENSIBLE } from '../src/sim/capacity.js';
 import { overlayByKey } from '../src/render/overlays.js';
 import { careText, careNote, careTip } from '../src/ui/gardenInfo.js';
-import { artState } from '../src/render/buildingArt.js';
-import { buildingKey } from '../src/render/renderer.js';
 import { newGame as smallGame, build, findFree } from './helpers.mjs';
 
 log.setLevel('error');
@@ -368,15 +366,3 @@ test('overlay: the Gardens and statues overlay stands each one by its care, with
   assert.equal(careTip(game, g), 'Tended (last tended today)');
 });
 
-test('render: an untended garden or statue has a sprite of its own; a tended one keeps the old key', () => {
-  const game = newGame({ seed: 'look' });
-  const g = decoration(game, 'garden');
-  assert.equal(artState(g), 0);
-  const fresh = buildingKey(g, 0, artState(g));
-  assert.equal(fresh, `b:garden:1:0:0`, 'as before gardens faded');
-  g.careStep = 1;
-  assert.equal(artState(g), 0, '80%: still looks kept');
-  g.careStep = 2;
-  assert.equal(artState(g), 1, '60% and less: dry and dull');
-  assert.notEqual(buildingKey(g, 0, artState(g)), fresh);
-});

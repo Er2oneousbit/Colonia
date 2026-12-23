@@ -5,7 +5,7 @@
  * his horse; a chariot's car, ponies, driver and warrior; an elephant, its
  * mahout and the man in its tower; a wolf), what each wears and carries, and
  * which clips each plays as it moves, waits, holds the line, strikes, takes
- * a blow and falls. Fresh designs from the record, never the sprites':
+ * a blow and falls. Fresh designs from the record:
  *
  *   Rome
  *     legionary    the late Republic's: a bronze Montefortino helmet with its

@@ -47,7 +47,7 @@ import { cast, NOBODY } from '../people/actors.js';
 import { buildTholus, buildTholusColumn, THOLUS_COLUMNS, THOLUS_LAMPS, tholusVents, tholusActors } from './tholus.js';
 import { buildSacellum, SACELLUM_LAMPS, SACELLUM_TREE, SACELLUM_GIFTS, sacellumActors } from './sacellum.js';
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
 const frost = (place) => ((place && place.snow) || 0) >= 2;
 
 /** The small and the grand temples' types, by god. */

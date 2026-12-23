@@ -2,7 +2,7 @@
  * models/academia.js
  * ----------------------------------------------------------------------------
  * The academy of the 3D look: a school of rhetoric and philosophy on a
- * 3 x 3 footprint (12 m), from the record rather than the 2D sprite:
+ * 3 x 3 footprint (12 m), from the record:
  *
  *   - Plato taught in the grove of the hero Academus outside Athens,
  *     Aristotle walking in the Lyceum's covered walk (the peripatos); the

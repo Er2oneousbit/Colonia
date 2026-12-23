@@ -10,21 +10,26 @@
  * cypress's flame, the stone pine's parasol, the holm oak's dome, the
  * poplar's tall oval, the pollard willow's mop) and the tree is grown into
  * it: the limbs head for points on the envelope round the trunk, their
- * branches for points near those, the twigs nearer still, and the foliage
- * clusters at the tips, so the outline is the species' whatever the seed.
- * A broad crown is left with gaps (the deciduous oak's) or packed with a
- * darker inner layer of sprays (`core`: the holm oak's, the cypress's
- * density), so light shows through where it does in nature.
+ * branches for points near those, the twigs nearer still, so the outline is
+ * the species' whatever the seed.
  *
- * Foliage cards: each a spray from its texture's atlas, its foot at the
- * twig, turned outward and up, bent (two triangles a side at the full
- * level, folded along its twig), drawn from both sides with the crown's
- * outward normal (floraMaterials.js), coloured by the species and season in
- * its vertex colours and shaded darker toward the crown's middle and its
- * underside (the leaves shade each other). Levels of detail: 0 every twig
- * and small sprays; 1 the limbs and branches, sprays twice the size, a
- * quarter as many; the far level is an impostor (impostors.js) baked from
- * level 1.
+ * Mass second. A crown in leaf is a heap of boughs, each a rounded mass of
+ * leaves lit on its top and dark beneath, not a cloud of loose cards: seen
+ * from the game's distance it is those masses the eye reads. So the envelope
+ * is filled with lobes (lobesOf): each a lumpy closed body in a surface of
+ * small leaves (`leaf-mass`), which hides the limbs and is what the crown
+ * weighs, dressed in sprays that break its outline into leaves. A crown
+ * thin in leaf (spring's, the winter oak's) has smaller bodies, and bare
+ * wood none.
+ *
+ * Foliage cards: each a spray from its texture's atlas, lying on its lobe
+ * like a shingle and lifting off it toward its tip, bent (two triangles a
+ * side at the full level, folded along its twig), drawn from both sides with
+ * its lobe's outward normal (floraMaterials.js), coloured by the species and
+ * season in its vertex colours and shaded darker toward the lobe's and the
+ * crown's underside (the leaves shade each other). Levels of detail: 0 small
+ * sprays; 1 fewer and larger ones on plainer lobes; the far level is an
+ * impostor (impostors.js) baked from level 1.
  *
  * Looks (species.js lookOf): leaf, spring (young leaves, lighter, fewer),
  * autumn (the species' colours, thinning), bare (winter wood: every twig
@@ -34,13 +39,14 @@
  * ----------------------------------------------------------------------------
  */
 
-import { Group, Mesh, BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
+import { Group, Mesh, BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, Vector3 } from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { limb } from '../models/orchard.js';
 import { merge, triangles } from '../shapes.js';
 import { artRng, smoothstep } from '../texgen.js';
 import { lin } from '../models/rural.js';
 import { SPECIES } from './species.js';
-import { barkMaterial, foliageMaterial } from './floraMaterials.js';
+import { barkMaterial, foliageMaterial, massMaterial } from './floraMaterials.js';
 
 /** The flora's sizes against nature's (species.js gives nature's, a little under): one knob for all. */
 export const FLORA_SCALE = 0.8;
@@ -65,21 +71,23 @@ export const ENVELOPES = Object.freeze({
   palm: { y0: 0.8, y1: 1, radius: () => 1 },
 });
 
-/** Sprays a square metre of crown at each level of detail, and their size against level 0's. */
-const LOD_CARDS = [0.55, 0.2];
-const LOD_SIZE = [1.45, 2.1];
+/** How many times over the sprays cover the lobes at each level of detail, and their size against the species'. */
+const LOD_COVER = [1.9, 1.8];
+const LOD_SIZE = [1.35, 1.9];
+/** The most sprays a tree carries at each level (four and two triangles each); a shrub about a third (dry ground is full of them). */
+const LOD_MAX = [800, 420];
 
 const V = (x, y, z) => new Vector3(x, y, z);
 
 /** An sRGB colour as linear [r, g, b], scaled to undo the spray textures' own pale grey (about 0.66 linear). */
-const leafLin = (hex) => lin(hex, 1.5);
+const leafLin = (hex) => lin(hex, 1.9);
 
 /** A bark tint (sRGB) as a multiplier about 1: the texture's own tone kept, its hue moved. */
 function barkTint(hex) {
   const c = lin(hex);
   const l = (c[0] + c[1] + c[2]) / 3 || 1;
-  // (Half the hue only: a tint, not a paint.)
-  return c.map((v) => 0.5 + 0.5 * Math.min(1.6, (v / l) * 0.95));
+  // (A third of the hue: a tint, not a paint.)
+  return c.map((v) => 0.64 + 0.3 * Math.min(1.6, v / l));
 }
 
 /** The crown of species `s` at scale `k`: its centre's height, foot, top, radius and envelope. */
@@ -99,8 +107,7 @@ function onEnvelope(cr, az, t, f, lump = 0) {
 
 /**
  * Grow the skeleton: limbs as point lists with radii and levels, and the
- * anchors where foliage clusters ({ p, out (outward), depth 0 at the
- * envelope, 1 deep inside }).
+ * anchors at the twigs' tips ({ p }), where winter's finest twigs spring.
  */
 function grow(sp, s, k, rnd, lod) {
   const cr = crownOf(s, k);
@@ -189,7 +196,7 @@ function grow(sp, s, k, rnd, lod) {
       bm.y += 0.1 * p0.distanceTo(tip);
       const br = r0 * 0.45;
       limbs.push({ pts: [p0.toArray(), bm.toArray(), tip.toArray()], r0: br, r1: br * 0.35, level: 2 });
-      anchors.push({ p: tip, depth: 0 });
+      anchors.push({ p: tip });
       // Twigs: shorter, off the branch's outer half, to just inside the envelope.
       const nt = s.twig.twigs;
       for (let q = 0; q < nt; q++) {
@@ -202,16 +209,9 @@ function grow(sp, s, k, rnd, lod) {
         const d = tw.distanceTo(t0);
         if (d > 0.9 * k) tw.lerp(t0, 1 - (0.9 * k) / d);
         if (lod === 0) limbs.push({ pts: [t0.toArray(), t0.clone().lerp(tw, 0.5).add(V(0, 0.05, 0)).toArray(), tw.toArray()], r0: br * 0.4, r1: 0.006, level: 3 });
-        anchors.push({ p: tw, depth: 0 });
+        anchors.push({ p: tw });
       }
     }
-  }
-  // The dense crowns' inner foliage: anchors deeper inside (darker sprays behind the outer ones).
-  const nCore = Math.round(anchors.length * (s.leaf.core || 0) * 0.45);
-  for (let i = 0; i < nCore; i++) {
-    const az = rnd() * 6.28;
-    const t = 0.1 + rnd() * 0.85;
-    anchors.push({ p: onEnvelope(cr, az, t, 0.45 + rnd() * 0.3, 0), depth: 1 });
   }
   return { limbs, anchors, cr };
 }
@@ -245,7 +245,7 @@ export function cardGeometry(cards, tex, fold) {
     n.crossVectors(cd.side, cd.dir).normalize();
     // Its plane's normal, turned toward the crown's outward normal: the crown is lit as one mass.
     if (n.dot(cd.out) < 0) n.negate();
-    const bent = tmp.copy(n).lerp(cd.out, 0.72).normalize();
+    const bent = tmp.copy(n).lerp(cd.out, 0.85).normalize();
     const base = pos.length / 3;
     const corner = (a, b, lift) => {
       // a across (-0.5..0.5), b along (0..1); lift: the fold's rise toward the normal.
@@ -318,12 +318,13 @@ export function buildTree({ species = 'holm', variant = 0, look = 'leaf', lod = 
   const { limbs, anchors, cr } = grow(species, s, k, rnd, lod);
   const fol = foliageOf(s, look);
   const bare = fol.share === 0 || look === 'dead' || look === 'blossom';
+  // (In leaf the lobes hide the twigs, so they are left out.)
   // The wood. In winter (and under blossom) the twigs show at the middle level too, finer at the full.
   const wood = [];
   const tint = barkTint(s.bark.tex === 'bark' ? s.bark.tint : s.bark.tint);
   const twigTint = s.colours.twigs && bare ? lin(s.colours.twigs, 1.6) : null;
   for (const l of limbs) {
-    if (lod === 1 && l.level > (bare ? 3 : 2)) continue;
+    if (l.level > (bare ? 3 : lod ? 1 : 2)) continue;
     const radial = l.level === 0 ? (lod ? 7 : 11) : l.level === 1 ? (lod ? 5 : 7) : l.level === 2 ? (lod ? 3 : 5) : 3;
     const segs = l.level === 0 ? 0 : l.level >= 2 ? 2 : lod ? 3 : 0;
     let bump = null;
@@ -345,7 +346,6 @@ export function buildTree({ species = 'holm', variant = 0, look = 'leaf', lod = 
   // Bare wood's finer twigs (the crown's winter outline): a few at every anchor.
   if (bare && lod === 0) {
     for (const a of anchors) {
-      if (a.depth > 0) continue;
       for (let j = 0; j < 3; j++) {
         const az = rnd() * 6.28;
         const L = 0.25 + rnd() * 0.35;
@@ -359,56 +359,35 @@ export function buildTree({ species = 'holm', variant = 0, look = 'leaf', lod = 
     }
   }
   add(merge(wood), barkMaterial(species), 'bark');
-  // The foliage.
-  const leafCards = [];
-  const flowerCards = [];
-  const cards = Math.max(4, Math.round(crownArea(cr) * s.leaf.dens * LOD_CARDS[lod]));
-  const size = s.leaf.card * LOD_SIZE[lod] * (fol.size || 1);
-  const center = V(0, cr.cy, 0);
+  // The foliage: the lobes' bodies, and the sprays over them.
   const pal = (list) => leafLin(list[Math.floor(rnd() * list.length)]);
   const under = s.colours.under;
-  // Where a spray grows: a third at the twigs' tips (the crown's structure), the rest spread over
-  // the envelope's surface by its area (so the outline is full whatever the twigs reached), and in
-  // the dense crowns a share deeper inside, darker. A broad crown keeps its gaps: patches of its
-  // surface are left bare.
-  const gapPh = rnd() * 6.28;
-  const gappy = s.form === 'broad' || s.form === 'parasol' ? 0.5 : s.form === 'round' ? 0.75 : 2;
-  const maxR = Math.max(...Array.from({ length: 16 }, (_, i) => cr.env.radius((i + 0.5) / 16)));
-  const spot = () => {
-    const u = rnd();
-    if (u < 0.3 && anchors.length) return anchors[Math.floor(rnd() * anchors.length)];
-    const deep = u > 1 - (s.leaf.core || 0) * 0.3;
-    for (let tries = 0; tries < 12; tries++) {
-      const t = rnd();
-      if (rnd() * maxR > cr.env.radius(t)) continue;
-      const az = rnd() * 6.28;
-      if (Math.sin(az * 2 + gapPh) * Math.sin(t * 7 + gapPh * 2) > gappy) continue;
-      // (The parasol is a cushion of tufts seen from above: its underside is the limbs, mostly bare.)
-      if (s.form === 'parasol' && t < 0.4 && rnd() < 0.7) continue;
-      return { p: onEnvelope(cr, az, t, deep ? 0.45 + rnd() * 0.3 : 0.8 + rnd() * 0.24, 0), depth: deep ? 1 : 0 };
-    }
-    return anchors[Math.floor(rnd() * anchors.length)] || { p: center.clone(), depth: 1 };
-  };
+  const lobes = lobesOf(s, cr, rnd);
+  // (A thin crown shows its wood: smaller bodies in spring and under winter's dead leaves, none among blossom.)
+  const body = fol.share === 0 || look === 'blossom' ? 0 : fol.share < 0.7 ? 0.6 : 0.86;
+  if (body) add(merge(lobes.map((l) => lobeBody(l, body, lod, pal(fol.palette), cr, rnd))), massMaterial(species), 'mass');
+  const leafCards = [];
+  const flowerCards = [];
+  const size = s.leaf.card * k * LOD_SIZE[lod] * (fol.size || 1);
+  const area = lobes.reduce((a, l) => a + l.r * l.r * 7, 0);
+  const cards = Math.min(LOD_MAX[lod] * (s.form === 'shrub' ? 0.35 : 1), Math.max(12, Math.round((area * LOD_COVER[lod]) / (size * size))));
   const place = (n, makeColour, into) => {
     for (let i = 0; i < n; i++) {
-      const a = spot();
-      into.push(card(a, cr, center, size * (0.8 + rnd() * 0.4) * (a.depth ? 0.85 : 1), rnd, makeColour(a), s));
+      const a = onLobes(lobes, area, rnd);
+      into.push(card(a, cr, size * (0.75 + rnd() * 0.5), rnd, makeColour(a), s));
     }
   };
   if (fol.share > 0) {
-    const n = Math.round(cards * fol.share);
-    // (The broad oak's crown has gaps: some anchors bare.)
-    place(n, (a) => {
+    place(Math.round(cards * fol.share), (a) => {
       let c = fol.mixIn && rnd() < fol.mixShare ? pal(fol.mixIn) : pal(fol.palette);
       // Undersides turned up by the wind: the poplar's and olive's silver, the holm oak's grey.
-      if (under && rnd() < 0.22) c = pal(under);
+      if (under && rnd() < 0.16) c = pal(under);
       return shadeOf(c, a, cr);
     }, leafCards);
   }
   if (fol.blossom) {
-    const n = Math.round(cards * fol.blossom);
     const bl = s.colours.blossom;
-    place(n, (a) => shadeOf(leafLin(bl[Math.floor(rnd() * bl.length)]).map((v) => v * 0.68), a, cr, 0.55), flowerCards);
+    place(Math.round(cards * fol.blossom), (a) => shadeOf(leafLin(bl[Math.floor(rnd() * bl.length)]).map((v) => v * 0.68), a, cr, 0.6), flowerCards);
   }
   if (leafCards.length) add(cardGeometry(leafCards, s.leaf.tex, lod === 0), foliageMaterial(species, null, lod > 0), 'leaves');
   if (flowerCards.length) add(cardGeometry(flowerCards, 'leaf-blossom', lod === 0), foliageMaterial(species, 'leaf-blossom', lod > 0), 'blossom');
@@ -417,53 +396,136 @@ export function buildTree({ species = 'holm', variant = 0, look = 'leaf', lod = 
   return { group, meshes, triangles: tris, height: cr.y1, radius: cr.R };
 }
 
-/** The crown's outer area (m^2): its envelope's surface, roughly, from a few rings. */
-function crownArea(cr) {
-  let a = 0;
-  const N = 12;
-  for (let i = 0; i < N; i++) {
-    const t = (i + 0.5) / N;
-    const r = cr.R * cr.env.radius(t);
-    a += 2 * Math.PI * r * ((cr.y1 - cr.y0) / N);
+/**
+ * The crown's lobes, filling its envelope: [{ c (its middle), r (its radius,
+ * m), sy (its height against its width) }]. The cypress's are one column,
+ * the pine's a flat cushion of tufts, the rest a heap round a middle one.
+ */
+function lobesOf(s, cr, rnd) {
+  const out = [];
+  const H = cr.y1 - cr.y0;
+  if (s.form === 'flame') {
+    // Overlapping up the axis, each as wide as the flame is there.
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.6) / (n + 0.4);
+      const r = Math.max(0.14, cr.R * cr.env.radius(t) * 0.86);
+      const off = r * 0.16;
+      out.push({ c: V((rnd() - 0.5) * off, cr.y0 + H * t, (rnd() - 0.5) * off), r, sy: Math.max(1.1, (H / n / r) * 0.95) });
+    }
+    return out;
   }
-  // (The top and bottom caps, as a disc each.)
-  return a + Math.PI * cr.R * cr.R * 0.6;
+  const flat = s.form === 'parasol';
+  // The heap: one big lobe in the middle, a ring of smaller ones low, a ring high, turned by the golden angle.
+  const n = flat ? 11 : s.form === 'shrub' ? 6 : 10;
+  const az0 = rnd() * 6.28;
+  const big = cr.R * (flat ? 0.62 : 0.66);
+  const tall = Math.min(1.25, Math.max(0.75, H / (2 * cr.R)));
+  out.push({ c: V(0, cr.y0 + H * (flat ? 0.55 : 0.52), 0), r: big, sy: flat ? 0.42 : tall });
+  for (let i = 0; i < n; i++) {
+    const az = az0 + i * 2.39996 + (rnd() - 0.5) * 0.5;
+    const t = flat ? 0.4 + rnd() * 0.3 : 0.2 + 0.66 * ((i + 0.5) / n) + (rnd() - 0.5) * 0.1;
+    const r = cr.R * (flat ? 0.4 : 0.46) * (0.8 + rnd() * 0.4);
+    // (Its middle so far in that its own radius reaches the envelope.)
+    const env = cr.R * cr.env.radius(t);
+    const d = Math.max(0, env - r * 0.72) * (flat && i % 3 === 0 ? 0.55 : 1);
+    out.push({ c: V(Math.cos(az) * d, cr.y0 + H * t, Math.sin(az) * d), r, sy: flat ? 0.5 : 0.85 });
+  }
+  return out;
 }
 
-/** A card at anchor `a`: its foot near the anchor, pointing outward and up, its plane facing out. */
-function card(a, cr, center, size, rnd, c, s) {
-  const out = a.p.clone().sub(center);
-  out.y *= cr.R / Math.max(0.5, (cr.y1 - cr.y0) / 2);
-  out.normalize();
-  if (out.lengthSq() < 0.5) out.set(0, 1, 0);
-  // Along the spray: outward and up, more up for the cypress's sprays, the pine's tufts.
-  // The stone pine's tufts lie flat, spread out over the parasol's top (seen from above, a
-  // cushion); the rest point outward and up, the cypress's sprays nearly straight up.
-  const flat = s.form === 'parasol';
-  const up = s.form === 'flame' ? 0.8 : flat ? 0.12 : 0.35;
-  const outward = flat ? V(out.x, 0, out.z).normalize() : out;
-  if (outward.lengthSq() < 0.5) outward.set(1, 0, 0);
-  const dir = outward.clone().multiplyScalar(1 - up).add(V(0, up, 0)).add(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(flat ? 0.5 : 0.9)).normalize();
-  // Across: square to the spray, turned at random about it, kept mostly facing outward.
-  let side = V(0, 1, 0).cross(dir);
-  if (side.lengthSq() < 1e-4) side = V(1, 0, 0);
-  side.normalize();
-  side.applyAxisAngle(dir, (rnd() - 0.5) * (flat ? 0.5 : 1.6));
-  // The foot pulled back a little into the crown: the spray grows from a twig behind it.
-  const p = a.p.clone().addScaledVector(dir, -size * 0.3).add(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(size * 0.4));
+/** A lobe's body: a lumpy closed ball `k` of the lobe's size in the leaf surface, dark beneath, lit on top. */
+function lobeBody(l, k, lod, c, cr, rnd) {
+  let g = new IcosahedronGeometry(1, lod ? 1 : 2);
+  g.deleteAttribute('uv');
+  g.deleteAttribute('normal');
+  g = mergeVertices(g, 1e-4);
+  const p = g.attributes.position;
+  const ph = [rnd() * 6, rnd() * 6, rnd() * 6];
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const w = l.r * k * (1 + 0.1 * Math.sin(x * 4 + ph[0]) * Math.sin(y * 4 + ph[1]) + 0.08 * Math.sin(z * 6 + x * 5 + ph[2]));
+    // (Never under the ground: a shrub's lowest lobe rests on it.)
+    p.setXYZ(i, l.c.x + x * w, Math.max(0.03, l.c.y + y * w * l.sy), l.c.z + z * w);
+  }
+  g.computeVertexNormals();
+  g = g.toNonIndexed();
+  // UVs in metres on each face's own main plane; the colour by how high in the lobe and in the crown.
+  const q = g.attributes.position;
+  const uv = new Float32Array(q.count * 2);
+  const col = new Float32Array(q.count * 3);
+  const [A, B, C] = [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)];
+  for (let i = 0; i < q.count; i += 3) {
+    A.fromBufferAttribute(q, i);
+    B.fromBufferAttribute(q, i + 1).sub(A);
+    C.fromBufferAttribute(q, i + 2).sub(A);
+    B.cross(C);
+    const [ax, ay, az] = [Math.abs(B.x), Math.abs(B.y), Math.abs(B.z)];
+    for (let j = i; j < i + 3; j++) {
+      const [x, y, z] = [q.getX(j), q.getY(j), q.getZ(j)];
+      uv[j * 2] = ay >= ax && ay >= az ? x : ax > az ? z : x;
+      uv[j * 2 + 1] = ay >= ax && ay >= az ? z : y;
+      const up = Math.min(1, Math.max(0, (y - l.c.y) / (2 * l.r * k * l.sy) + 0.5));
+      const t = (y - cr.y0) / Math.max(0.1, cr.y1 - cr.y0);
+      const v = (0.4 + 0.4 * up) * (0.7 + 0.3 * smoothstep(0, 0.8, t));
+      for (let h = 0; h < 3; h++) col[j * 3 + h] = c[h] * v;
+    }
+  }
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new Float32BufferAttribute(col, 3));
+  return g;
+}
+
+/** A place for a spray on the lobes' outside: { p, out (the lobe's outward normal there), up (0 its foot, 1 its top) }. */
+function onLobes(lobes, area, rnd) {
+  let spot = null;
+  for (let tries = 0; tries < 8; tries++) {
+    // A lobe by its area, a direction off it, seldom from below.
+    let u = rnd() * area;
+    let l = lobes[lobes.length - 1];
+    for (const x of lobes) {
+      u -= x.r * x.r * 7;
+      if (u <= 0) { l = x; break; }
+    }
+    const y = -0.55 + 1.55 * rnd();
+    const az = rnd() * 6.28;
+    const w = Math.sqrt(Math.max(0, 1 - y * y));
+    const out = V(Math.cos(az) * w, y, Math.sin(az) * w);
+    const p = V(l.c.x + out.x * l.r * 0.88, l.c.y + out.y * l.r * 0.88 * l.sy, l.c.z + out.z * l.r * 0.88);
+    spot = { p, out, up: (y + 1) / 2 };
+    // Not where a neighbour's body hides it.
+    const hidden = lobes.some((o) => o !== l && Math.hypot(p.x - o.c.x, (p.y - o.c.y) / o.sy, p.z - o.c.z) < o.r * 0.8);
+    if (!hidden) return spot;
+  }
+  return spot;
+}
+
+/** A spray at `a` (onLobes): lying along its lobe, its tip lifting off it and up. */
+function card(a, cr, size, rnd, c, s) {
+  const lift = s.form === 'flame' ? 0.35 : 0.5;
+  const up = s.form === 'flame' ? 1.3 : s.form === 'parasol' ? 0.25 : 0.3;
+  const dir = V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(2);
+  dir.addScaledVector(a.out, -dir.dot(a.out)).normalize().addScaledVector(a.out, lift);
+  dir.y += up;
+  dir.normalize();
+  // Across: square to the spray and to the lobe's normal, so its face is the lobe's, turned a little at random.
+  const side = dir.clone().cross(a.out);
+  if (side.lengthSq() < 1e-3) side.set(1, 0, 0).cross(dir);
+  side.normalize().applyAxisAngle(dir, (rnd() - 0.5) * 1.1);
+  const p = a.p.clone().addScaledVector(dir, -size * 0.45);
   // (Never into the ground: a shrub's low sprays rest on it.)
   const low = p.y + Math.min(0, dir.y * size) - Math.abs(side.y) * size * 0.5;
   if (low < 0.02) p.y += 0.02 - low;
+  // Lit as its lobe is, with a little of the whole crown's roundness.
+  const mid = V(a.p.x, (a.p.y - cr.cy) * 0.7, a.p.z).normalize();
+  const out = a.out.clone().lerp(mid, 0.3).normalize();
   return { p, dir, side, size, cell: Math.floor(rnd() * 4), out, c };
 }
 
-/**
- * A spray's colour shaded as the crown shades it: darker inside (the
- * anchor's depth) and toward the crown's foot, a little lighter on top.
- */
-function shadeOf(c, a, cr, min = 0.45) {
+/** A spray's colour as the crown shades it: darker under its lobe and toward the crown's foot, lightest on top. */
+function shadeOf(c, a, cr, min = 0.4) {
   const t = (a.p.y - cr.y0) / Math.max(0.1, cr.y1 - cr.y0);
-  const k = (a.depth ? 0.55 : 1) * (0.72 + 0.38 * smoothstep(0, 1, t));
+  const k = (0.55 + 0.5 * a.up) * (0.76 + 0.3 * smoothstep(0, 1, t));
   return c.map((v) => v * Math.max(min, k));
 }
 
