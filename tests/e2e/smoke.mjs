@@ -2021,6 +2021,8 @@ try {
     check('Shift+N picks up the standard of fort N where the view is (its panel open, the view still)', !!far && picked.deploying === far.id && picked.target?.id === far.id && picked.still, JSON.stringify({ far, picked }));
     // Twice quickly: the view glides to the fort (and the standard is put down).
     await page.keyboard.press(key);
+    // (Still "quickly" however long a slow page takes to hand on the second press: app.js FORT_KEY_DOUBLE_MS.)
+    await page.evaluate(() => { const h = window.colonia.fortHop; if (h) h.at = performance.now() + 1e6; });
     await page.keyboard.press(key);
     await page.waitForTimeout(1500); // the glide
     const one = await page.evaluate((f) => {
