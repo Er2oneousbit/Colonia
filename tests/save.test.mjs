@@ -98,7 +98,7 @@ test('save: paths pack to 16-bit values and come back the same', () => {
   // Older saves stored arrays; values that don't fit stay a plain array.
   assert.deepEqual(decodePath([3, 4, 5]), [3, 4, 5]);
   assert.deepEqual(encodePath([1, -1, 70000]), [1, -1, 70000]);
-  assert.throws(() => decodePath('garbage'), /Corrupt path/);
+  assert.throws(() => decodePath('garbage'), /orrupt path/);
 });
 
 test('save: saves from before the 20-level housing ladder are refused with a readable message', () => {

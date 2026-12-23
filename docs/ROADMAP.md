@@ -146,7 +146,7 @@ Platform:
 
 Security:
 
-* **Save import hardening**: treat imported saves as untrusted input (size caps, map-size bounds, rejecting `__proto__` keys, a fuzzed loader). Today the loader checks the structure and the version.
+* **Save import hardening, what is left**: the loader refuses a damaged save readably (core/saveCheck.js: shapes, ids, sizes, places, prototype names) but takes any number in range of its type: a size cap on the file or text before it is parsed, and ranges for the stats (a treasury of 1e300) are still to do.
 * **Content Security Policy** for the single-file build.
 
 ## Built on the deterministic sim

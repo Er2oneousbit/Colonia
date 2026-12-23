@@ -143,7 +143,7 @@ src/
   main.js               boot, crash screen
   app.js                browser app: main loop, game lifecycle, save/load glue
   config.js             every balance knob in one place
-  core/                 game.js (simulation orchestrator), rng, events, debug, save
+  core/                 game.js (simulation orchestrator), rng, events, debug, save, saveCheck (is a save's data the right shape)
   world/                map layers, procedural map generator, pathfinding
   data/                 buildings, housing levels, goods, gods, walkers, scenarios,
                         difficulty (every difficulty lever in one table),

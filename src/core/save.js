@@ -259,12 +259,13 @@
  */
 
 import { CONFIG } from '../config.js';
-import { Game } from './game.js';
+import { Game, newCityState } from './game.js';
+import { checkSection, checkEntries, checkBuildingPlace, checkMobilePlace, checkTileList, shapeProblems, refuse, safeCopy, REPAIRED, checkLedgers } from './saveCheck.js';
 import { RNG } from './rng.js';
 import { GameMap } from '../world/map.js';
 import { GameTime } from '../sim/time.js';
 import { Building, Walker, footprintTiles, faceWater, isWaterside, waterRowsOf } from '../sim/entities.js';
-import { Unit, RUMOUR_MONTHS, DOOR_MONTHS, RAID_MIN_POP } from '../sim/military.js';
+import { Unit, RUMOUR_MONTHS, DOOR_MONTHS, RAID_MIN_POP, newMilitaryState } from '../sim/military.js';
 import { UNIT_TYPES } from '../data/units.js';
 import { BUILDINGS } from '../data/buildings.js';
 import { WALKER_TYPES } from '../data/walkers.js';
@@ -431,9 +432,9 @@ export function encodePath(path) {
 export function decodePath(p) {
   if (p === null || p === undefined) return null;
   if (Array.isArray(p)) return p;
-  if (typeof p !== 'string' || !p.startsWith('u16:')) throw new Error('Corrupt path in save');
+  if (typeof p !== 'string' || !p.startsWith('u16:')) throw new Error('Invalid save file: corrupt path, a walker or soldier has a damaged route.');
   const bytes = decodeBytes(p.slice(4));
-  if (bytes.length % 2) throw new Error('Corrupt path in save (odd length)');
+  if (bytes.length % 2) throw new Error('Invalid save file: corrupt path, a walker or soldier has a damaged route.');
   const out = new Array(bytes.length / 2);
   for (let k = 0; k < out.length; k++) out[k] = bytes[2 * k] | (bytes[2 * k + 1] << 8);
   return out;
@@ -560,6 +561,20 @@ function mergeDefaults(b, fresh) {
  * @param {object} [flags] current debug flags (merged with saved ones)
  */
 export function deserializeGame(data, flags = {}) {
+  try {
+    return buildGame(data, flags);
+  } catch (err) {
+    // A damaged file that got past the checks (saveCheck.js) and tripped the code
+    // anyway: one readable message, the real error to the log.
+    if (err instanceof TypeError || err instanceof RangeError || err instanceof ReferenceError) {
+      log.error('Save could not be built:', err);
+      throw new Error(`Invalid save file: it is damaged (${err.message}).`);
+    }
+    throw err;
+  }
+}
+
+function buildGame(data, flags) {
   assert(data && typeof data === 'object', 'not an object');
   assert(data.format === 'colonia-save', 'this is not a Colonia save file');
   assert(Number.isInteger(data.version), 'missing version');
@@ -577,7 +592,17 @@ export function deserializeGame(data, flags = {}) {
   // names a site this game does not know cannot be put on the map.
   assert(scenario.site === undefined || (typeof scenario.site === 'string' && Object.hasOwn(SITES, scenario.site)), `unknown province site "${scenario.site}"`);
 
+  // The shape of what a new game holds, to hold the file's records to (saveCheck.js).
+  const newTime = new GameTime(scenario.startYear);
+  checkSection(data, 'city', newCityState(scenario, 0, 0), { skip: REPAIRED.city, recordOrNull: REPAIRED.recordOrNull });
+  checkLedgers(data.city);
+  checkSection(data, 'time', newTime);
+  checkSection(data, 'military', newMilitaryState(scenario, newTime, {}), { recordOrNull: REPAIRED.recordOrNull });
+  for (const key of ['flags', 'cheats', 'nextIds', 'wildlife']) checkSection(data, key, {});
+  checkEntries(data, 'messages', 'message');
   const map = GameMap.deserialize(data.map, decodeLayer);
+  checkTileList(data, 'fires', map);
+  checkTileList(data, 'wallHp', map);
   const rng = new RNG(1);
   rng.setState(data.rng);
   const restore = {
@@ -604,14 +629,19 @@ export function deserializeGame(data, flags = {}) {
   // Buildings
   let maxB = 0;
   const freshOf = new Map(); // building id -> its fresh per-building tables (mergeDefaults)
-  for (const raw of data.buildings) {
-    if (!BUILDINGS[raw.type]) {
+  const buildingIds = new Set();
+  const claimed = new Map(); // tile -> the building on it
+  for (const raw of checkEntries(data, 'buildings', 'building')) {
+    if (typeof raw.type !== 'string' || !Object.hasOwn(BUILDINGS, raw.type)) {
       log.warn(`Skipping unknown building type "${raw.type}" in save`);
       continue;
     }
+    checkBuildingPlace(raw, map, buildingIds, claimed);
     const b = new Building(raw.id, raw.type, raw.x, raw.y, raw.size);
+    const bad = shapeProblems(b, raw, `building ${raw.id} (${raw.type})`, [], REPAIRED.entity);
+    if (bad.length) refuse(bad);
     const fresh = { house: b.house, stock: b.stock, incoming: b.incoming, orders: b.orders };
-    Object.assign(b, raw);
+    Object.assign(b, safeCopy(raw));
     // A good added since the save was made gets its default order.
     mergeDefaults(b, { orders: fresh.orders });
     // The rest merges after the upgrade steps, which read a missing key as
@@ -637,10 +667,14 @@ export function deserializeGame(data, flags = {}) {
 
   // Walkers
   let maxW = 0;
-  for (const raw of data.walkers || []) {
-    if (!WALKER_TYPES[raw.type]) continue;
+  const walkerIds = new Set();
+  for (const raw of checkEntries(data, 'walkers', 'walker')) {
+    if (typeof raw.type !== 'string' || !Object.hasOwn(WALKER_TYPES, raw.type)) continue;
+    checkMobilePlace(raw, map, walkerIds, 'walker');
     const w = new Walker(raw.id, raw.type, raw.x, raw.y);
-    Object.assign(w, raw);
+    const bad = shapeProblems(w, raw, `walker ${raw.id} (${raw.type})`, [], REPAIRED.entity);
+    if (bad.length) refuse(bad);
+    Object.assign(w, safeCopy(raw));
     w.path = decodePath(raw.path);
     w.dead = false;
     game.walkers.set(w.id, w);
@@ -660,10 +694,14 @@ export function deserializeGame(data, flags = {}) {
 
   // Soldiers and raiders
   let maxU = 0;
-  for (const raw of data.units || []) {
-    if (!UNIT_TYPES[raw.type]) continue;
+  const unitIds = new Set();
+  for (const raw of checkEntries(data, 'units', 'unit')) {
+    if (typeof raw.type !== 'string' || !Object.hasOwn(UNIT_TYPES, raw.type)) continue;
+    checkMobilePlace(raw, map, unitIds, 'unit');
     const u = new Unit(raw.id, raw.type, raw.x, raw.y);
-    Object.assign(u, raw);
+    const bad = shapeProblems(u, raw, `unit ${raw.id} (${raw.type})`, [], REPAIRED.entity);
+    if (bad.length) refuse(bad);
+    Object.assign(u, safeCopy(raw));
     u.path = decodePath(raw.path);
     game.units.set(u.id, u);
     maxU = Math.max(maxU, u.id);
