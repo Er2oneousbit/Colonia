@@ -30,7 +30,7 @@ import { THERMAE } from '../data/monuments.js';
 import { gamesMood, fadeGames } from './games.js';
 
 /** Daily: recompute population, workforce inputs and goods demand. */
-export function computeCityStats(game) {
+export function computeCityStats(game, { peak = true } = {}) {
   const c = game.city;
   let pop = 0;
   let plebs = 0;
@@ -60,7 +60,9 @@ export function computeCityStats(game) {
   c.avgTier = pop > 0 ? tierSum / pop : 0;
   c.fedShare = pop > 0 ? fed / pop : 1;
   c.goodsDemand = demand;
-  if (pop > c.stats.peakPopulation) c.stats.peakPopulation = pop;
+  // (Not when a save is loaded: the peak is what the daily counts saw, so a load
+  // in the middle of a day does not record settlers the running game had not counted.)
+  if (peak && pop > c.stats.peakPopulation) c.stats.peakPopulation = pop;
 }
 
 /** Entry tile index and its road network id (0 = disconnected). */
