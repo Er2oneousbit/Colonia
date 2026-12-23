@@ -30,6 +30,7 @@
 
 import { CLIPS, CLIP_INDEX, WALK_STRIDE } from '../people/clips.js';
 import { hash01 } from '../people/actors.js';
+import { BEAST_CLIPS, BEAST_CLIP_INDEX, beastStride } from '../units/quadRig.js';
 import { viewDir, toView } from '../../render/view.js';
 import { ART_PX } from '../projection.js';
 
@@ -88,6 +89,8 @@ export function clipStride(name) {
  * water at it, treating the sick, else its look's walking or standing clip.
  */
 export function leaderClip(w, fig, moving) {
+  // (A street dog: render/strays.js says what it is about.)
+  if (w.type === 'dog') return `dog:${w.state}`;
   if (moving) {
     if (w.type === 'prefect' && (w.state === 'toFire' || w.state === 'hunt')) return 'run';
     return fig.move;
@@ -154,7 +157,7 @@ export class WalkerMotion {
       s = {
         key: look.key, seen: this.frame, yaw: old ? old.yaw : yaw, odo: old ? old.odo : 0, lastStride: stride, movedAt: -1e9,
         trail: old ? old.trail : [{ x: x - Math.sin(yaw) * TRAIL_M, y, z: z - Math.cos(yaw) * TRAIL_M, o: -TRAIL_M }, { x, y, z, o: 0 }],
-        figs: look.figures.map(() => ({ clip: -1, t: 0, prev: -1, prevT: 0, fadeAt: -1e9, yaw, mv: 0 })),
+        figs: look.figures.map(() => ({ clip: -1, t: 0, prev: -1, prevT: 0, fadeAt: -1e9, yaw })),
         ph: hash01(w.id, 77),
       };
       if (old) s.movedAt = old.movedAt;
@@ -254,12 +257,13 @@ export class WalkerMotion {
       const pk = places[k] || (places[k] = { x: 0, y: 0, z: 0, yaw: 0, odo: 0 });
       pk.x = fx; pk.y = fy; pk.z = fz; pk.yaw = fyaw; pk.odo = odo;
     }
-    // Facing another figure (a wagon its ox: its pole on the yoke), then the ropes between figures.
+    // Facing other figures (a wagon its oxen: its pole on their yoke), then the ropes between figures.
     for (let k = 0; k < F.length; k++) {
       const pl = F[k].place;
       if (pl.at === 'trail' && pl.aim !== undefined) {
         const p = places[k];
-        const q = places[pl.aim];
+        const [a, b] = pl.aim.map((i) => places[i]);
+        const q = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
         if (Math.hypot(q.x - p.x, q.z - p.z) > 0.2) p.yaw = Math.atan2(q.x - p.x, q.z - p.z);
         s.figs[k].yaw = p.yaw;
       }
@@ -285,13 +289,11 @@ export class WalkerMotion {
         continue;
       }
       out[o] = p.x; out[o + 1] = p.y + (f.lift || 0); out[o + 2] = p.z; out[o + 3] = p.yaw;
-      // How much it moves (a beast's legs come to rest standing): eased.
-      st.mv += ((moving ? 1 : 0) - st.mv) * (1 - Math.exp(-this.dt / 0.2));
-      if (f.person) {
+      if (f.person || f.quad) {
         const name = k === 0 ? leaderClip(w, f, moving) : moving ? f.move : f.stand;
-        const clip = clipIndexOf(name, f.toga);
-        const def = CLIPS[name];
-        const stride = clipStride(name) * (f.scale || 1);
+        const clip = f.quad ? BEAST_CLIP_INDEX[name] : clipIndexOf(name, f.toga);
+        const def = f.quad ? BEAST_CLIPS[name] : CLIPS[name];
+        const stride = (f.quad ? beastStride(name) : clipStride(name)) * (f.scale || 1);
         // Walking: by the distance covered; standing: by the look's clock. Each figure its own phase.
         const t = stride > 0 ? (((p.odo / stride + ph) % 1) + 1) % 1 * def.dur : (this.time + ph * def.dur * 7) % def.dur;
         if (clip !== st.clip) {
@@ -306,14 +308,13 @@ export class WalkerMotion {
         const u = Math.min(1, Math.max(0, (this.clock - st.fadeAt) / FADE));
         const fade = st.prev < 0 ? 1 : u * u * (3 - 2 * u);
         out[o + 4] = clip; out[o + 5] = t; out[o + 6] = st.prev < 0 ? clip : st.prev; out[o + 7] = st.prevT;
-        out[o + 8] = fade; out[o + 9] = 0; out[o + 10] = 0; out[o + 11] = st.mv;
+        out[o + 8] = fade; out[o + 9] = 0; out[o + 10] = 0; out[o + 11] = 0;
       } else {
         out[o + 4] = 0; out[o + 5] = 0; out[o + 6] = 0; out[o + 7] = 0;
         out[o + 8] = 1;
-        // A wheel's metres rolled; a beast's legs' cycle, its own phase.
+        // A wheel's metres rolled.
         out[o + 9] = p.odo;
-        out[o + 10] = f.stride ? ((((p.odo / f.stride + ph) % 1) + 1) % 1) : 0;
-        out[o + 11] = st.mv;
+        out[o + 10] = 0; out[o + 11] = 0;
       }
       out[o + 12] = 0; out[o + 13] = 0; out[o + 14] = 0; out[o + 15] = 0;
     }

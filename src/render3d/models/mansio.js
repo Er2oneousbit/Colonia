@@ -652,7 +652,7 @@ export function mansioActors(state) {
   list.push({ body: 'm', dress: ['tunic:short', 'paenula'], hair: 'crop', beard: 'full', clip: 'walk', at: [-0.35, 0.05, 5.0], ry: Math.PI, seed: 803, colours: { tunic: DYES.brownWool, mantle: DYES.walnut }, route: { length: 4.0, speed: 0.9, pauseEnd: 6, pauseStart: 2, clipEnd: 'talk', clipStart: 'idle' } });
   // The ox wagon unloading by the stores, a porter carrying its sacks in.
   list.push({ rigid: 'cart:wagon', at: [3.0, 0, -0.4], ry: 0, seed: 804, colours: { accent: 0xb8a070 } });
-  list.push({ rigid: 'beast:ox', at: [3.0, 0, 2.9], ry: 0, seed: 805, colours: { skin: 0xb8b0a0, hair: 0x8a8070, trim: 0xd8d0c0 } });
+  for (const [k, dx] of [[0, 0.44], [1, -0.44]]) list.push({ beast: 'quad:ox:yoke', clip: 'ox:stand', at: [3.0 + dx, 0, 2.17], ry: 0, seed: 805 + k * 20, colours: { skin: [0xb8b0a0, 0xa8987f][k], mantle: 0xb8b0a0, hair: 0x4a4038, trim: 0xd8d0c0 } });
   list.push({ body: 'm', dress: ['tunic:short'], hair: 'curls', clip: 'shoulder', props: { L: 'sack' }, at: [3.75, 0.05, -0.2], ry: Math.PI / 2, seed: 806, colours: { tunic: DYES.undyed }, route: { length: 1.6, speed: 0.7, pauseEnd: 2, pauseStart: 3, clipEnd: 'give', clipStart: 'hold' } });
   // Travellers at the tables under the vine (the benches' tops SEAT_H high).
   for (const [tx, tz] of [[-2.6, -3.6], [2.6, -3.6]]) {

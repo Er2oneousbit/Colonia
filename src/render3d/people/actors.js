@@ -165,16 +165,17 @@ export function pack(spec, index = 0) {
   const col = spec.colours || {};
   const colour = (k, list, salt) => col[k] ?? pick(list, seed, salt);
   const tunicC = colour('tunic', TUNICS, 1);
+  const mantleC = colour('mantle', body === 'f' ? PALLAE : [DYES.white, DYES.oatmeal, DYES.walnut, DYES.woad, DYES.fawn], 2);
   const cols = [
     tunicC,
-    colour('mantle', body === 'f' ? PALLAE : [DYES.white, DYES.oatmeal, DYES.walnut, DYES.woad, DYES.fawn], 2),
+    mantleC,
     colour('skin', SKINS, 3),
     colour('hair', spec.old ? GREY_HAIRS : HAIRS, 4),
     // (No stripe to be seen unless given one: the trim takes the tunic's own colour.)
     col.trim ?? tunicC,
     colour('leather', [0x5a3a24, 0x6e4a2e, 0x4a3020, 0x7a5434], 5),
-    // (A toga's border is the accent: the toga's own white unless given, a magistrate's purple.)
-    col.accent ?? (wrapped ? col.mantle ?? DYES.candida : pick([DYES.madder, DYES.weld, DYES.woad, DYES.white, DYES.green], seed, 6)),
+    // (A toga's border is the accent: the toga's own colour unless given, a magistrate's purple.)
+    col.accent ?? (wrapped ? mantleC : pick([DYES.madder, DYES.weld, DYES.woad, DYES.white, DYES.green], seed, 6)),
     colour('metal', [0x8a8c90, 0xb08848], 7),
   ];
   const route = spec.route;
@@ -360,7 +361,7 @@ export function actorBounds(a, reach = 0.5) {
 }
 
 /** Half a beast's length (metres, its own scale 1): how far it reaches from where it stands. */
-const BEAST_REACH = Object.freeze({ wolf: 0.65, horse: 1.15, elephant: 1.9, lion: 1.0, leopard: 0.65, bear: 0.9, goat: 0.55, sheep: 0.55 });
+const BEAST_REACH = Object.freeze({ wolf: 0.65, horse: 1.15, elephant: 1.9, lion: 1.0, leopard: 0.65, bear: 0.9, goat: 0.55, sheep: 0.55, ox: 1.25, pig: 0.75, dog: 0.55 });
 
 /**
  * An orbit's place and facing at time t (s, the instance's own clock), as

@@ -32,3 +32,32 @@ export function beastBones() {
   };
   return SHARED;
 }
+
+/** The beasts' skinning for a vertex shader (after the people's attributes): beastSkin(clip, time), two frames blended. */
+export const beastGlsl = () => /* glsl */ `
+uniform highp sampler2D uBeastBones;
+uniform vec4 uBeastClips[ ${bakeBeasts().table.length} ];
+mat4 beastBone( float row, float b ) {
+  ivec2 c = ivec2( int( b + 0.5 ) * 3, int( row + 0.5 ) );
+  vec4 r0 = texelFetch( uBeastBones, c, 0 );
+  vec4 r1 = texelFetch( uBeastBones, c + ivec2( 1, 0 ), 0 );
+  vec4 r2 = texelFetch( uBeastBones, c + ivec2( 2, 0 ), 0 );
+  return mat4( r0.x, r1.x, r2.x, 0.0, r0.y, r1.y, r2.y, 0.0, r0.z, r1.z, r2.z, 0.0, r0.w, r1.w, r2.w, 1.0 );
+}
+mat4 beastFrame( float row ) {
+  mat4 m = aWeights.x * beastBone( row, aBones.x );
+  if ( aWeights.y > 0.0 ) m += aWeights.y * beastBone( row, aBones.y );
+  if ( aWeights.z > 0.0 ) m += aWeights.z * beastBone( row, aBones.z );
+  if ( aWeights.w > 0.0 ) m += aWeights.w * beastBone( row, aBones.w );
+  return m;
+}
+mat4 beastSkin( float clip, float time ) {
+  vec4 c = uBeastClips[ int( clip + 0.5 ) ];
+  float f = mod( time * c.z, c.y );
+  float f0 = floor( f );
+  float k = f - f0;
+  mat4 a = beastFrame( c.x + f0 );
+  mat4 b = beastFrame( c.x + mod( f0 + 1.0, c.y ) );
+  return a + ( b - a ) * k;
+}
+`;

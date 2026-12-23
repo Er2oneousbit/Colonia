@@ -29,19 +29,23 @@ import { BONE } from './rig.js';
  *          5 leather, 6 accent, 7 metal)
  *   rough, metal; tex the wool's texture's share (0 smooth, 1 woven);
  *   snow   how much settles; wet how much rain darkens it
+ *   kind   what the fragment shader draws on it (material.js FRAG_DETAIL), by
+ *          its place on the figure at rest: 0 nothing, 1 cloth's folds and
+ *          wear, 2 a beast's coat, 3 a head of hair's strands, 4 skin, 5 an
+ *          elephant's hide, 6 a sheep's fleece
  */
 export const SLOTS = Object.freeze({
-  SKIN: { i: 0, col: 2, rough: 0.52, metal: 0, tex: 0, snow: 0, wet: 0.25 },
-  HAIR: { i: 1, col: 3, rough: 0.62, metal: 0, tex: 0.35, snow: 0.8, wet: 0.6 },
-  TUNIC: { i: 2, col: 0, rough: 0.9, metal: 0, tex: 1, snow: 0.7, wet: 1 },
-  MANTLE: { i: 3, col: 1, rough: 0.9, metal: 0, tex: 1, snow: 0.8, wet: 1 },
-  TRIM: { i: 4, col: 4, rough: 0.85, metal: 0, tex: 0.8, snow: 0.6, wet: 1 },
+  SKIN: { i: 0, col: 2, rough: 0.52, metal: 0, tex: 0, snow: 0, wet: 0.25, kind: 4 },
+  HAIR: { i: 1, col: 3, rough: 0.62, metal: 0, tex: 0.35, snow: 0.8, wet: 0.6, kind: 3 },
+  TUNIC: { i: 2, col: 0, rough: 0.9, metal: 0, tex: 1, snow: 0.7, wet: 1, kind: 1 },
+  MANTLE: { i: 3, col: 1, rough: 0.9, metal: 0, tex: 1, snow: 0.8, wet: 1, kind: 1 },
+  TRIM: { i: 4, col: 4, rough: 0.85, metal: 0, tex: 0.8, snow: 0.6, wet: 1, kind: 1 },
   LEATHER: { i: 5, col: 5, rough: 0.6, metal: 0, tex: 0.2, snow: 0.4, wet: 0.8 },
-  ACCENT: { i: 6, col: 6, rough: 0.8, metal: 0, tex: 0.7, snow: 0.6, wet: 1 },
+  ACCENT: { i: 6, col: 6, rough: 0.8, metal: 0, tex: 0.7, snow: 0.6, wet: 1, kind: 1 },
   METAL: { i: 7, col: 7, rough: 0.48, metal: 1, tex: 0.7, snow: 0.4, wet: 0.3 },
   EYE: { i: 8, col: -1, rgb: 0xc8bcae, rough: 0.25, metal: 0, tex: 0, snow: 0, wet: 0 },
   IRIS: { i: 9, col: -1, rgb: 0x2a1a10, rough: 0.2, metal: 0, tex: 0, snow: 0, wet: 0 },
-  LIPS: { i: 10, col: 2, tint: 0xb06258, rough: 0.42, metal: 0, tex: 0, snow: 0, wet: 0.2 },
+  LIPS: { i: 10, col: 2, tint: 0xb06258, rough: 0.42, metal: 0, tex: 0, snow: 0, wet: 0.2, kind: 0 },
   WOOD: { i: 11, col: -1, rgb: 0x7a5434, rough: 0.7, metal: 0, tex: 0.3, snow: 0.5, wet: 0.8 },
   PAPYRUS: { i: 12, col: -1, rgb: 0xd8c49a, rough: 0.85, metal: 0, tex: 0.4, snow: 0.3, wet: 0.6 },
   GOLD: { i: 13, col: -1, rgb: 0xe0aa48, rough: 0.28, metal: 1, tex: 0, snow: 0.3, wet: 0.2 },
@@ -52,14 +56,22 @@ export const SLOTS = Object.freeze({
   ROPE: { i: 18, col: -1, rgb: 0x9a8058, rough: 0.9, metal: 0, tex: 0.6, snow: 0.5, wet: 0.8 },
   NAIL: { i: 19, col: 2, tint: 0xe8c8b8, rough: 0.35, metal: 0, tex: 0, snow: 0, wet: 0.2 },
   DARK: { i: 20, col: -1, rgb: 0x15100c, rough: 0.6, metal: 0, tex: 0, snow: 0, wet: 0 },
-  WHITE: { i: 21, col: -1, rgb: 0xeee8dc, rough: 0.88, metal: 0, tex: 1, snow: 0.8, wet: 1 },
-  PURPLE: { i: 22, col: -1, rgb: 0x5a1838, rough: 0.85, metal: 0, tex: 0.9, snow: 0.6, wet: 1 },
-  BROW: { i: 23, col: 3, rough: 0.7, metal: 0, tex: 0.2, snow: 0, wet: 0.4 },
+  WHITE: { i: 21, col: -1, rgb: 0xeee8dc, rough: 0.88, metal: 0, tex: 1, snow: 0.8, wet: 1, kind: 1 },
+  PURPLE: { i: 22, col: -1, rgb: 0x5a1838, rough: 0.85, metal: 0, tex: 0.9, snow: 0.6, wet: 1, kind: 1 },
+  BROW: { i: 23, col: 3, rough: 0.7, metal: 0, tex: 0.2, snow: 0, wet: 0.4, kind: 3 },
   // A torch's flame (a rioter's): bright, unwoven, never wet or snowed on.
   FLAME: { i: 24, col: -1, rgb: 0xffb347, rough: 1, metal: 0, tex: 0, snow: 0, wet: 0 },
+  // A beast's coat (units/quadMesh.js coatSlots): the skin's, the mantle's, the trim's and the hair's colours
+  // on hair that lies along the body, not on skin or cloth; an elephant's hide; a sheep's fleece.
+  COAT: { i: 25, col: 2, rough: 0.66, metal: 0, tex: 0, snow: 0.5, wet: 0.6, kind: 2 },
+  COAT_MANTLE: { i: 26, col: 1, rough: 0.8, metal: 0, tex: 0, snow: 0.5, wet: 0.6, kind: 2 },
+  COAT_TRIM: { i: 27, col: 4, rough: 0.78, metal: 0, tex: 0, snow: 0.5, wet: 0.6, kind: 2 },
+  COAT_HAIR: { i: 28, col: 3, rough: 0.7, metal: 0, tex: 0, snow: 0.6, wet: 0.6, kind: 3 },
+  HIDE: { i: 29, col: 2, rough: 0.86, metal: 0, tex: 0, snow: 0.5, wet: 0.7, kind: 5 },
+  FLEECE: { i: 30, col: 1, rough: 0.95, metal: 0, tex: 0, snow: 0.8, wet: 0.6, kind: 6 },
 });
 
-export const SLOT_COUNT = 25;
+export const SLOT_COUNT = Object.keys(SLOTS).length;
 
 /** Bone weights from a list of [bone (name or index), weight]: the four biggest, normalised. */
 export function weights(list) {
@@ -172,6 +184,21 @@ export class Mesher {
     this.wts = [];
     this.mat = [];
     this.idx = [];
+    this.parts = []; // surfaces that melt into one another (part(), see build)
+    this.of = []; // each vertex's part (its index in `parts`), or undefined
+  }
+
+  /**
+   * Everything `make` adds is one part of a body whose parts grow into one
+   * another (a neck out of a chest, a leg out of a flank): `dist(p)` how far
+   * outside the part's own surface a point is (metres, negative inside),
+   * `reach` how near another part must be for the two to flow together.
+   */
+  part(dist, reach, make) {
+    const from = this.count;
+    make();
+    this.parts.push({ dist, reach });
+    for (let i = from; i < this.count; i++) this.of[i] = this.parts.length - 1;
   }
 
   get count() {
@@ -249,6 +276,9 @@ export class Mesher {
   /** Append another mesher's vertices and faces. */
   add(m) {
     const base = this.count;
+    const parts = this.parts.length;
+    this.parts.push(...m.parts);
+    m.of.forEach((q, i) => { if (q !== undefined) this.of[base + i] = parts + q; });
     this.pos.push(...m.pos);
     this.uv.push(...m.uv);
     this.bones.push(...m.bones);
@@ -281,6 +311,7 @@ export class Mesher {
     g.setIndex(n > 65535 ? new Uint32BufferAttribute(this.idx, 1) : new Uint16BufferAttribute(this.idx, 1));
     g.computeVertexNormals();
     smoothSeams(g);
+    if (this.parts.length > 1) meltParts(g, this.parts, this.of);
     g.computeBoundingSphere();
     return g;
   }
@@ -325,6 +356,50 @@ function smoothSeams(g) {
       nrm[i * 3] = x / len;
       nrm[i * 3 + 1] = y / len;
       nrm[i * 3 + 2] = z / len;
+    }
+  }
+}
+
+/**
+ * Where a body's parts meet, flow one into the other (Mesher.part): a vertex
+ * near another part's surface swells out to a fillet between them (a smooth
+ * minimum of the two distances) and takes a normal between its own and the
+ * other part's, the same on both sides of the crossing, so the join is a
+ * curve of flesh and not a seam. The triangles stay as they were.
+ */
+function meltParts(g, parts, of) {
+  const P = g.attributes.position.array;
+  const N = g.attributes.normal.array;
+  const E = 0.004;
+  const q = [0, 0, 0];
+  for (let i = 0; i < P.length / 3; i++) {
+    const own = parts[of[i]];
+    if (!own) continue;
+    const p = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+    let swell = 0;
+    const n = [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]];
+    for (const o of parts) {
+      if (o === own) continue;
+      const k = Math.min(own.reach, o.reach);
+      const d = o.dist(p);
+      if (d >= k) continue;
+      // The other part's share here: half where the two surfaces cross, none `k` away, all deep inside it.
+      const h = Math.max(0, Math.min(1, 0.5 - (0.5 * d) / k));
+      swell = Math.max(swell, k * h * (1 - h));
+      for (let a = 0; a < 3; a++) {
+        q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
+        q[a] += E;
+        const up = o.dist(q);
+        q[a] -= 2 * E;
+        n[a] += ((up - o.dist(q)) / (2 * E)) * (h / Math.max(0.05, 1 - h));
+      }
+    }
+    if (!swell) continue;
+    const l = Math.hypot(n[0], n[1], n[2]) || 1;
+    for (let a = 0; a < 3; a++) {
+      n[a] /= l;
+      P[i * 3 + a] = p[a] + n[a] * swell;
+      N[i * 3 + a] = n[a];
     }
   }
 }

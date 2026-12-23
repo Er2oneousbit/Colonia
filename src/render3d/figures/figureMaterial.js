@@ -49,7 +49,7 @@ export function figureMaterial(name, variant) {
       look(shader, renderer);
       patchPeopleShader(shader, false, variant());
     };
-    m.customProgramCacheKey = () => `${name}1`;
+    m.customProgramCacheKey = () => `${name}2`;
     return m;
   });
 }

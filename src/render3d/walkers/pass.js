@@ -62,9 +62,8 @@ export function packFigure(f, index) {
   const c = f.colours || {};
   const seed = index * 3.7 + 1;
   const col0 = new Float32Array([c.tunic ?? pick(TUNICS, seed, 1), c.mantle ?? 0x9a7a5a, c.skin ?? pick(SKINS, seed, 3), c.hair ?? pick(HAIRS, seed, 4)]);
-  const col1 = new Float32Array([c.trim ?? 0x6a5040, c.leather ?? 0x5a3a24, c.accent ?? 0xb08848, c.metal ?? 0x8a8c90]);
-  const kind = f.rope ? 2 : 1;
-  return { pieces: [f.rigid], col0, col1, route: new Float32Array([1, f.bob || 0, f.swing || 0, kind]), head: 1 };
+  const col1 = new Float32Array([c.trim ?? c.skin ?? 0x6a5040, c.leather ?? 0x5a3a24, c.accent ?? 0xb08848, c.metal ?? 0x8a8c90]);
+  return { pieces: [f.quad || f.rigid], col0, col1, route: new Float32Array([f.scale || 1, 0, 0, f.quad ? 3 : f.rope ? 2 : 1]), head: 1 };
 }
 
 const _m = new Matrix4();
