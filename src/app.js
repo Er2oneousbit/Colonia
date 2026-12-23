@@ -51,9 +51,9 @@ import { newFame, cleanFame, winOf, recordWin } from './sim/fame.js';
 import { fullscreenElement, fullscreenAvailable, requestFullscreen, exitFullscreen, escapeLeavesFullscreen } from './ui/fullscreen.js';
 import { watchCanvasRect, dropCanvasRect } from './ui/canvasRect.js';
 
-/** Input events that count as a user activation (HTML spec) in some browser. */
 /** Shift+N pressed twice within this long glides to the fort (app.showFort): once picks up its standard. */
 const FORT_KEY_DOUBLE_MS = 450;
+/** Input events that count as a user activation (HTML spec) in some browser. */
 const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
 
 const DEFAULT_SETTINGS = { volume: 0.5, muted: false, music: true, musicVolume: 0.35, edgeScroll: true, autosave: true, showFps: false, theme: 'auto', renderer: 'classic', ground: 'auto', renderScale: 'auto', fullscreen: true, ambient: true, dayNight: true, seasons: true, weather: true, difficulty: 'normal', seaRaids: true, autoPause: AUTO_PAUSE_DEFAULTS };
@@ -1047,8 +1047,6 @@ export class App {
   /**
    * A click on the map (no tool in hand). `screen` (CSS px, optional) lets a
    * click on a walker's figure pick the walker instead of what is under it.
-   */
-  /**
    * `pressed`: the walkers under the pointer when the button went down
    * (input.js: { strict, loose } ids, 0 for none). A click on a figure
    * itself picks the walker; else a building or roadblock under the click

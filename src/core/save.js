@@ -623,7 +623,9 @@ function buildGame(data, flags) {
   if (data.military && typeof data.military === 'object') restore.military = data.military;
   // Wolf packs (sim/wildlife.js): a save from before them has none, never new ones.
   restore.wildlife = data.wildlife && typeof data.wildlife === 'object' && Array.isArray(data.wildlife.packs) ? data.wildlife : emptyWildlife();
-  const game = new Game({ scenario, flags: { ...data.flags, ...flags }, restore });
+  // (The URL's flags win, except unlockall: they always carry it, false unless asked for, which would
+  // switch off the unlock a save was made with.)
+  const game = new Game({ scenario, flags: { ...data.flags, ...flags, unlockall: !!(data.flags?.unlockall || flags.unlockall) }, restore });
   if (data.cheats) Object.assign(game.cheats, data.cheats);
 
   // Buildings

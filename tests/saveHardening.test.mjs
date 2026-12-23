@@ -149,3 +149,12 @@ test('flags, cheats and the other top sections must be records', () => {
     assert.ok(msg && readable(msg), `${key}: ${msg}`);
   }
 });
+
+test('a save made with unlockall keeps it when loaded without the URL flag', () => {
+  const d = fresh();
+  assert.equal(d.flags.unlockall, true);
+  assert.equal(deserializeGame(d, { unlockall: false }).flags.unlockall, true);
+  d.flags.unlockall = false;
+  assert.equal(deserializeGame(d, { unlockall: false }).flags.unlockall, false);
+  assert.equal(deserializeGame(d, { unlockall: true }).flags.unlockall, true);
+});
