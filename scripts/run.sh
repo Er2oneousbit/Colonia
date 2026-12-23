@@ -43,12 +43,12 @@ open_url() {
 
 need_node() {
   if ! command -v node >/dev/null 2>&1; then
-    echo "Node.js 18+ is required (https://nodejs.org/)." >&2
+    echo "Node.js 22+ is required (https://nodejs.org/)." >&2
     exit 1
   fi
   local major
   major="$(node -p 'process.versions.node.split(".")[0]')"
-  if (( major < 18 )); then echo "Node $(node --version) is too old; need 18+." >&2; exit 1; fi
+  if (( major < 22 )); then echo "Node $(node --version) is too old; need 22+." >&2; exit 1; fi
 }
 
 build() {
