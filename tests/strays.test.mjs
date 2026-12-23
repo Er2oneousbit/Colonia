@@ -15,6 +15,7 @@ import { leaderClip } from '../src/render3d/walkers/motion.js';
 import { buildWalkerPiece } from '../src/render3d/walkers/pass.js';
 import { BEAST_CLIP_INDEX, beastStride } from '../src/render3d/units/quadRig.js';
 import { CONFIG } from '../src/config.js';
+import { sandboxScenario } from '../src/data/scenarios.js';
 
 /** A stable stream of numbers in [0, 1). */
 function dice(seed = 7) {
@@ -88,7 +89,7 @@ test('strays: each is drawn as a beast with a clip for all it does; the simulati
   }
   // A real game with dogs in its streets runs as it does without.
   const run = (dogs) => {
-    const game = new Game({ seed: 'strays', mapSize: 'small' });
+    const game = new Game({ scenario: sandboxScenario({ size: 64 }), seed: 'strays', flags: {} });
     const st = new Strays();
     for (let t = 0; t < 200; t++) {
       game.runTicks(1);

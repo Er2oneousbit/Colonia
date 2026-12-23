@@ -92,6 +92,10 @@ function posed(key, clip, t, colours, lod) {
     const tone = aMat.array[i * 2 + 1];
     col.push(c[0] * tone, c[1] * tone, c[2] * tone);
   }
+  // (A hoof set down tipped dips under the ground: the beast stands on its lowest.)
+  let low = 0;
+  for (let i = 1; i < pos.length; i += 3) low = Math.min(low, pos[i]);
+  for (let i = 1; i < pos.length; i += 3) pos[i] -= low;
   const out = new BufferGeometry();
   out.setAttribute('position', new Float32BufferAttribute(pos, 3));
   out.setAttribute('normal', new Float32BufferAttribute(nrm, 3));

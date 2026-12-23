@@ -262,7 +262,7 @@ export class WalkerPass extends FigurePass {
     Object.assign(this.stats, { people, draws, triangles: tris, pieces: this.pieces.size, writes: this.stats.writes + 1 });
   }
 
-  /** Nobody drawn this frame (the walkers' sprites drawn instead, or none in view). */
+  /** Nobody drawn this frame. */
   hide() {
     super.hide();
     this.used = 0;

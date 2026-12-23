@@ -25,7 +25,7 @@
 
 import { Matrix4 } from 'three';
 import { FigurePass, KEEP_FRAMES, BUILD_MS } from '../figures/figurePass.js';
-import { pack, pick, hash01, TUNICS, SKINS, HAIRS } from '../people/actors.js';
+import { pack, hatted, pick, hash01, TUNICS, SKINS, HAIRS } from '../people/actors.js';
 import { peopleLodFor } from '../modelPass.js';
 import { unitMaterial, unitDepthMaterial, unitFigureTexture, UNIT_FIGURES_ROW, UNIT_FIGURE_FLOATS } from './material.js';
 import { buildUnitPiece } from './pieces.js';
@@ -49,7 +49,7 @@ function propKey(entry, side) {
 /** A figure packed once for its look: its pieces, colours, scale and kind. */
 export function packUnitFigure(f, index) {
   if (f.person) {
-    const a = pack({ ...f.person, props: {} }, index);
+    const a = pack({ ...f.person, hair: hatted(f.gear) ? null : f.person.hair, props: {} }, index);
     const pieces = [...a.pieces, ...f.gear];
     for (const side of ['L', 'R']) if (f.props && f.props[side]) pieces.push(propKey(f.props[side], side));
     return { pieces, col0: a.col0, col1: a.col1, route: new Float32Array([f.scale || 1, 0, 0, 0]), head: a.misc[0] };

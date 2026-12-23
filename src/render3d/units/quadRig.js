@@ -767,9 +767,9 @@ function bearRise(P, t) {
 
 /** A dog's tail: carried up in its curve and wagging `wag` rad, `n` times a loop. */
 function dogTail(P, t, wag, n) {
-  P.rot('tail1', 1.35, wag * sn(t, n), 0);
-  P.rot('tail2', 0.5, wag * sn(t, n, -0.08), 0);
-  P.rot('tail3', 0.45, wag * sn(t, n, -0.16), 0);
+  P.rot('tail1', 0.75, wag * sn(t, n), 0);
+  P.rot('tail2', 0.7, wag * sn(t, n, -0.08), 0);
+  P.rot('tail3', 0.6, wag * sn(t, n, -0.16), 0);
 }
 
 /**

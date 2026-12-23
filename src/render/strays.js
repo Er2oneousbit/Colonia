@@ -30,6 +30,8 @@ const TROT = 0.52;
 const WALK = 0.2;
 /** Tiles round a home a dog may first be seen on the road. */
 const NEAR_HOME = 3;
+/** Looks for a place a frame, while the town wants another dog. */
+const TRIES = 6;
 /** w.walked wraps at this, as the walkers' does (sim/walkers.js STRIDE_WRAP). */
 const WRAP = 100;
 /** The map's four directions (N E S W), as sim/movement.js. */
@@ -65,8 +67,8 @@ export class Strays {
     this.clock = tick;
     const want = dogsFor(game.city.population);
     while (this.dogs.length > want) this.dogs.pop();
-    // (One look for a place a frame: a town with no road near its homes yet has no dogs.)
-    if (this.dogs.length < want) this.settle(game);
+    // (A few looks for a place a frame: a town with no road near its homes yet has no dogs.)
+    for (let k = 0; k < TRIES && this.dogs.length < want; k++) this.settle(game);
     if (!dt) return;
     const map = game.map;
     for (let i = this.dogs.length - 1; i >= 0; i--) {

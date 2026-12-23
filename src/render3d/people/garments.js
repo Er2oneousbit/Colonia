@@ -44,7 +44,7 @@
 
 import { Matrix4, Vector3 } from 'three';
 import { Mesher, SLOTS, trunkWeights, skirtWeights, chainWeights, weights, rigid, smooth } from './mesher.js';
-import { trunkSection, trunkPoint, limbTube, armRadius, legRadius, headPoint, headAngles, headWeights, HEAD_C, footPoint, gauss, TAU } from './body.js';
+import { trunkSection, trunkPoint, trunkDist, armDist, limbTube, armRadius, legRadius, headPoint, headAngles, headWeights, HEAD_C, footPoint, gauss, TAU } from './body.js';
 import { BONE, BONES, BONE_COUNT } from './rig.js';
 import { poseAt } from './clips.js';
 
@@ -52,7 +52,8 @@ import { poseAt } from './clips.js';
 const GR = [{ rows: 16, cols: 26, sleeve: 6, sleeveC: 10 }, { rows: 7, cols: 12, sleeve: 2, sleeveC: 6 }, { rows: 4, cols: 7, sleeve: 1, sleeveC: 4 }];
 
 /** Folds round a ring: a sum of waves (seed shifts them), from -1 to 1 roughly. */
-function folds(phi, seed = 0, n = [9, 14, 5]) {
+// (Broad ones only: a ring of 26 columns cannot carry a crease; the shader draws those, material.js.)
+function folds(phi, seed = 0, n = [5, 8, 3]) {
   return 0.55 * Math.sin(n[0] * phi + seed * 1.7 + 0.4) + 0.3 * Math.sin(n[1] * phi + seed * 2.9 + 1.9) + 0.25 * Math.sin(n[2] * phi + seed * 0.7);
 }
 
@@ -147,6 +148,10 @@ function sleeve(m, s, kind, R, { end = 0.5, slot = SLOTS.TUNIC, off = 0.016, fla
       // Folds hanging from the shoulder seam.
       const f = foldAmp * Math.sin(phi * 5 + s) * smooth(0, end, u);
       p[1] -= f;
+      // (The cloth lies on the shoulder's slope, no higher.)
+      const cap = smooth(0.35, -0.1, u);
+      p[1] -= 0.034 * cap;
+      p[0] -= s * 0.01 * cap;
     },
     tone: (u, phi) => 0.86 + 0.1 * Math.cos(phi),
     uvScale: 3,
@@ -176,7 +181,7 @@ export function tunic(kind, lod, { len = 'knee', belt = null, clavi = 'narrow', 
     [phiAt(0.06 + w / 2, 1.2, kind, true), phiAt(0.06 - w / 2, 1.2, kind, true)], [phiAt(-0.06 + w / 2, 1.2, kind, true), phiAt(-0.06 - w / 2, 1.2, kind, true)]]
     .map(([a, b]) => (a < b ? [a, b] : [b, a]));
   const long = len === 'long';
-  drapeLoft(m, {
+  m.part(trunkDist(kind, 0.02), 0.05, () => drapeLoft(m, {
     kind, rows: R.rows, cols: R.cols, hem, top: 1.452, stripes, seed: 3,
     off: (y, phi) => {
       // Over the shoulders the cloth bridges to the arms' tops; bloused over the belt; close at the belt.
@@ -184,19 +189,19 @@ export function tunic(kind, lod, { len = 'knee', belt = null, clavi = 'narrow', 
       const blouse = 0.018 * gauss((y - (by + 0.05)) / 0.05);
       const pinch = -0.006 * gauss((y - by) / 0.012);
       const neck = y > 1.43 ? 0.01 : 0;
-      return 0.012 + 0.052 * sh + blouse + pinch + neck;
+      return 0.012 + 0.03 * sh + blouse + pinch + neck;
     },
     fold: (y, phi) => {
       if (lod === 2) return 0;
       // Below the belt: hanging folds deepening to the hem; above it: soft folds gathered at the belt.
       const below = Math.max(0, by - y);
-      const amp = y < by ? 0.004 + 0.013 * Math.min(1, below / (by - hem)) : 0.004 * gauss((y - by - 0.06) / 0.08);
+      const amp = y < by ? 0.004 + 0.019 * Math.min(1, below / (by - hem)) : 0.004 * gauss((y - by - 0.06) / 0.08);
       return amp * folds(phi + (long ? 0.15 * y : 0), 2);
     },
     weightsAt: (x, y, z) => (y > by ? trunkWeights(x, y, z, { legs: 0.2 }) : skirtWeights(x, y, z, { long })),
     slot: (y) => (instita && y < hem + 0.05 ? SLOTS.TRIM : SLOTS.TUNIC),
     tone: (y, phi, f) => 0.86 + 5 * f + 0.06 * Math.cos(phi) - 0.1 * gauss((y - by) / 0.02),
-  });
+  }));
   // The neck's opening: the cloth turned in to the neck.
   m.grid(1, R.cols, (i, j) => {
     const phi = -Math.PI + (TAU * j) / R.cols;
@@ -207,12 +212,13 @@ export function tunic(kind, lod, { len = 'knee', belt = null, clavi = 'narrow', 
   if (lod < 2) {
     m.grid(2, R.cols, (i, j) => {
       const phi = -Math.PI + (TAU * j) / R.cols;
-      const y = by + (i - 1) * 0.009;
-      const p = trunkPoint(y, phi, kind, 0.012 + (i === 1 ? 0.006 : 0));
+      const y = by + (i - 1) * 0.013;
+      // (Over the cloth, whose rows are too far apart to follow its pinch.)
+      const p = trunkPoint(y, phi, kind, 0.024 + (i === 1 ? 0.007 : 0));
       return { p, c: [0, y, 0], uv: [phi * 0.2, y], w: trunkWeights(p[0], y, p[2], { legs: 0.1 }), slot: high ? SLOTS.ACCENT : SLOTS.LEATHER, tone: i === 1 ? 0.95 : 0.7 };
     });
   }
-  if (sleeves > 0) for (const s of [1, -1]) sleeve(m, s, kind, R, { end: sleeves, slot: SLOTS.TUNIC });
+  if (sleeves > 0) for (const s of [1, -1]) m.part(armDist(s, armRadius(0.2, kind) + 0.018), 0.05, () => sleeve(m, s, kind, R, { end: sleeves, slot: SLOTS.TUNIC }));
   return m;
 }
 
@@ -274,13 +280,13 @@ export function toga(kind, lod, { velato = false, pallium = false } = {}) {
   const shoulder = (y, phi) => smooth(1.28, 1.42, y) * Math.max(0, Math.sin(phi)) ** 1.5;
   drapeLoft(m, {
     kind, rows: R.rows, cols: R.cols, hem, top, seed: 5,
-    off: (y, phi) => 0.03 + 0.08 * shoulder(y, phi) + 0.012 * smooth(1.0, 0.6, y),
+    off: (y, phi) => 0.042 + 0.07 * shoulder(y, phi) + 0.012 * smooth(1.0, 0.6, y),
     fold: (y, phi) => {
       if (lod === 2) return 0;
       // Diagonal folds running down from the left shoulder to the right, deeper below.
       const d = phi - 2.2 * (1.25 - y);
       const amp = 0.006 + 0.014 * smooth(1.2, 0.3, y);
-      return amp * folds(d, 5, [7, 11, 4]);
+      return amp * folds(d, 5, [5, 8, 3]);
     },
     weightsAt: (x, y, z) => (y > 1.0 ? trunkWeights(x, y, z, { legs: 0.2, arms: x > 0 ? 1 : 0.3 }) : skirtWeights(x, y, z, { long: true })),
     slot: SLOTS.MANTLE,
@@ -293,7 +299,7 @@ export function toga(kind, lod, { velato = false, pallium = false } = {}) {
     m.grid(n, 6, (i, j) => {
       const phi = -Math.PI + (TAU * i) / n;
       const y = top(phi);
-      const c = trunkPoint(y, phi, kind, 0.03 + 0.08 * shoulder(y, phi) + rr * 0.6);
+      const c = trunkPoint(y, phi, kind, 0.042 + 0.07 * shoulder(y, phi) + rr * 0.6);
       const a = (TAU * j) / 6;
       // Round the roll: out from the body and up.
       const ox = Math.sin(phi);
@@ -407,13 +413,13 @@ export function palla(kind, lod, { veil = false } = {}) {
   drapeLoft(m, {
     kind, rows: R.rows, cols: R.cols, hem, top: 1.45, seed: 7,
     off: (y, phi) => {
-      const sh = smooth(1.3, 1.42, y) * (1 - smooth(1.44, 1.45, y)) * Math.abs(Math.sin(phi)) ** 1.5;
-      return 0.034 + 0.09 * sh + (y > 1.43 ? 0.02 : 0);
+      const sh = smooth(1.24, 1.36, y) * (1 - smooth(1.38, 1.45, y)) * Math.abs(Math.sin(phi)) ** 1.5;
+      return 0.044 + 0.065 * sh + (y > 1.43 ? 0.02 : 0);
     },
     fold: (y, phi) => {
       if (lod === 2) return 0;
       const d = phi + 1.8 * (1.3 - y);
-      return (0.004 + 0.012 * smooth(1.3, 0.6, y)) * folds(d, 7, [8, 13, 3]);
+      return (0.004 + 0.012 * smooth(1.3, 0.6, y)) * folds(d, 7, [5, 8, 3]);
     },
     weightsAt: (x, y, z) => (y > 1.0 ? trunkWeights(x, y, z, { legs: 0.2, arms: 0.8 }) : skirtWeights(x, y, z)),
     slot: SLOTS.MANTLE,
@@ -441,10 +447,10 @@ export function paenula(kind, lod) {
     kind, rows: R.rows, cols: R.cols, hem: 0.56, top: 1.45, seed: 9,
     off: (y, phi) => {
       // A bell: close at the neck, over the shoulders and arms, falling wide.
-      const sh = smooth(1.25, 1.42, y) * Math.abs(Math.sin(phi)) ** 1.2;
-      return 0.03 + 0.11 * sh + 0.1 * smooth(1.3, 0.7, y) * Math.abs(Math.sin(phi)) ** 0.8 + (y > 1.43 ? 0.02 : 0);
+      const sh = smooth(1.2, 1.34, y) * (1 - smooth(1.36, 1.45, y)) * Math.abs(Math.sin(phi)) ** 1.2;
+      return 0.04 + 0.085 * sh + 0.1 * smooth(1.3, 0.7, y) * Math.abs(Math.sin(phi)) ** 0.8 + (y > 1.43 ? 0.02 : 0);
     },
-    fold: (y, phi) => (lod === 2 ? 0 : (0.003 + 0.01 * smooth(1.2, 0.6, y)) * folds(phi, 9, [6, 10, 3])),
+    fold: (y, phi) => (lod === 2 ? 0 : (0.003 + 0.01 * smooth(1.2, 0.6, y)) * folds(phi, 9, [5, 8, 3])),
     weightsAt: (x, y, z) => trunkWeights(x, y, z, { legs: 0.2, arms: 0.6 }),
     slot: SLOTS.MANTLE,
     hemWave: 0.005,

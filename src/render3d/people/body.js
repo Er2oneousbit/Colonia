@@ -56,7 +56,7 @@ export function trunkSection(y, kind = 'm') {
   const M = [
     [0.8, 0.12, 0.06, 0.075, 0.0], [0.86, 0.158, 0.09, 0.1, 0.0], [0.93, 0.166, 0.098, 0.104, 0.0], [1.0, 0.155, 0.1, 0.092, 0.005],
     [1.06, 0.146, 0.1, 0.088, 0.005], [1.14, 0.152, 0.104, 0.09, 0.0], [1.22, 0.162, 0.112, 0.096, -0.005], [1.3, 0.172, 0.108, 0.1, -0.01],
-    [1.36, 0.178, 0.092, 0.098, -0.015], [1.4, 0.165, 0.075, 0.085, -0.015], [1.43, 0.11, 0.058, 0.065, -0.016], [1.46, 0.056, 0.05, 0.05, -0.015],
+    [1.36, 0.18, 0.092, 0.098, -0.015], [1.4, 0.17, 0.075, 0.085, -0.015], [1.43, 0.126, 0.058, 0.065, -0.016], [1.46, 0.06, 0.05, 0.05, -0.015],
   ];
   const F = [
     [0.8, 0.13, 0.065, 0.08, 0.0], [0.86, 0.172, 0.092, 0.108, -0.005], [0.93, 0.18, 0.098, 0.11, -0.005], [1.0, 0.162, 0.094, 0.094, 0.0],
@@ -190,6 +190,32 @@ export function armRadius(u, kind) {
   return r * k;
 }
 
+/** How far a point is outside the trunk pushed out `off` (metres, negative inside), over the hips to the neck: for Mesher.part. */
+export function trunkDist(kind, off = 0) {
+  return (p) => {
+    const y = Math.max(0.9, Math.min(1.42, p[1]));
+    const s = trunkSection(y, kind);
+    const z = p[2] - s.zc;
+    const v = ((Math.abs(p[0]) / (s.a + off)) ** s.n + (Math.abs(z) / ((z > 0 ? s.bf : s.bb) + off)) ** s.n) ** (1 / s.n);
+    const d = v < 1e-3 ? -s.bf : Math.hypot(p[0], z) * (1 - 1 / v);
+    return y === p[1] ? d : Math.hypot(Math.max(0, d), p[1] - y);
+  };
+}
+
+/** How far a point is outside an upper arm (`s` its side) of radius `r` (metres) from the shoulder to the elbow. */
+export function armDist(s, r) {
+  const k = s > 0 ? 'L' : 'R';
+  const a = BONES[BONE[`arm${k}`]].at;
+  const b = BONES[BONE[`fore${k}`]].at;
+  const d = b.map((q, i) => q - a[i]);
+  const dd = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+  return (p) => {
+    const q = p.map((v, i) => v - a[i]);
+    const t = Math.max(0, Math.min(1, (q[0] * d[0] + q[1] * d[1] + q[2] * d[2]) / dd));
+    return Math.hypot(q[0] - d[0] * t, q[1] - d[1] * t, q[2] - d[2] * t) - r;
+  };
+}
+
 /** The leg's radius (u: 0 the hip, 1 the knee, 2 the ankle). */
 export function legRadius(u, kind) {
   const k = kind === 'f' ? 0.94 : kind === 'c' ? 0.9 : 1;
@@ -202,14 +228,15 @@ export function legRadius(u, kind) {
 function arms(m, kind, R) {
   for (const s of [1, -1]) {
     const k = s > 0 ? 'L' : 'R';
-    limbTube(m, [BONE[`arm${k}`], BONE[`fore${k}`], BONE[`hand${k}`]], {
+    m.part(armDist(s, armRadius(0.2, kind)), 0.05, () => limbTube(m, [BONE[`arm${k}`], BONE[`fore${k}`], BONE[`hand${k}`]], {
       r: (u) => armRadius(u, kind),
-      // The forearm flatter toward the wrist.
-      flat: (u) => (u > 1 ? 1 + 0.35 * smooth(1, 2, u) : 1),
+      // The forearm flatter toward the wrist, turned as the hand is (its broad side ahead, the palm to the thigh).
+      flat: (u) => (u > 1 ? 1 - 0.42 * smooth(1.1, 2, u) : 1),
       u0: -0.22, u1: 2.02, rows: R.limbR, cols: R.limbC, side: s,
+      along: (p, u) => { p[1] -= 0.012 * smooth(0.3, -0.1, u); },
       extra: (u) => (u < 0.18 ? { k: smooth(0.18, -0.1, u) * 0.6, list: [[`clav${k}`, 0.5], ['chest', 0.5]] } : null),
       tone: (u, phi) => 0.92 + 0.08 * Math.cos(phi),
-    });
+    }));
   }
 }
 
@@ -289,7 +316,8 @@ function hand(m, s, kind, R, lod) {
     const t = i / (rows * 2 + 2);
     const phi = (TAU * j) / cols;
     const [x, z] = section(t, phi);
-    const y = W[1] - t * total * sc;
+    // (From a little way up inside the wrist, so no gap opens as it bends.)
+    const y = W[1] - (t * 1.12 - 0.12) * total * sc;
     // The fingers hang a little ahead of the palm and curve in toward the palm at their tips.
     const curl = 0.012 * smooth(0.5, 1, t);
     const p = [W[0] + s * (x * sc - curl), y, W[2] + 0.01 + z * sc];
@@ -639,7 +667,8 @@ function earsLow(m, kind) {
 export function buildBody(kind = 'm', lod = 0) {
   const R = RES[lod];
   const m = new Mesher();
-  trunk(m, kind, R);
+  // (The arms grow out of the trunk: people/mesher.js part.)
+  m.part(trunkDist(kind), 0.05, () => trunk(m, kind, R));
   neck(m, kind, R);
   arms(m, kind, R);
   legs(m, kind, R);

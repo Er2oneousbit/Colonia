@@ -1083,7 +1083,7 @@ function tower(m, A, J, lod) {
     const [top, bot, w, keel, n] = keyed(A.trunk, z);
     const yc = (top + bot) / 2;
     const h = (top - bot) / 2;
-    const [x, y] = ringPt(phi, w + 0.03, h + 0.03, h + 0.03, keel, n);
+    const [x, y] = ringPt(phi, w + 0.1, h + 0.12, h + 0.05, keel, n);
     const p = [x, yc + y, z];
     return { p, c: [0, yc, z], uv: [phi, z], w: trunkWeights(J, p), slot: Math.abs(phi) > 1.08 ? SLOTS.TRIM : SLOTS.ACCENT, tone: 0.85 + 0.1 * Math.cos(phi * 4) };
   });
