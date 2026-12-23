@@ -28,7 +28,7 @@
  *
  * Life in the picture (all visual only): new buildings rise out of a puff of
  * dust, fires glow and throw embers, cloud shadows drift over the city while
- * birds fly past (ambient.js). `ambientOn` / `motionOn` switch the optional
+ * birds fly past (ambient.js), street dogs (strays.js). `ambientOn` / `motionOn` switch the optional
  * parts off (Settings, or the system's reduced-motion preference). Day and
  * night (`dayNightOn`), seasons (`seasonsOn`) and weather (`weatherOn`) are
  * Settings too.
@@ -60,6 +60,7 @@ import { drawMapGate, GATE_H, drawNoRoadSign, drawSickSign, NO_ROAD_SIGN_R } fro
 import { lacksRoad, accessEdgeTiles } from '../sim/roadAccess.js';
 import { Effects, drawFlames } from './effects.js';
 import { Ambient } from './ambient.js';
+import { Strays } from './strays.js';
 import { NightLights, NOON, skyAt, dayTime } from './lighting.js';
 import { Weather, seasonPalette } from './weather.js';
 import { hash01 } from './draw.js';
@@ -398,7 +399,8 @@ export class Renderer {
     this.stripCache = new WeakMap();
     this.unsub = [];
     this.ambient = new Ambient();
-    this.ambientOn = true; // clouds and birds (Settings: ambient effects)
+    this.strays = new Strays();
+    this.ambientOn = true; // clouds, birds and street dogs (Settings: ambient effects)
     this.motionOn = true; // swaying trees, glints, construction animation (off with reduced motion)
     this.appear = new Map(); // building id -> time it was placed (rise-in animation)
     this.puffBudget = 0; // dust puffs allowed this frame (a demo city appears all at once)
@@ -595,6 +597,7 @@ export class Renderer {
     this.stripCache = new WeakMap();
     this.effects = new Effects();
     this.ambient.reset(game.map.w, game.map.h);
+    this.strays.reset();
     this.appear.clear();
     this.lastTicks = game.time.totalTicks;
     this.weather.reset(); // a new or loaded game opens with clear skies (and no snow cover)
@@ -883,6 +886,20 @@ export class Renderer {
       this.walkers3d.push(it);
       // (Its figure is the GPU's; the ring at the feet of the selected one is painted.)
       if (w.id === this.selectedWalker) items.push({ ...it, ringOnly: true });
+    }
+    // The street dogs (strays.js): drawn with the walkers, and nothing more: no click, no lantern, no ring.
+    if (this.ambientOn && !overlayOn) {
+      if (this.motionOn) this.strays.update(game, game.time.totalTicks + alpha);
+      for (const w of this.strays.dogs) {
+        if (!walkerMayShow(w, vt, map.w, map.h, x0w, x1w, y0w, vr.y + vr.h + 30)) continue;
+        this.walkerCtx.origin = null;
+        this.walkerCtx.venue = null;
+        if (!be.canDrawWalker(w, this.walkerCtx)) continue;
+        const { fx, fy } = walkerWorld(w, 0, vt, map.w, map.h);
+        const span = bridgeSpan(map, fx, fy, false, vt);
+        // (Each keeps to its own line along the road, never the middle of it with the carts.)
+        be.walker(w, Object.assign(this.walkerAt, { fx: fx + w.ox, fy: fy + w.oy, lift: span.lift, stride: w.walked, vt, W: map.w, H: map.h, aim: null }), this.walkerCtx);
+      }
     }
 
     // --- soldiers, raiders, missiles, rally flags ---------------------------

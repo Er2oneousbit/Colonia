@@ -72,19 +72,21 @@ import { BEAST_CLIPS, BEAST_CLIP_INDEX } from '../units/quadRig.js';
  * and the dyes of the record: madder's reds, weld's yellow and saffron,
  * woad's blues, a green of woad over weld, walnut's brown, ochre, and the
  * purple of the murex for a senator's stripe and a magistrate's border.
+ * A vegetable dye on wool is soft: these are a worn cloth's colours in the
+ * sun, none as loud as paint.
  */
 export const DYES = Object.freeze({
-  undyed: 0xd6cab0, oatmeal: 0xbfae8e, fawn: 0x9a8668, brownWool: 0x6e604f,
-  white: 0xece6d8, candida: 0xf4f0e6,
-  madder: 0xa3352b, rose: 0xc0705e, oxblood: 0x7a2a24,
-  weld: 0xcfae4c, saffron: 0xd59a32,
-  woad: 0x3f5a85, sky: 0x8094ae, green: 0x5a6d3e, olive: 0x7c7a48,
-  walnut: 0x6b4a32, ochre: 0xa8783e, grey: 0x7c776e, black: 0x37332f,
-  purple: 0x4e1a3a, murex: 0x6a2248,
+  undyed: 0xd8ccb4, oatmeal: 0xc4b498, fawn: 0xa8957a, brownWool: 0x86725c,
+  white: 0xe6dfd0, candida: 0xeee9dd,
+  madder: 0xa8503f, rose: 0xc08a76, oxblood: 0x84433a,
+  weld: 0xcbb06a, saffron: 0xcf9f56,
+  woad: 0x5c7393, sky: 0x91a2b4, green: 0x74815a, olive: 0x8d8a62,
+  walnut: 0x7e6048, ochre: 0xb08c5c, grey: 0x8e8980, black: 0x4a4540,
+  purple: 0x5e3050, murex: 0x763c58,
 });
 
 /** Everyday tunics: mostly undyed or cheaply dyed, a few bright. */
-export const TUNICS = Object.freeze([DYES.undyed, DYES.oatmeal, DYES.fawn, DYES.white, DYES.madder, DYES.rose, DYES.ochre, DYES.woad, DYES.sky, DYES.green, DYES.walnut, DYES.weld, DYES.olive, DYES.brownWool]);
+export const TUNICS = Object.freeze([DYES.undyed, DYES.oatmeal, DYES.fawn, DYES.white, DYES.undyed, DYES.madder, DYES.rose, DYES.ochre, DYES.oatmeal, DYES.woad, DYES.sky, DYES.green, DYES.walnut, DYES.weld, DYES.fawn, DYES.olive, DYES.brownWool]);
 export const PALLAE = Object.freeze([DYES.woad, DYES.madder, DYES.olive, DYES.oxblood, DYES.sky, DYES.walnut, DYES.saffron, DYES.green]);
 /** Skin: the Mediterranean's range, a few fair (a Gaul) and dark (an Egyptian, a Numidian). */
 export const SKINS = Object.freeze([0xc8956c, 0xb88560, 0xa87452, 0x9a6a4a, 0xd2a17a, 0x8c5e40, 0xdcb08c, 0x75492f, 0xbf8b62]);
@@ -114,6 +116,10 @@ export function pick(list, seed, salt = 0) {
 // ---------------------------------------------------------------------------
 
 const GARMENT = /^(tunic|toga|pallium|palla|paenula|lorica|limus|caligae|helmet|bulla|wreath)/;
+
+/** The helmets and caps, by a garment's or a unit's gear's name: under one a head of hair is left off (it would show through the bowl). */
+const HATS = /^(ugear:)?(helmet|montefortino|celtic|conical|attic|murmillo|thraex|pelt|cap)\b/;
+export const hatted = (names) => (names || []).some((n) => !!n && HATS.test(n));
 
 /** The clip an actor plays, its toga variant if it wears a toga and the clip has one. */
 function clipFor(name, toga) {
@@ -153,7 +159,7 @@ export function pack(spec, index = 0) {
     const [what, ...rest] = d.split(':');
     pieces.push([what, body, ...rest].join(':'));
   }
-  if (spec.hair) pieces.push(`hair:${spec.hair}:${body}`);
+  if (spec.hair && !hatted(spec.dress) && !hatted(spec.gear)) pieces.push(`hair:${spec.hair}:${body}`);
   if (spec.beard) pieces.push(`beard:${spec.beard}:${body}`);
   for (const g of spec.gear || []) pieces.push(`ugear:${g}`);
   // (A prop given by its key's start, 'uprop:net', is the units', the walkers' or the shows'.)
@@ -165,16 +171,17 @@ export function pack(spec, index = 0) {
   const col = spec.colours || {};
   const colour = (k, list, salt) => col[k] ?? pick(list, seed, salt);
   const tunicC = colour('tunic', TUNICS, 1);
+  const mantleC = colour('mantle', body === 'f' ? PALLAE : [DYES.white, DYES.oatmeal, DYES.walnut, DYES.woad, DYES.fawn], 2);
   const cols = [
     tunicC,
-    colour('mantle', body === 'f' ? PALLAE : [DYES.white, DYES.oatmeal, DYES.walnut, DYES.woad, DYES.fawn], 2),
+    mantleC,
     colour('skin', SKINS, 3),
     colour('hair', spec.old ? GREY_HAIRS : HAIRS, 4),
     // (No stripe to be seen unless given one: the trim takes the tunic's own colour.)
     col.trim ?? tunicC,
     colour('leather', [0x5a3a24, 0x6e4a2e, 0x4a3020, 0x7a5434], 5),
-    // (A toga's border is the accent: the toga's own white unless given, a magistrate's purple.)
-    col.accent ?? (wrapped ? col.mantle ?? DYES.candida : pick([DYES.madder, DYES.weld, DYES.woad, DYES.white, DYES.green], seed, 6)),
+    // (A toga's border is the accent: the toga's own colour unless given, a magistrate's purple.)
+    col.accent ?? (wrapped ? mantleC : pick([DYES.madder, DYES.weld, DYES.woad, DYES.white, DYES.green], seed, 6)),
     colour('metal', [0x8a8c90, 0xb08848], 7),
   ];
   const route = spec.route;
@@ -360,7 +367,7 @@ export function actorBounds(a, reach = 0.5) {
 }
 
 /** Half a beast's length (metres, its own scale 1): how far it reaches from where it stands. */
-const BEAST_REACH = Object.freeze({ wolf: 0.65, horse: 1.15, elephant: 1.9, lion: 1.0, leopard: 0.65, bear: 0.9, goat: 0.55, sheep: 0.55 });
+const BEAST_REACH = Object.freeze({ wolf: 0.65, horse: 1.15, elephant: 1.9, lion: 1.0, leopard: 0.65, bear: 0.9, goat: 0.55, sheep: 0.55, ox: 1.25, pig: 0.75, dog: 0.55 });
 
 /**
  * An orbit's place and facing at time t (s, the instance's own clock), as

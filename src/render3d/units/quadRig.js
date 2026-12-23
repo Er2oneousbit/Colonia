@@ -103,6 +103,7 @@ export const LEGS = Object.freeze(LEG_NAMES.map((k) => Object.freeze([QB[`upper$
  *   wolf       a grey wolf of the Apennines: 0.78 m at the shoulder, 1.2 m
  *              from nose to the root of the tail, deep and narrow in the
  *              chest, long-legged, the tail hanging to the hocks
+ *   dog        a town's stray: the wolf's frame at three quarters
  *   horse      the small horse of the auxiliary cavalry: 1.42 m at the
  *              withers, a short back, fine legs
  *   elephant   the African forest elephant Carthage fielded: 2.4 m at the
@@ -131,7 +132,16 @@ const LION = {
   seat: null, deck: null,
 };
 
-/** A species' joints scaled by k (a smaller cat on the lion's frame). */
+const WOLF = {
+  root: [0, 0.66, -0.34], spine: [0, 0.7, -0.12], chest: [0, 0.73, 0.16], neck: [0, 0.73, 0.33], neck2: [0, 0.8, 0.45], head: [0, 0.86, 0.55], jaw: [0, 0.8, 0.6],
+  ear: [0.045, 0.93, 0.555], tail: [[0, 0.67, -0.49], [0, 0.6, -0.62], [0, 0.49, -0.74]], tailEnd: [0, 0.36, -0.83],
+  fore: [[0.085, 0.53, 0.27], [0.095, 0.35, 0.19], [0.085, 0.13, 0.24], [0.085, 0.05, 0.25]], foreToe: 0.075,
+  hind: [[0.08, 0.62, -0.36], [0.09, 0.43, -0.27], [0.085, 0.2, -0.41], [0.085, 0.05, -0.385]], hindToe: 0.07,
+  trunk: null,
+  seat: null, deck: null,
+};
+
+/** A species' joints scaled by k (a smaller cat on the lion's frame, a dog on the wolf's). */
 function scaledSpecies(S, k) {
   const sc = (p) => p.map((v) => v * k);
   return {
@@ -142,14 +152,9 @@ function scaledSpecies(S, k) {
 }
 
 export const SPECIES = Object.freeze({
-  wolf: {
-    root: [0, 0.66, -0.34], spine: [0, 0.7, -0.12], chest: [0, 0.73, 0.16], neck: [0, 0.73, 0.33], neck2: [0, 0.8, 0.45], head: [0, 0.86, 0.55], jaw: [0, 0.8, 0.6],
-    ear: [0.045, 0.93, 0.555], tail: [[0, 0.67, -0.49], [0, 0.6, -0.62], [0, 0.49, -0.74]], tailEnd: [0, 0.36, -0.83],
-    fore: [[0.085, 0.53, 0.27], [0.095, 0.35, 0.19], [0.085, 0.13, 0.24], [0.085, 0.05, 0.25]], foreToe: 0.075,
-    hind: [[0.08, 0.62, -0.36], [0.09, 0.43, -0.27], [0.085, 0.2, -0.41], [0.085, 0.05, -0.385]], hindToe: 0.07,
-    trunk: null,
-    seat: null, deck: null,
-  },
+  wolf: WOLF,
+  // A street dog of the town, on the wolf's frame at three quarters (walkers/dogs.js): a hound's build.
+  dog: scaledSpecies(WOLF, 0.76),
   horse: {
     root: [0, 1.1, -0.52], spine: [0, 1.18, -0.18], chest: [0, 1.24, 0.3], neck: [0, 1.3, 0.56], neck2: [0, 1.52, 0.78], head: [0, 1.68, 0.92], jaw: [0, 1.52, 1.0],
     ear: [0.055, 1.79, 0.9], tail: [[0, 1.2, -0.76], [0, 1.08, -0.86], [0, 0.86, -0.92]], tailEnd: [0, 0.55, -0.95],
@@ -174,6 +179,25 @@ export const SPECIES = Object.freeze({
     fore: [[0.18, 0.82, 0.38], [0.2, 0.5, 0.28], [0.19, 0.16, 0.36], [0.19, 0.05, 0.46]], foreToe: 0.1,
     hind: [[0.17, 0.82, -0.6], [0.18, 0.48, -0.42], [0.17, 0.12, -0.62], [0.17, 0.04, -0.44]], hindToe: 0.1,
     slant: [0.74, 1.15],
+    trunk: null,
+    seat: null, deck: null,
+  },
+  // A draught ox of the Italian grey breeds: 1.38 m at the withers, long and deep in the body, the back level, the
+  // head carried low before it, the tail to the hocks.
+  ox: {
+    root: [0, 1.08, -0.55], spine: [0, 1.14, -0.2], chest: [0, 1.16, 0.3], neck: [0, 1.16, 0.6], neck2: [0, 1.2, 0.82], head: [0, 1.22, 0.98], jaw: [0, 1.02, 1.16],
+    ear: [0.12, 1.24, 0.99], tail: [[0, 1.26, -0.88], [0, 1.0, -0.95], [0, 0.7, -0.95]], tailEnd: [0, 0.44, -0.94],
+    fore: [[0.17, 0.92, 0.46], [0.18, 0.7, 0.32], [0.165, 0.42, 0.4], [0.165, 0.14, 0.42]], foreToe: 0.08,
+    hind: [[0.17, 1.0, -0.58], [0.185, 0.74, -0.4], [0.165, 0.5, -0.68], [0.165, 0.14, -0.63]], hindToe: 0.08,
+    trunk: null,
+    seat: null, deck: null,
+  },
+  // A pig as Varro and Columella ask for: long in the flank, deep in the body, high on the leg by a modern sty's eye.
+  pig: {
+    root: [0, 0.5, -0.34], spine: [0, 0.54, -0.1], chest: [0, 0.54, 0.18], neck: [0, 0.53, 0.34], neck2: [0, 0.51, 0.43], head: [0, 0.5, 0.5], jaw: [0, 0.42, 0.6],
+    ear: [0.07, 0.59, 0.5], tail: [[0, 0.58, -0.57], [0.03, 0.55, -0.62], [-0.02, 0.51, -0.62]], tailEnd: [0.01, 0.5, -0.57],
+    fore: [[0.1, 0.4, 0.26], [0.105, 0.29, 0.2], [0.1, 0.17, 0.24], [0.1, 0.06, 0.25]], foreToe: 0.04,
+    hind: [[0.1, 0.45, -0.36], [0.11, 0.32, -0.25], [0.1, 0.2, -0.39], [0.1, 0.06, -0.36]], hindToe: 0.04,
     trunk: null,
     seat: null, deck: null,
   },
@@ -440,6 +464,11 @@ export const GAITS = Object.freeze({
   'bear:walk': { stride: 1.05, phase: [0.25, 0.75, 0, 0.5], duty: 0.66, lift: 0.075, fold: [-0.55, 0.45], bob: 0.018 },
   // The villages' goats and sheep (models/villages.js): a short-stepping walk about the fold.
   'goat:walk': { stride: 0.72, phase: [0.25, 0.75, 0, 0.5], duty: 0.6, lift: 0.055, fold: [-0.95, 0.75], bob: 0.01 },
+  // The farms' and the roads' beasts: an ox's slow plod, a pig's trotting little steps, a dog about its business.
+  'ox:walk': { stride: 1.3, phase: [0.25, 0.75, 0, 0.5], duty: 0.64, lift: 0.09, fold: [-0.9, 0.7], bob: 0.016 },
+  'pig:walk': { stride: 0.56, phase: [0.25, 0.75, 0, 0.5], duty: 0.6, lift: 0.04, fold: [-0.9, 0.7], bob: 0.008 },
+  'dog:walk': { stride: 0.68, phase: [0.25, 0.75, 0, 0.5], duty: 0.6, lift: 0.055, fold: [-0.9, 0.7], bob: 0.009 },
+  'dog:trot': { stride: 1.2, phase: [0, 0.5, 0.5, 0], duty: 0.28, lift: 0.075, fold: [-1.2, 0.95], bob: 0.016 },
   'sheep:walk': { stride: 0.62, phase: [0.25, 0.75, 0, 0.5], duty: 0.62, lift: 0.045, fold: [-0.9, 0.7], bob: 0.01 },
 });
 
@@ -514,9 +543,9 @@ function standIdle(P, t, o = {}) {
     P.rot('earL', 0.1 * sn(t, 2, 0.3), 0.3 * Math.tanh(3 * sn(t, 3, 0.1)), 0);
     P.rot('earR', 0.1 * sn(t, 2, 0.6), -0.3 * Math.tanh(3 * sn(t, 3, 0.35)), 0);
   } else {
-    // An elephant fans its ears and swings its trunk.
-    P.rot('earL', 0, 0.35 + 0.3 * sn(t, 4), 0);
-    P.rot('earR', 0, -0.35 - 0.3 * sn(t, 4, 0.2), 0);
+    // An elephant fans its ears (out from its shoulders) and swings its trunk.
+    P.rot('earL', 0, -0.35 - 0.3 * sn(t, 4), 0);
+    P.rot('earR', 0, 0.35 + 0.3 * sn(t, 4, 0.2), 0);
     P.rot('trunk1', 0.1 + 0.08 * sn(t, 2), 0.12 * sn(t, 1), 0);
     P.rot('trunk2', 0.12 + 0.1 * sn(t, 2, 0.15), 0.15 * sn(t, 1, 0.1), 0);
     P.rot('trunk3', 0.2 + 0.15 * sn(t, 2, 0.3), 0.2 * sn(t, 1, 0.2), 0);
@@ -547,7 +576,7 @@ function gaitBody(P, G, t, sp, o = {}) {
     P.rot('chest', -flex * 0.8, 0, 0);
   }
   // The head and neck balance the stride: nodding against the pitch (a horse's most at the walk and the gallop).
-  const nod = sp === 'horse' ? (once ? 0.12 * sn(t, 1, 0.35) : 0.06 * sn(t, 2, 0.2)) : sp === 'wolf' || PROWLERS.has(sp) ? (once ? 0.08 * sn(t, 1, 0.3) : 0.02 * sn(t, 2)) : 0.03 * sn(t, 2);
+  const nod = sp === 'horse' || sp === 'ox' ? (once ? 0.12 * sn(t, 1, 0.35) : 0.06 * sn(t, 2, 0.2)) : sp === 'wolf' || PROWLERS.has(sp) ? (once ? 0.08 * sn(t, 1, 0.3) : 0.02 * sn(t, 2)) : 0.03 * sn(t, 2);
   P.rot('neck', -pitch * 0.6 + nod + (o.neck || 0), 0, 0);
   P.rot('neck2', nod * 0.6, 0, 0);
   P.rot('head', -nod * 0.5 + (o.head || 0), 0, 0);
@@ -560,8 +589,8 @@ function gaitBody(P, G, t, sp, o = {}) {
     P.rot('earL', back, 0, 0);
     P.rot('earR', back, 0, 0);
   } else if (sp === 'elephant') {
-    P.rot('earL', 0, 0.3 + 0.15 * sn(t, 2), 0);
-    P.rot('earR', 0, -0.3 - 0.15 * sn(t, 2, 0.2), 0);
+    P.rot('earL', 0, -0.3 - 0.15 * sn(t, 2), 0);
+    P.rot('earR', 0, 0.3 + 0.15 * sn(t, 2, 0.2), 0);
     P.rot('trunk1', 0.12, 0.08 * sn(t, 1), 0);
     P.rot('trunk2', 0.14 + 0.08 * sn(t, 2), 0.1 * sn(t, 1, 0.15), 0);
     P.rot('trunk3', 0.22 + 0.12 * sn(t, 2, 0.2), 0.15 * sn(t, 1, 0.3), 0);
@@ -736,6 +765,72 @@ function bearRise(P, t) {
   }
 }
 
+/** A dog's tail: carried up in its curve and wagging `wag` rad, `n` times a loop. */
+function dogTail(P, t, wag, n) {
+  P.rot('tail1', 0.75, wag * sn(t, n), 0);
+  P.rot('tail2', 0.7, wag * sn(t, n, -0.08), 0);
+  P.rot('tail3', 0.6, wag * sn(t, n, -0.16), 0);
+}
+
+/**
+ * A street dog's day: standing with an ear to the street, trotting on its
+ * rounds, nose down along a scent, sitting to watch who goes by (the tail
+ * sweeping), and lying in the sun.
+ */
+const DOG_CLIPS = {
+  'dog:stand': { dur: 6, fps: 15, pose(P, t) { standIdle(P, t, { sp: 'wolf', tail: 0 }); dogTail(P, t, 0.5, 9); } },
+  'dog:walk': { dur: 0.85, fps: 30, gait: 'dog:walk', pose(P, t) { gaitBody(P, GAITS['dog:walk'], t, 'wolf', { neck: 0.05 }); dogTail(P, t, 0.3, 2); } },
+  'dog:trot': { dur: 0.55, fps: 40, gait: 'dog:trot', pose(P, t) { gaitBody(P, GAITS['dog:trot'], t, 'wolf', { neck: 0.05, head: -0.05 }); dogTail(P, t, 0.18, 1); } },
+  // Nose down along a wall's foot, sniffing side to side, a look up now and then.
+  'dog:sniff': {
+    dur: 6, fps: 15,
+    pose(P, t) {
+      const down = 1 - qtrack(t, [[0, 0], [0.6, 0], [0.68, 1], [0.82, 1], [0.9, 0]]);
+      standIdle(P, t, { sp: 'wolf', look: 0.3, tail: 0 });
+      P.rootRot[0] += 0.1 * down;
+      P.rot('chest', 0.12 * down, 0, 0);
+      P.rot('neck', 1.45 * down, 0.12 * sn(t, 3) * down, 0);
+      P.rot('neck2', 0.22 * down, 0, 0);
+      P.rot('head', -0.95 * down + 0.05 * sn(t, 17) * down, 0.12 * sn(t, 4) * down, 0);
+      dogTail(P, t, 0.35, 11);
+    },
+  },
+  // Sitting: the rump on the ground, the hinds folded under it, the fores straight, the back sloping up to the head.
+  'dog:sit': {
+    dur: 8, fps: 15,
+    pose(P, t) {
+      const J = P.J;
+      const h = J[QB.chest][1];
+      P.root(0, 0.27 * h - J[QB.root][1] + 0.003 * sn(t, 5), 0.16 * h, -0.78, 0, 0);
+      P.rot('spine', -0.08, 0, 0);
+      P.rot('chest', 0.12 + 0.012 * sn(t, 5), 0, 0);
+      const yaw = 0.5 * Math.tanh(2.5 * sn(t, 1, 0.1)) + 0.15 * sn(t, 3);
+      P.rot('neck', 0.2, yaw * 0.4, 0);
+      P.rot('neck2', 0.12, yaw * 0.3, 0);
+      P.rot('head', 0.4 + 0.04 * sn(t, 2), yaw * 0.3, 0.1 * Math.tanh(4 * sn(t, 1, 0.4)));
+      P.rot('jaw', 0.12 + 0.06 * sn(t, 14), 0, 0);
+      P.rot('earL', 0, 0.2 * sn(t, 3, 0.1), 0);
+      P.rot('earR', 0, -0.2 * sn(t, 3, 0.35), 0);
+      for (const l of [0, 1]) {
+        const r = J[LEGS[l][3]];
+        P.leg(l, r[1], r[2] - 0.12 * h, 0.05, 0);
+      }
+      for (const l of [2, 3]) {
+        const [a, b, c, d] = LEGS[l];
+        P.rot(a, -0.62, 0, l === 2 ? 0.28 : -0.28);
+        P.rot(b, 1.55, 0, 0);
+        P.rot(c, -1.55, 0, 0);
+        P.rot(d, 1.35, 0, 0);
+      }
+      // The tail along the ground behind, sweeping.
+      P.rot('tail1', 0.95, 0.35 * sn(t, 8), 0);
+      P.rot('tail2', 0.45, 0.35 * sn(t, 8, -0.08), 0);
+      P.rot('tail3', 0.1, 0.3 * sn(t, 8, -0.16), 0);
+    },
+  },
+  'dog:lie': { dur: 10, fps: 6, pose(P, t) { catLie(P, t); } },
+};
+
 export const BEAST_CLIPS = Object.freeze({
   // --- The wolf ------------------------------------------------------------
   'wolf:stand': { dur: 8, fps: 10, pose(P, t) { standIdle(P, t, { sp: 'wolf' }); } },
@@ -852,8 +947,8 @@ export const BEAST_CLIPS = Object.freeze({
       P.rot('trunk1', -0.5 * Math.max(0, toss), 0, 0);
       P.rot('trunk2', 0.6 * Math.max(0, toss), 0, 0);
       P.rot('trunk3', 0.8 * Math.max(0, toss), 0, 0);
-      P.rot('earL', 0, 0.8, 0);
-      P.rot('earR', 0, -0.8, 0);
+      P.rot('earL', 0, -0.8, 0);
+      P.rot('earR', 0, 0.8, 0);
       const J = P.J;
       const stamp = qtrack(t, [[0, 0], [0.55, 0], [0.65, 1], [0.75, 0]]);
       const r = J[LEGS[0][3]];
@@ -881,36 +976,49 @@ export const BEAST_CLIPS = Object.freeze({
   // --- Appended: the villages' flocks (models/villages.js) ---------------------------------------------
   ...flockClips('goat', { tail: -0.6 }),
   ...flockClips('sheep', { tail: 0.15 }),
+  // --- Appended: the farms' and the roads' beasts, the town's dogs ----------------------------------------
+  'horse:graze': { dur: 9, fps: 12, pose(P, t) { grazePose(P, t, { neck: 1.55, neck2: 0.23, head: -1.45, tail: 0.05 }); } },
+  ...flockClips('ox', { tail: 0, neck: 1.35, neck2: 0.2, head: -1.3, dur: 9, walk: 1.5 }),
+  ...flockClips('pig', { tail: 0, neck: 0.35, neck2: 0.1, head: -0.1, dur: 5 }),
+  ...DOG_CLIPS,
 });
 
 /**
- * A goat's or a sheep's clips: standing and looking about (the horse's idle,
- * small), walking, and grazing: the neck down to the grass, the jaw working,
- * the head lifted now and then to look round, a step forward between bites.
- * `tail` its carriage (a goat's up, a sheep's hanging).
+ * Grazing (a pig's rooting): the neck down to the grass by `neck`, `neck2`
+ * and `head` rad, the jaw working, the head lifted now and then to look
+ * round, a step forward with a fore foot between bites. `tail` its carriage.
  */
-function flockClips(sp, { tail = 0 } = {}) {
+function grazePose(P, t, { neck, neck2, head, tail }) {
+  standIdle(P, t, { sp: 'horse', look: 0.15, tail: 0.6 });
+  // Down to the grass, the head up for a look round about once a loop.
+  const up = qtrack(t, [[0, 0], [0.55, 0], [0.62, 1], [0.78, 1], [0.86, 0]]);
+  const down = 1 - up;
+  // (The chest eases down with it; the head turns back out against the neck's turn, its nose to the ground.)
+  P.rootRot[0] += 0.13 * down;
+  P.rootAt[1] -= 0.045 * P.J[QB.chest][1] * down;
+  P.rot('chest', 0.12 * down, 0, 0);
+  P.rot('neck', neck * down, 0.15 * up * sn(t, 2), 0);
+  P.rot('neck2', neck2 * down, 0, 0);
+  P.rot('head', head * down - 0.1 * up, 0.1 * sn(t, 3) * down, 0);
+  P.rot('jaw', 0.09 * down * Math.abs(sn(t, 14)), 0, 0);
+  P.rot('tail1', tail, 0, 0);
+  // (Once a loop: the foot back by the loop's end.)
+  const step = qtrack(t, [[0, 0], [0.3, 0], [0.38, 1], [0.48, 1], [0.55, 0]]);
+  const r = P.J[LEGS[0][3]];
+  const k = r[1] / 0.075;
+  P.leg(0, r[1] + 0.04 * k * Math.sin(Math.PI * step), r[2] + 0.06 * k * step, -0.4 * Math.sin(Math.PI * step), 0.3 * Math.sin(Math.PI * step));
+}
+
+/**
+ * A grazing beast's clips (a goat, a sheep, an ox, a pig): standing and
+ * looking about (the horse's idle), walking, and grazing (grazePose). `tail`
+ * its carriage (a goat's up, a sheep's hanging), `walk` a stride's seconds.
+ */
+function flockClips(sp, { tail = 0, neck = 1.62, neck2 = 0.25, head = -1.4, dur = 7, walk = 0.9 } = {}) {
   return {
     [`${sp}:stand`]: { dur: 8, fps: 10, pose(P, t) { standIdle(P, t, { sp: 'horse', look: 0.8, tail: 0.5 }); P.rot('tail1', tail, 0, 0); } },
-    [`${sp}:walk`]: { dur: 0.9, fps: 30, gait: `${sp}:walk`, pose(P, t) { gaitBody(P, GAITS[`${sp}:walk`], t, sp, { neck: 0.05, tail }); } },
-    [`${sp}:graze`]: {
-      dur: 7, fps: 12,
-      pose(P, t) {
-        standIdle(P, t, { sp: 'horse', look: 0.15, tail: 0.6 });
-        // Down to the grass, the head up for a look round about once a loop.
-        const up = qtrack(t, [[0, 0], [0.55, 0], [0.62, 1], [0.78, 1], [0.86, 0]]);
-        const down = 1 - up;
-        P.rot('neck', 1.15 * down, 0.15 * up * sn(t, 2), 0);
-        P.rot('neck2', 0.35 * down, 0, 0);
-        P.rot('head', 0.35 * down - 0.1 * up, 0.1 * sn(t, 3) * down, 0);
-        P.rot('jaw', 0.09 * down * Math.abs(sn(t, 14)), 0, 0);
-        P.rot('tail1', tail, 0, 0);
-        // A step forward with a fore foot between bites (once a loop: the foot back by the loop's end).
-        const step = qtrack(t, [[0, 0], [0.3, 0], [0.38, 1], [0.48, 1], [0.55, 0]]);
-        const r = P.J[LEGS[0][3]];
-        P.leg(0, r[1] + 0.04 * Math.sin(Math.PI * step), r[2] + 0.06 * step, -0.4 * Math.sin(Math.PI * step), 0.3 * Math.sin(Math.PI * step));
-      },
-    },
+    [`${sp}:walk`]: { dur: walk, fps: 30, gait: `${sp}:walk`, pose(P, t) { gaitBody(P, GAITS[`${sp}:walk`], t, sp, { neck: 0.05, tail }); } },
+    [`${sp}:graze`]: { dur, fps: 12, pose(P, t) { grazePose(P, t, { neck, neck2, head, tail }); } },
   };
 }
 

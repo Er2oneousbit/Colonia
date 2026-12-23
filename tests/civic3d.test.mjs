@@ -174,7 +174,7 @@ test('civic3d: the lamps light only while it works; nobody bathes in a frozen po
 test('civic3d: the new clips, props and the mule build', () => {
   for (const c of ['trigon', 'halteres', 'swim']) assert.ok(c in CLIP_INDEX, c);
   for (const p of ['ball', 'halter']) assert.ok(PROP_NAMES.includes(p), p);
-  for (const key of ['quad:horse:mule', 'quad:horse:mule:pack', 'prop:ball:R', 'prop:halter:L', 'beast:ox']) {
+  for (const key of ['quad:horse:mule', 'quad:horse:mule:pack', 'prop:ball:R', 'prop:halter:L', 'quad:ox:yoke']) {
     for (let lod = 0; lod < 3; lod++) assert.ok(buildPiece(key, lod).attributes.position.count > 20, `${key} ${lod}`);
   }
   // A mule's ears are longer than a horse's: its head's piece reaches higher.

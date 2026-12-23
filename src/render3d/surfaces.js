@@ -233,7 +233,7 @@ function plasterSurface({ dado, reds }) {
   blur: [3],
   colour: {
     noise: {
-      wobN: fbm(12, 2, 5), dadoN: fbm(6, 4, 6), creamN: fbm(5, 4, 7), fadeN: fbm(3, 3, 8),
+      wobN: fbm(12, 3, 5), washN: fbm(9, 4, 11, { sy: 0.5 }), flakeN: fbm(26, 3, 12), dadoN: fbm(6, 4, 6), creamN: fbm(5, 4, 7), fadeN: fbm(3, 3, 8),
       // Streaks run down the wall: stretched along v.
       streakN: fbm(40, 3, 9, { sx: 0.06, coord: 'vu' }), tideN: fbm(8, 3, 10), stone: cells(22, 2, 0.95),
     },
@@ -242,15 +242,19 @@ function plasterSurface({ dado, reds }) {
       float loss = F.y;
       float y = uv.y * 4.0;
       // The painted zones, with brushy edges.
-      float wob = ( wobN - 0.5 ) * 0.02;
+      float wob = ( wobN - 0.5 ) * 0.05;
       if ( y < 0.28 + wob ) col = ${rgb('#2c2623')};
       else if ( y < ${dado.toFixed(2)} + wob ) col = mix( ${rgb(reds[0])}, ${rgb(reds[1])}, dadoN * 0.6 );
       else if ( y < ${(dado + 0.06).toFixed(2)} + wob ) col = ${rgb('#3a2a22')};
-      else col = mix( ${rgb('#d6c29c')}, ${rgb('#c7a26d')}, sstep( 0.35, 0.75, creamN ) * 0.6 );
+      else col = mix( ${rgb('#dccdaf')}, ${rgb('#c9ae82')}, sstep( 0.35, 0.75, creamN ) * 0.55 );
+      // Limewashed again and again: brushed coats of slightly different white, the last worn thin over the paint.
+      col = mix( col, ${rgb('#ebe1cc')}, sstep( 0.48, 0.66, washN ) * ( y > ${(dado + 0.06).toFixed(2)} ? 0.42 : 0.1 ) );
+      // The dado's paint is rubbed thin in broad patches, and chipped to the plaster here and there low down.
+      if ( y < ${(dado + 0.06).toFixed(2)} && y > 0.28 ) col = mix( col, ${rgb('#cbb48e')}, sstep( 0.55, 0.85, washN ) * 0.22 + sstep( 0.76, 0.8, flakeN + sstep( 0.8, 0.3, y ) * 0.05 ) * 0.4 );
       // Faded by sun: a soft wash of chalky pale over everything painted.
       col = mix( col, ${rgb('#e3d8c6')}, 0.08 + fadeN * 0.12 );
       // Rain streaks run down from the top.
-      col = mix( col, ${rgb('#8b7f6c')}, sstep( 0.55, 0.8, streakN ) * sstep( 1.2, 3.8, y ) * 0.25 );
+      col = mix( col, ${rgb('#8b7f6c')}, sstep( 0.5, 0.78, streakN ) * sstep( 0.9, 3.2, y ) * 0.4 );
       // Rubble where the plaster is gone.
       if ( loss > 0.0 ) {
         vec3 rub[5] = ${rgbs(['#6d655b', '#5a4c3e', '#86765c', '#4a4744', '#7a5f45'])};
@@ -270,7 +274,7 @@ function plasterSurface({ dado, reds }) {
 }
 
 /** The monuments' and the villas' wall: the dado of a Pompeian red to 1.3 m. */
-const plaster = plasterSurface({ dado: 1.3, reds: ['#8d3426', '#a4473a'] });
+const plaster = plasterSurface({ dado: 1.3, reds: ['#87392b', '#9c4f3f'] });
 
 /**
  * The single-tile homes' wall. Their walls are 2.3 to 3.6 m, so a 1.3 m dado
@@ -278,7 +282,7 @@ const plaster = plasterSurface({ dado: 1.3, reds: ['#8d3426', '#a4473a'] });
  * pixels a house) the street reads wine-red, not plastered. A lower dado, a
  * terracotta red, keeps the band close up and gives the plaster its share.
  */
-const plasterLow = plasterSurface({ dado: 0.9, reds: ['#a24a36', '#b95c46'] });
+const plasterLow = plasterSurface({ dado: 0.9, reds: ['#98503c', '#ae6750'] });
 
 /** Weathered oak: grain running along v (the length of a post or plank), annual rings bent by knots, open checks along the grain, sun-greyed. */
 const wood = {
@@ -417,7 +421,7 @@ const ripples = {
   normal: { depth: 0.03 },
 };
 
-/** Terracotta (roof tiles, amphorae): fired clay, orange to brown in patches, soot and lichen in the hollows. */
+/** Terracotta (roof tiles, jars): sandy fired clay, buff to brown, a bloom of lime and a little lichen; the tiles' own colours are the models' (roofTiles.js). */
 const terracotta = {
   fields: {
     noise: { a: fbm(10, 4, 0), b: fbm(50, 2, 1) },
@@ -428,11 +432,11 @@ const terracotta = {
     noise: { tone: fbm(4, 4, 2), paleN: fbm(6, 3, 3), lichenN: fbm(12, 3, 4) },
     glsl: `
       float cav = cavity( F.x, B.x, 5.0 );
-      col = mix( ${rgb('#b4653f')}, ${rgb('#93533a')}, sstep( 0.35, 0.7, tone ) );
-      col = mix( col, ${rgb('#c98a62')}, sstep( 0.6, 0.8, paleN ) * 0.3 );
-      col = mix( col, ${rgb('#8f8f6a')}, sstep( 0.72, 0.8, lichenN ) * 0.35 );
-      col = mix( col, ${rgb('#4a3a30')}, cav * 0.6 );
-      orm = vec3( 1.0 - cav * 0.5, 0.8, 0.0 );`,
+      col = mix( ${rgb('#b57a57')}, ${rgb('#a16b4e')}, sstep( 0.35, 0.7, tone ) );
+      col = mix( col, ${rgb('#cda183')}, sstep( 0.55, 0.8, paleN ) * 0.35 );
+      col = mix( col, ${rgb('#97957a')}, sstep( 0.7, 0.8, lichenN ) * 0.4 );
+      col = mix( col, ${rgb('#5a4638')}, cav * 0.45 );
+      orm = vec3( 1.0 - cav * 0.4, 0.88, 0.0 );`,
   },
   normal: { depth: 0.003 / 0.6 },
 };

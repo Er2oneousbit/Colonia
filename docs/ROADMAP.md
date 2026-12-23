@@ -195,12 +195,12 @@ Ideas that would change the original's economy or rules; each would come as an o
   Since v0.30 nearly everything is 3D (every building, all twenty home levels, walkers, units, ships, trees and rocks); what is still flat (missiles in flight, overlays) would
   read as cards lying on the ground from low down, so those come first.
 * **The art, redone** (from v0.30.24): every model and surface gone over again for how it reads at the game's own distance, one group a patch release, the light and the shared surfaces first since every model stands in them.
-  Done: the day's light, the woods, the pasture and the forest floor (v0.30.24); roads, streets, dry ground, rocks and the sea (v0.30.25).
-  To do, in order: roofs and plaster (shared by nearly everything), the twenty homes, temples and civic buildings, industry and farms, the waterside and ships, forts and walls, people and beasts.
+  Done: the day's light, the woods, the pasture and the forest floor (v0.30.24); roads, streets, dry ground, rocks and the sea (v0.30.25); roofs and plaster (v0.30.27); people and beasts (v0.30.28).
+  To do, in order: the twenty homes, temples and civic buildings, industry and farms, the waterside and ships, forts and walls.
 * **The renderer, what is left** (status at v0.30.26, when the 2D renderer was removed):
   * Still painted, not modelled: bridges, roadblocks, the gateways at the map's ends, the forts' standards, fires.
   * Still flat: the missiles in flight (arrows, sling stones and fire pots are quads of shared textures) and the overlays. Every building the player can build is a model.
-  * Below the bar, noted at release: venue crowds crude at 4x to 6x; mules, oxen, wolves, goats, sheep and the elephant toy-like close up; faces mannequin-like at extreme close range; steam and smoke
+  * Below the bar, noted at release: venue crowds crude at 4x to 6x; faces mannequin-like at extreme close range; steam and smoke
     faint; a first-build stall of 30 to 60 ms the first time the theater, the Arena, a monument stage or the tenement appears close up; the treadwheel crane's load vanishes at the top of its lift; zoomed
     out, the homes read redder than the plaster asked for.
   * Then: terrain relief; real lighting and shadows for what is still painted; the night lit in 3D, so water and stone catch the lamps; models fading in as they are built; overlays, coverage and signs

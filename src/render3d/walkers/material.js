@@ -15,28 +15,20 @@
  *   texel 0   x, y, z (metres in the view's tiles x TILE_M), facing (rad)
  *   texel 1   the clip playing and its time (s), the clip faded from and its time
  *   texel 2   the fade (1: all the clip playing), metres rolled (a cart's
- *             wheels), the gait (cycles of a beast's legs, 0..1), how much it
- *             moves (0 standing: a beast's legs come to rest)
+ *             wheels)
  *   texel 3   a rope's length and the rise of its far end (m)
  *
- * A piece's instance names its figure (aActMisc.w); aActRoute holds its own
- * scale (a child's), a beast's bob (m), its legs' swing (rad; negative for
- * a trot) and what it is (0 a person, 1 rigid: a beast, a vehicle; 2 a
- * rope). A rigid piece is not skinned: its vertices name a hinge (aBones.x,
- * walkers/beasts.js):
- *
- *   1      a wheel: turned by the metres rolled over its radius about the
- *          axle at height aWeights.y, z aWeights.z
- *   2..5   a leg's upper part (fore left, fore right, hind left, hind right),
- *          swung by the gait about its hip at (aWeights.y, aWeights.z)
- *   6..9   the same leg's lower part: bent at the knee (aWeights.y, z) by
- *          aWeights.w at most as it comes forward, and swung with the upper
- *          part about the hip (aBones.y, aBones.z: cm, z less 128)
- *   10     the neck and head: nodding with each step about the withers by
- *          aWeights.w
+ * A piece's instance names its figure (aActMisc.w); aActRoute.x holds its own
+ * scale (a child's), aActRoute.w what it is: 0 a person, 1 a vehicle, 2 a
+ * rope, 3 a beast on its own skeleton (units/quadRig.js: the mule he leads,
+ * the oxen, a street dog), playing its clips as a person does his. A vehicle
+ * is not skinned: its vertices name a hinge (aBones.x, walkers/beasts.js),
+ * 1 a wheel: turned by the metres rolled over its radius about the axle at
+ * height aWeights.y, z aWeights.z.
  * ----------------------------------------------------------------------------
  */
 
+import { beastBones, beastGlsl } from '../units/beastTexture.js';
 import { makeFigureTexture, figureMaterial, figureDepthMaterial } from '../figures/figureMaterial.js';
 
 /** Figures a row of the figures' texture, and texels a figure. */
@@ -53,9 +45,9 @@ export function figureTexture(rows) {
   return makeFigureTexture(FIGURES, 'walker-figures', rows, FIGURES_ROW, FIGURE_TEXELS);
 }
 
-const PARS = /* glsl */ `
+const PARS = () => /* glsl */ `
 uniform highp sampler2D uWalkers;
-`;
+${beastGlsl()}`;
 
 const MAIN = /* glsl */ `
 void main() {
@@ -78,50 +70,25 @@ void main() {
         mat4 q = peopleSkin( f1.z, f1.w );
         pSkin = q + ( pSkin - q ) * f2.x;
       }
+    } else if ( aActRoute.w > 2.5 ) {
+      // A beast, as a person.
+      pSkin = beastSkin( f1.x, f1.y );
+      if ( f2.x < 0.999 ) {
+        mat4 q = beastSkin( f1.z, f1.w );
+        pSkin = q + ( pSkin - q ) * f2.x;
+      }
     } else if ( aActRoute.w > 1.5 ) {
       // A rope: its metre stretched to the length asked (texel 3), its far end raised or lowered.
       vec4 f3 = texelFetch( uWalkers, fc + ivec2( 3, 0 ), 0 );
       pSkin = mat4( 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, f3.y, f3.x, 0.0, 0.0, 0.0, 0.0, 1.0 );
-    } else {
-      int h = int( aBones.x + 0.5 );
-      // How far the legs swing (rad) and whether they trot (the sign); all of it only while moving (f2.w).
-      float amp = abs( aActRoute.z ) * f2.w;
-      bool trot = aActRoute.z < 0.0;
-      if ( h > 0 ) {
-        float a = 0.0;
-        vec2 pv = aWeights.yz;
-        mat4 outer = mat4( 1.0 );
-        if ( h == 1 ) {
-          a = f2.y / max( 0.05, aWeights.y );
-        } else if ( h == 10 ) {
-          a = aWeights.w * f2.w * sin( 12.5663706 * f2.z );
-        } else {
-          // The legs' phases: a walk's four-beat (fore left, fore right, hind left, hind right), a trot's diagonals.
-          int leg = ( h - 2 ) % 4;
-          float ph = f2.z + ( trot
-            ? ( leg == 0 || leg == 3 ? 0.0 : 0.5 )
-            : ( leg == 0 ? 0.0 : leg == 1 ? 0.5 : leg == 2 ? 0.75 : 0.25 ) );
-          float swing = -sin( 6.2831853 * ph ) * amp;
-          if ( h < 6 ) {
-            a = swing;
-          } else {
-            // The knee folds while the leg comes forward; the whole leg swings with the upper part about the hip.
-            a = aWeights.w * f2.w * max( 0.0, cos( 6.2831853 * ph ) );
-            vec2 hp = vec2( aBones.y, aBones.z - 128.0 ) / 100.0;
-            float cb = cos( swing );
-            float sb = sin( swing );
-            outer = mat4( 1.0, 0.0, 0.0, 0.0, 0.0, cb, sb, 0.0, 0.0, -sb, cb, 0.0,
-              0.0, hp.x - cb * hp.x + sb * hp.y, hp.y - sb * hp.x - cb * hp.y, 1.0 );
-          }
-        }
-        float c = cos( a );
-        float s = sin( a );
-        // A turn by a about the x axis through (0, pv.x, pv.y).
-        pSkin = outer * mat4( 1.0, 0.0, 0.0, 0.0, 0.0, c, s, 0.0, 0.0, -s, c, 0.0,
-          0.0, pv.x - c * pv.x + s * pv.y, pv.y - s * pv.x - c * pv.y, 1.0 );
-      }
-      // A beast's back rises and falls with each step.
-      pWalk.y += aActRoute.y * f2.w * ( 0.5 - 0.5 * cos( 12.5663706 * f2.z ) );
+    } else if ( int( aBones.x + 0.5 ) == 1 ) {
+      // A wheel turned by the metres rolled, about its axle.
+      float a = f2.y / max( 0.05, aWeights.y );
+      float c = cos( a );
+      float s = sin( a );
+      vec2 pv = aWeights.yz;
+      pSkin = mat4( 1.0, 0.0, 0.0, 0.0, 0.0, c, s, 0.0, 0.0, -s, c, 0.0,
+        0.0, pv.x - c * pv.x + s * pv.y, pv.y - s * pv.x - c * pv.y, 1.0 );
     }
   }
 `;
@@ -131,9 +98,9 @@ const BEGIN = /* glsl */ `
 transformed = transformed * aActRoute.x + pWalk;
 `;
 
-const VARIANT = Object.freeze({ uniforms: { uWalkers: FIGURES }, pars: PARS, main: MAIN, begin: BEGIN });
-
-const variant = () => VARIANT;
+/** The variant handed to the people's patch (made once: the beasts' table is baked on first use). */
+let VARIANT = null;
+const variant = () => (VARIANT ??= Object.freeze({ uniforms: { uWalkers: FIGURES, ...beastBones() }, pars: PARS(), main: MAIN, begin: BEGIN }));
 
 /** The walkers' material (the people's, placed by the figures' texture). */
 export function walkerMaterial() {

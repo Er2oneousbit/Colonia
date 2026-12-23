@@ -26,6 +26,9 @@
  *                         long ears, no hanging mane or forelock (a mule's
  *                         was roached), with 'pack' a pack saddle and two
  *                         panniers (the accent colour: the goods)
+ *   quad:ox[:yoke]        the draught ox, its horns' lyre; 'yoke' the beam on its neck
+ *   quad:pig              the pig: its bristled crest the hair, its snout the leather
+ *   quad:dog[:pied][:collar] a town's dog, coloured as the wolf is; patched, or somebody's
  *   quad:elephant[:tower] the war elephant: grey wrinkled hide, the great
  *                         ears, the trunk, the tusks; 'tower' the fighting
  *                         tower on its back over a saddle cloth (the accent)
@@ -64,6 +67,13 @@ const RES = [
   { trunk: 11, round: 12, neck: 4, head: 6, headR: 8, leg: 7, legR: 6, tail: 4, tailR: 5 },
   { trunk: 6, round: 7, neck: 2, head: 3, headR: 5, leg: 4, legR: 4, tail: 2, tailR: 4 },
 ];
+/** The small beasts' (a goat, a pig, a dog): a flock of them is on the screen at once, each a few dozen pixels. */
+const RES_SMALL = [
+  { trunk: 16, round: 16, neck: 5, head: 11, headR: 12, leg: 11, legR: 9, tail: 7, tailR: 7 },
+  { trunk: 10, round: 10, neck: 3, head: 6, headR: 8, leg: 6, legR: 5, tail: 4, tailR: 4 },
+  { trunk: 5, round: 6, neck: 2, head: 3, headR: 5, leg: 3, legR: 3, tail: 2, tailR: 3 },
+];
+const SMALL = new Set(['goat', 'sheep', 'pig', 'dog']);
 
 /** Interpolate keyed rows [[s, ...values]] at s (smooth between keys, held past the ends). */
 function keyed(keys, s) {
@@ -122,7 +132,7 @@ const ANATOMY = {
       [-0.57, 0.62, 0.585, 0.0094, 0.0, 2], [-0.555, 0.65, 0.54, 0.059, 0.0, 2], [-0.53, 0.672, 0.49, 0.0944, 0.0, 2.1], [-0.45, 0.69, 0.455, 0.1322, 0.0, 2.2], [-0.36, 0.7, 0.47, 0.1298, 0.1, 2.1],
       [-0.24, 0.704, 0.51, 0.1086, 0.2, 2.1], [-0.12, 0.708, 0.505, 0.1121, 0.25, 2], [0.0, 0.72, 0.455, 0.1322, 0.3, 2],
       [0.1, 0.745, 0.405, 0.1463, 0.42, 2], [0.2, 0.775, 0.385, 0.144, 0.5, 2], [0.29, 0.785, 0.41, 0.1345, 0.5, 2],
-      [0.35, 0.76, 0.45, 0.118, 0.45, 2], [0.39, 0.72, 0.52, 0.0826, 0.3, 2],
+      [0.35, 0.76, 0.45, 0.118, 0.45, 2], [0.385, 0.72, 0.52, 0.0826, 0.3, 2], [0.415, 0.65, 0.59, 0.02, 0, 2],
     ],
     neck: [[0.0, 0.6, 0.2, 0.115, 0.1955, 0.1725], [0.35, 0.68, 0.35, 0.1115, 0.1552, 0.1552], [0.7, 0.77, 0.45, 0.0989, 0.1207, 0.1265], [1, 0.835, 0.52, 0.0851, 0.092, 0.1035]],
     head: {
@@ -144,15 +154,15 @@ const ANATOMY = {
     trunk: [
       [-0.92, 1.25, 1.17, 0.012, 0, 2], [-0.9, 1.3, 1.1, 0.07, 0, 2], [-0.85, 1.36, 1.0, 0.15, 0, 2.0], [-0.72, 1.41, 0.93, 0.2, 0.05, 2.0], [-0.55, 1.42, 0.88, 0.215, 0.1, 2.0],
       [-0.3, 1.39, 0.84, 0.22, 0.15, 2.0], [-0.05, 1.38, 0.8, 0.225, 0.18, 2.0], [0.18, 1.41, 0.78, 0.22, 0.25, 2.0],
-      [0.36, 1.46, 0.79, 0.2, 0.35, 2.0], [0.5, 1.43, 0.86, 0.18, 0.45, 2.0], [0.6, 1.35, 0.95, 0.15, 0.4, 2.0], [0.66, 1.25, 1.03, 0.1, 0.3, 2],
+      [0.36, 1.46, 0.79, 0.2, 0.35, 2.0], [0.5, 1.43, 0.86, 0.18, 0.45, 2.0], [0.6, 1.35, 0.95, 0.15, 0.4, 2.0], [0.66, 1.25, 1.03, 0.1, 0.3, 2], [0.7, 1.17, 1.11, 0.02, 0, 2],
     ],
-    neck: [[0.0, 1.2, 0.56, 0.18, 0.24, 0.2], [0.3, 1.34, 0.68, 0.15, 0.2, 0.15], [0.62, 1.5, 0.8, 0.114, 0.16, 0.11], [1, 1.66, 0.91, 0.09, 0.11, 0.1]],
+    neck: [[0.0, 1.2, 0.56, 0.18, 0.24, 0.22], [0.3, 1.34, 0.68, 0.15, 0.21, 0.185], [0.62, 1.5, 0.8, 0.114, 0.165, 0.135], [1, 1.66, 0.91, 0.09, 0.11, 0.1]],
     head: {
       from: [0, 1.73, 0.88], to: [0, 1.3, 1.37],
       keys: [[0.0, 0.04, -0.06, 0.065], [0.08, 0.07, -0.12, 0.0975], [0.22, 0.065, -0.135, 0.1105], [0.4, 0.058, -0.07, 0.091], [0.62, 0.05, -0.055, 0.0754],
         [0.82, 0.05, -0.055, 0.0715], [0.94, 0.045, -0.06, 0.0754], [1.0, 0.02, -0.03, 0.039]],
       jaw: [[0.82, -0.04, -0.07, 0.04], [0.95, -0.04, -0.07, 0.035], [1, -0.05, -0.065, 0.02]],
-      eye: [0.2, 0.03, 0.078, 0.018], nose: [0.98, 0.03, 0.016], ear: { base: 0.04, deep: 0.03, h: 0.13, tilt: 0.1 },
+      eye: [0.2, 0.03, 0.078, 0.018], nose: [0.98, 0.03, 0.016], ear: { base: 0.06, deep: 0.05, h: 0.125, tilt: 0.26 },
     },
     fore: [[-0.35, 0.08, 0.13, 0.11], [0, 0.085, 0.11, 0.1], [0.5, 0.075, 0.07, 0.08], [1, 0.065, 0.06, 0.07],
       [1.3, 0.06, 0.055, 0.05], [1.9, 0.04, 0.042, 0.035], [2.05, 0.045, 0.048, 0.04], [2.5, 0.033, 0.03, 0.035], [2.95, 0.04, 0.042, 0.045], [3, 0.04, 0.042, 0.042]],
@@ -239,7 +249,7 @@ ANATOMY.leopard = scaledAnatomy(ANATOMY.lion, 0.64, 0.86);
 ANATOMY.goat = {
   trunk: [
     [-0.47, 0.66, 0.6, 0.01, 0, 2], [-0.45, 0.7, 0.52, 0.06, 0, 2], [-0.4, 0.73, 0.46, 0.105, 0, 2], [-0.3, 0.74, 0.43, 0.125, 0.05, 2], [-0.1, 0.73, 0.41, 0.135, 0.1, 2],
-    [0.08, 0.75, 0.39, 0.135, 0.15, 2], [0.2, 0.77, 0.41, 0.125, 0.25, 2], [0.29, 0.74, 0.46, 0.105, 0.25, 2], [0.34, 0.68, 0.53, 0.065, 0.2, 2],
+    [0.08, 0.75, 0.39, 0.135, 0.15, 2], [0.2, 0.77, 0.41, 0.125, 0.25, 2], [0.29, 0.74, 0.46, 0.105, 0.25, 2], [0.335, 0.68, 0.53, 0.065, 0.2, 2], [0.36, 0.62, 0.58, 0.015, 0, 2],
   ],
   neck: [[0, 0.67, 0.28, 0.07, 0.09, 0.085], [0.35, 0.74, 0.34, 0.06, 0.075, 0.072], [0.7, 0.83, 0.4, 0.05, 0.062, 0.06], [1, 0.91, 0.44, 0.045, 0.05, 0.05]],
   head: {
@@ -256,7 +266,7 @@ ANATOMY.goat = {
 ANATOMY.sheep = {
   trunk: [
     [-0.5, 0.6, 0.52, 0.03, 0, 2], [-0.47, 0.66, 0.44, 0.11, 0, 2.2], [-0.4, 0.69, 0.38, 0.16, 0, 2.3], [-0.28, 0.71, 0.35, 0.18, 0.05, 2.3], [-0.1, 0.71, 0.34, 0.19, 0.08, 2.3],
-    [0.08, 0.72, 0.34, 0.19, 0.1, 2.3], [0.2, 0.72, 0.36, 0.175, 0.15, 2.2], [0.3, 0.69, 0.4, 0.15, 0.15, 2.1], [0.37, 0.63, 0.47, 0.1, 0.1, 2],
+    [0.08, 0.72, 0.34, 0.19, 0.1, 2.3], [0.2, 0.72, 0.36, 0.175, 0.15, 2.2], [0.3, 0.69, 0.4, 0.15, 0.15, 2.1], [0.365, 0.63, 0.47, 0.1, 0.1, 2], [0.4, 0.57, 0.53, 0.02, 0, 2],
   ],
   neck: [[0, 0.6, 0.28, 0.1, 0.11, 0.11], [0.35, 0.64, 0.34, 0.085, 0.09, 0.09], [0.7, 0.69, 0.4, 0.065, 0.07, 0.068], [1, 0.73, 0.45, 0.05, 0.055, 0.05]],
   head: {
@@ -271,6 +281,64 @@ ANATOMY.sheep = {
   tail: [[0, 0.04], [1, 0.035], [2, 0.03], [3, 0.018]],
   fleece: 1,
 };
+
+// The draught ox (models/mansio.js, the farms' wagons): a long deep barrel, square in the quarters, the heavy neck
+// with its dewlap, a broad brow and a wide wet muzzle, ears out to the side under the lyre of the horns.
+ANATOMY.ox = {
+  trunk: [
+    [-0.95, 1.2, 1.1, 0.015, 0, 2], [-0.92, 1.28, 0.98, 0.1, 0, 2.2], [-0.85, 1.33, 0.86, 0.19, 0, 2.5], [-0.7, 1.35, 0.74, 0.25, 0, 2.6], [-0.5, 1.33, 0.66, 0.265, 0, 2.5],
+    [-0.2, 1.29, 0.59, 0.3, 0.05, 2.3], [0.08, 1.3, 0.56, 0.3, 0.1, 2.3], [0.3, 1.37, 0.55, 0.265, 0.25, 2.2], [0.46, 1.38, 0.58, 0.235, 0.35, 2.1],
+    [0.6, 1.33, 0.64, 0.2, 0.35, 2], [0.7, 1.22, 0.74, 0.14, 0.3, 2], [0.76, 1.1, 0.86, 0.07, 0.1, 2], [0.8, 1.01, 0.95, 0.015, 0, 2],
+  ],
+  neck: [[0, 1.12, 0.54, 0.19, 0.24, 0.36], [0.35, 1.14, 0.7, 0.165, 0.2, 0.33], [0.7, 1.17, 0.85, 0.135, 0.16, 0.24], [1, 1.2, 0.97, 0.115, 0.12, 0.15]],
+  head: {
+    from: [0, 1.27, 0.94], to: [0, 0.87, 1.34],
+    keys: [[0, 0.05, -0.07, 0.09], [0.1, 0.085, -0.12, 0.122], [0.25, 0.085, -0.14, 0.122], [0.5, 0.07, -0.1, 0.092], [0.72, 0.062, -0.085, 0.078],
+      [0.88, 0.062, -0.08, 0.088], [0.97, 0.05, -0.06, 0.076], [1, 0.02, -0.03, 0.04]],
+    jaw: [[0.45, -0.06, -0.13, 0.075], [0.8, -0.06, -0.1, 0.06], [0.97, -0.055, -0.08, 0.04]],
+    eye: [0.3, 0.035, 0.1, 0.018], nose: [0.97, 0.03, 0.019], ear: { base: 0.085, deep: 0.05, h: 0.035, tilt: 4.4 },
+  },
+  fore: [[-0.35, 0.1, 0.16, 0.15], [0, 0.1, 0.13, 0.14], [0.5, 0.085, 0.085, 0.105], [1, 0.07, 0.066, 0.078], [1.3, 0.062, 0.058, 0.058], [1.9, 0.045, 0.046, 0.042],
+    [2.05, 0.052, 0.054, 0.048], [2.5, 0.039, 0.037, 0.042], [3, 0.047, 0.05, 0.05]],
+  hind: [[-0.35, 0.115, 0.17, 0.19], [0.2, 0.112, 0.13, 0.17], [0.6, 0.095, 0.09, 0.13], [1, 0.075, 0.066, 0.095], [1.3, 0.064, 0.054, 0.082], [1.85, 0.046, 0.04, 0.05],
+    [2.05, 0.045, 0.04, 0.064], [2.5, 0.038, 0.035, 0.039], [3, 0.047, 0.05, 0.05]],
+  cloven: { r: 0.06, h: 0.07 },
+  tail: [[0, 0.045], [0.5, 0.03], [1.5, 0.022], [3, 0.016]],
+  tuft: 0.06,
+};
+// The pig: a high narrow back with its crest of bristles, a deep belly, the long straight snout.
+ANATOMY.pig = {
+  trunk: [
+    [-0.61, 0.54, 0.44, 0.015, 0, 2], [-0.58, 0.61, 0.33, 0.09, 0, 2.1], [-0.5, 0.67, 0.25, 0.145, 0, 2.2], [-0.36, 0.7, 0.21, 0.17, 0, 2.2], [-0.1, 0.71, 0.18, 0.18, 0, 2.2],
+    [0.1, 0.72, 0.18, 0.178, 0, 2.2], [0.26, 0.71, 0.21, 0.16, 0.1, 2.1], [0.38, 0.66, 0.27, 0.125, 0.1, 2], [0.45, 0.6, 0.34, 0.07, 0, 2], [0.48, 0.5, 0.44, 0.015, 0, 2],
+  ],
+  neck: [[0, 0.5, 0.32, 0.15, 0.19, 0.2], [0.5, 0.5, 0.42, 0.132, 0.155, 0.165], [1, 0.5, 0.5, 0.112, 0.12, 0.13]],
+  head: {
+    from: [0, 0.53, 0.45], to: [0, 0.35, 0.77],
+    keys: [[0, 0.07, -0.07, 0.095], [0.15, 0.092, -0.1, 0.108], [0.35, 0.072, -0.1, 0.095], [0.55, 0.047, -0.075, 0.066], [0.75, 0.038, -0.055, 0.05], [0.92, 0.036, -0.044, 0.043], [1, 0.04, -0.045, 0.046]],
+    jaw: [[0.4, -0.05, -0.11, 0.06], [0.7, -0.035, -0.075, 0.04], [0.9, -0.03, -0.055, 0.024]],
+    eye: [0.38, 0.045, 0.072, 0.009], nose: [1.0, 0.0, 0.045], ear: { base: 0.09, deep: 0.045, h: 0.1, tilt: 0.55 },
+  },
+  fore: [[-0.35, 0.06, 0.09, 0.085], [0, 0.058, 0.07, 0.07], [0.5, 0.042, 0.04, 0.048], [1, 0.031, 0.03, 0.034], [1.5, 0.025, 0.025, 0.026], [2, 0.022, 0.023, 0.022], [3, 0.025, 0.026, 0.026]],
+  hind: [[-0.35, 0.07, 0.11, 0.11], [0.2, 0.066, 0.085, 0.09], [0.6, 0.047, 0.048, 0.064], [1, 0.034, 0.032, 0.044], [1.5, 0.028, 0.024, 0.031], [2, 0.022, 0.022, 0.024], [3, 0.025, 0.026, 0.026]],
+  cloven: { r: 0.026, h: 0.042 },
+  tail: [[0, 0.018], [1.5, 0.012], [3, 0.007]],
+  bristles: 1,
+};
+// A town's dog, on the wolf's anatomy at the dog's scale: a shorter coat (a thin tail, a leaner neck and leg), the
+// muzzle blunter, the ears folded over (`lop`).
+ANATOMY.dog = {
+  ...scaledAnatomy(ANATOMY.wolf, 0.76, 0.95),
+  neck: ANATOMY.wolf.neck.map(([q, y, z, w, hu, hd]) => [q, y * 0.76, z * 0.76, w * 0.6, hu * 0.62, hd * 0.62]),
+  tail: [[0, 0.02], [1, 0.017], [2, 0.014], [3, 0.006]],
+};
+{
+  // (The muzzle a sixth shorter than the wolf's and a little deeper.)
+  const H = ANATOMY.dog.head;
+  H.to = H.to.map((v, i) => H.from[i] + (v - H.from[i]) * 0.84);
+  H.keys = H.keys.map(([q, a, b, w]) => [q, a * 1.08, b * 1.1, w * 1.12]);
+  H.ear = { base: 0.062, deep: 0.03, h: 0.085, tilt: 0.7, lop: 1 };
+}
 
 /** An anatomy at k of its size, its widths a further `wk` (a slimmer beast on a frame like another's). */
 function scaledAnatomy(A, k, wk) {
@@ -296,6 +364,8 @@ function scaledAnatomy(A, k, wk) {
 const SHOW = new Set(['lion', 'leopard', 'bear']);
 /** The cats among them: amber eyes, pale bellies. */
 const CATS = new Set(['lion', 'leopard']);
+/** The wolf and the town's dogs on its frame: the coat's pattern, the paws, the teeth, the wet nose. */
+const CANIDS = new Set(['wolf', 'dog']);
 
 // ---------------------------------------------------------------------------
 // Weights
@@ -449,7 +519,7 @@ const FUR = SLOTS.MANTLE;
 
 /** Fur's grizzle: a fine tone noise (wolf), a short coat's sheen (horse), a hide's wrinkles (elephant). */
 function coatTone(sp, p, base = 1) {
-  if (sp === 'wolf') return base * (0.86 + 0.12 * noise(p[0] * 40, p[1] * 40, p[2] * 40) + 0.08 * Math.sin(p[2] * 70 + p[1] * 30) * Math.sin(p[0] * 50 + p[2] * 20));
+  if (CANIDS.has(sp)) return base * (0.86 + 0.12 * noise(p[0] * 40, p[1] * 40, p[2] * 40) + 0.08 * Math.sin(p[2] * 70 + p[1] * 30) * Math.sin(p[0] * 50 + p[2] * 20));
   if (sp === 'elephant') return base * (0.88 + 0.08 * Math.sin(p[1] * 60 + p[2] * 7) * Math.sin(p[2] * 45) + 0.04 * noise(p[0] * 9, p[1] * 9, p[2] * 9));
   // The show beasts: a lion's short close coat; a leopard's spots (a vertex's tone: blotches at the game's
   // zooms, where a rosette's ring would be a pixel); a bear's shaggy, grizzled coat.
@@ -480,7 +550,7 @@ function trunk(m, sp, A, J, R) {
     const c = [0, yc, z];
     let slot = SLOTS.SKIN;
     let tone = coatTone(sp, p);
-    if (sp === 'wolf') {
+    if (CANIDS.has(sp)) {
       slot = wolfSlot(phi, yc + y, -0.45 + 0.25 * smooth(0, 0.3, z));
       // The saddle's dark fading down the flanks.
       if (slot === FUR) tone *= 0.92 + 0.12 * (1 - Math.cos(phi));
@@ -490,6 +560,10 @@ function trunk(m, sp, A, J, R) {
       // A cat's pale belly; the back a shade darker. A bear's underside darker than its flanks.
       slot = sp !== 'bear' && Math.cos(phi) < -0.62 ? SLOTS.TRIM : FUR;
       tone *= sp === 'bear' ? 0.86 + 0.14 * Math.max(0, Math.cos(phi) + 0.3) : 0.94 - 0.06 * Math.max(0, Math.cos(phi));
+    } else if (A.bristles && Math.cos(phi) > 0.9) {
+      // A pig's crest of dark bristles down the back.
+      slot = SLOTS.HAIR;
+      p[1] += 0.012;
     } else if (A.fleece) {
       // A sheep's fleece: the mantle's slot (the wool's weave), dingier under the belly.
       slot = FUR;
@@ -510,7 +584,7 @@ function trunk(m, sp, A, J, R) {
       const h = (top - bot) / 2;
       const [x, y] = ringPt(phi, w * 0.98, h * 0.98, h * 0.98, keel, n);
       const p = [x, ctr[1] + y, z + (end ? 0 : -0.02)];
-      ring.push(m.vertex(p, [0, 0], trunkWeights(J, p), sp === 'wolf' ? wolfSlot(phi, p[1], -0.45) : SHOW.has(sp) ? FUR : SLOTS.SKIN, coatTone(sp, p) * 0.9));
+      ring.push(m.vertex(p, [0, 0], trunkWeights(J, p), CANIDS.has(sp) ? wolfSlot(phi, p[1], -0.45) : SHOW.has(sp) ? FUR : SLOTS.SKIN, coatTone(sp, p) * 0.9));
     }
     const cv = m.vertex(ctr, [0, 0], trunkWeights(J, ctr), SHOW.has(sp) ? FUR : SLOTS.SKIN, 0.85);
     void base;
@@ -526,7 +600,7 @@ function neck(m, sp, A, J, R) {
     const s = i / R.neck;
     const [y, z, w, hu, hd] = keyed(A.neck, s);
     const phi = (TAU * j) / R.round;
-    const [x, dy] = ringPt(phi, w, hu, hd, sp === 'wolf' ? -0.2 : 0.1, 2.1);
+    const [x, dy] = ringPt(phi, w, hu, hd, CANIDS.has(sp) ? -0.2 : 0.1, 2.1);
     // (The neck's rings lean back with it: a ring square to its line.)
     const tilt = Math.atan2(keyed(A.neck, Math.min(1, s + 0.05))[0] - keyed(A.neck, Math.max(0, s - 0.05))[0], keyed(A.neck, Math.min(1, s + 0.05))[1] - keyed(A.neck, Math.max(0, s - 0.05))[1]);
     const p = [x, y + dy * Math.sin(tilt), z - dy * Math.cos(tilt) * 0.85];
@@ -537,7 +611,7 @@ function neck(m, sp, A, J, R) {
     const wt = weights([[QB.chest, 1 - k1], [QB.neck, k1 * (1 - k2)], [QB.neck2, k2 * (1 - k3)], [QB.head, k3]]);
     let slot = SLOTS.SKIN;
     let tone = coatTone(sp, p);
-    if (sp === 'wolf') {
+    if (CANIDS.has(sp)) {
       // The ruff: the throat cream, the back of the neck dark.
       slot = Math.cos(phi) > 0.5 ? SLOTS.HAIR : Math.cos(phi) < -0.2 ? SLOTS.TRIM : FUR;
       tone *= 1 + 0.05 * Math.sin(phi * 7 + s * 9);
@@ -573,7 +647,7 @@ function head(m, sp, A, J, R, lod) {
     const { p, c } = at(s, a, b, w, phi);
     let slot = SLOTS.SKIN;
     let tone = coatTone(sp, p);
-    if (sp === 'wolf') {
+    if (CANIDS.has(sp)) {
       const cphi = Math.cos(phi);
       // A wolf's mask: the cheeks and the muzzle's sides pale, the top of the muzzle and the brow darker; the lips dark.
       slot = cphi > 0.6 ? SLOTS.HAIR : cphi < -0.55 ? (s > 0.5 ? SLOTS.DARK : SLOTS.TRIM) : s > 0.3 && Math.abs(Math.sin(phi)) > 0.5 && cphi < 0.3 ? SLOTS.TRIM : FUR;
@@ -607,7 +681,7 @@ function head(m, sp, A, J, R, lod) {
       const h = (a - b) / 2;
       const { p, c } = at(s, h, h, w, phi);
       const q = add(p, mul(up, mid));
-      return { p: q, c: add(c, mul(up, mid)), uv: [phi * 0.1, s], w: jw, slot: sp === 'wolf' || SHOW.has(sp) ? (Math.cos(phi) > 0.3 ? SLOTS.DARK : SLOTS.TRIM) : SLOTS.SKIN, tone: coatTone(sp, q) * 0.9 };
+      return { p: q, c: add(c, mul(up, mid)), uv: [phi * 0.1, s], w: jw, slot: CANIDS.has(sp) || SHOW.has(sp) ? (Math.cos(phi) > 0.3 ? SLOTS.DARK : SLOTS.TRIM) : SLOTS.SKIN, tone: coatTone(sp, q) * 0.9 };
     });
     if ((sp === 'wolf' || sp === 'lion') && lod < 2) {
       // The teeth along the jaw's rim: a row of white points either side, the canines longer (a lion's bigger:
@@ -630,23 +704,28 @@ function head(m, sp, A, J, R, lod) {
     const [s, yUp, xOut, r] = H.eye;
     for (const sd of [1, -1]) {
       const c = add(add(H.from, mul(ax, s * L)), add(mul(up, yUp), [sd * xOut, 0, 0]));
-      ellipsoid(m, c, r * 0.8, r, r, 4, 6, hw, (p) => (Math.abs(p[0]) > Math.abs(c[0]) + r * 0.3 || p[2] > c[2] + r * 0.4 ? (sp === 'wolf' || CATS.has(sp) ? SLOTS.ACCENT : SLOTS.DARK) : SLOTS.DARK));
-      if (sp === 'wolf' || CATS.has(sp)) ellipsoid(m, add(c, [sd * r * 0.5, 0, r * 0.35]), r * 0.4, r * 0.55, r * 0.4, 3, 5, hw, SLOTS.DARK);
+      ellipsoid(m, c, r * 0.8, r, r, 4, 6, hw, (p) => (Math.abs(p[0]) > Math.abs(c[0]) + r * 0.3 || p[2] > c[2] + r * 0.4 ? (CANIDS.has(sp) || CATS.has(sp) ? SLOTS.ACCENT : SLOTS.DARK) : SLOTS.DARK));
+      if (CANIDS.has(sp) || CATS.has(sp)) ellipsoid(m, add(c, [sd * r * 0.5, 0, r * 0.35]), r * 0.4, r * 0.55, r * 0.4, 3, 5, hw, SLOTS.DARK);
     }
   }
   // The nose (a wolf's leather; a horse's nostrils).
   if (H.nose) {
     const [s, yUp, r] = H.nose;
-    if (sp === 'wolf') {
+    if (CANIDS.has(sp)) {
       const c = add(add(H.from, mul(ax, s * L)), mul(up, yUp + 0.004));
       ellipsoid(m, c, r * 1.1, r * 0.8, r, 3, 6, hw, SLOTS.DARK, () => 0.5);
     } else if (SHOW.has(sp)) {
       // The nose leather: a cat's a rosy brown (the leather's colour), a bear's black.
       const c = add(add(H.from, mul(ax, s * L)), mul(up, yUp + 0.004));
       ellipsoid(m, c, r * 1.15, r * 0.75, r * 0.9, 3, 6, hw, sp === 'bear' ? SLOTS.DARK : SLOTS.LEATHER, () => 0.7);
+    } else if (A.bristles) {
+      // A pig's snout: a flat pink disc (the leather's colour), its two nostrils.
+      const c = add(H.from, mul(ax, s * L));
+      m.fan(Array.from({ length: R.headR + 1 }, (_, j) => m.vertex(at(s, r, -r, r, (TAU * j) / R.headR).p, [0, 0], hw, SLOTS.LEATHER, 0.95)), m.vertex(add(c, mul(ax, 0.006)), [0, 0], hw, SLOTS.LEATHER, 1), true);
+      if (lod < 2) for (const sd of [1, -1]) ellipsoid(m, add(c, add(mul(ax, 0.003), [sd * 0.016, 0, 0])), 0.007, 0.011, 0.006, 2, 5, hw, SLOTS.DARK);
     } else if (lod < 2) {
       for (const sd of [1, -1]) {
-        const c = add(add(H.from, mul(ax, s * L)), add(mul(up, yUp - 0.01), [sd * 0.03, 0, 0]));
+        const c = add(add(H.from, mul(ax, s * L)), add(mul(up, yUp - 0.01), [sd * Math.max(0.03, r * 1.9), 0, 0]));
         ellipsoid(m, c, r * 0.7, r, r * 0.6, 3, 5, hw, SLOTS.DARK);
       }
     }
@@ -664,12 +743,15 @@ function head(m, sp, A, J, R, lod) {
         const phi = (TAU * j) / cols;
         // A cone flattened to a cupped blade, its hollow facing forward and out.
         // (A cat's or a bear's ear rounded at its top.)
-        const r = SHOW.has(sp) ? Math.sqrt(Math.max(0, 1 - v * v)) : (1 - v) ** 0.9;
+        // (Else a leaf, widest a third of the way up.)
+        const r = SHOW.has(sp) ? Math.sqrt(Math.max(0, 1 - v * v)) : CANIDS.has(sp) && !E.lop ? (1 - v) ** 0.9 : (1 - v) ** 0.55 * (0.72 + 0.75 * v);
         const bx = Math.sin(phi) * E.base * 0.5 * r;
         const bz = Math.cos(phi) * E.deep * 0.5 * r * (Math.cos(phi) > 0 ? 0.35 : 1);
-        const p = [base[0] + bx + sd * E.h * v * E.tilt, base[1] + E.h * v, base[2] + bz - 0.01 * v];
+        // (A dog's ear breaks and falls: up a third, then down beside the cheek.)
+        const rise = E.lop ? E.h * (1.1 * v - 1.7 * v * v) : E.h * v;
+        const p = [base[0] + bx + sd * E.h * v * E.tilt, base[1] + rise, base[2] + bz - 0.01 * v];
         const inner = Math.cos(phi) > 0.2 && v < 0.85;
-        return { p, c: [base[0] + sd * E.h * v * E.tilt, base[1] + E.h * v, base[2] - 0.01], uv: [phi * 0.02, v], w: ew, slot: sp === 'wolf' ? (inner ? SLOTS.TRIM : SLOTS.HAIR) : SHOW.has(sp) ? (inner ? SLOTS.TRIM : sp === 'bear' ? FUR : SLOTS.HAIR) : SLOTS.SKIN, tone: inner ? 0.75 : 0.9 };
+        return { p, c: [base[0] + sd * E.h * v * E.tilt, base[1] + rise, base[2] - 0.01], uv: [phi * 0.02, v], w: ew, slot: CANIDS.has(sp) ? (inner ? SLOTS.TRIM : SLOTS.HAIR) : SHOW.has(sp) ? (inner ? SLOTS.TRIM : sp === 'bear' ? FUR : SLOTS.HAIR) : SLOTS.SKIN, tone: inner ? 0.75 : 0.9 };
       });
     }
   }
@@ -690,7 +772,7 @@ function leg(m, sp, A, J, R, l, lod) {
     rad: (u) => keyed(keys, u),
     w: (u) => chainW(bones, u, parent),
     slot: (u, phi) => {
-      if (sp === 'wolf') {
+      if (CANIDS.has(sp)) {
         // The legs pale inside and behind, the front of the forelegs' lower part with a dark streak.
         const inside = Math.sin(phi) < -0.3;
         if (u > 1.6 && fore && Math.cos(phi) > 0.6) return SLOTS.HAIR;
@@ -707,10 +789,10 @@ function leg(m, sp, A, J, R, l, lod) {
   // The foot.
   const D = J[bones[3]];
   const fw = weights([[bones[3], 1]]);
-  if (sp === 'wolf' || SHOW.has(sp)) {
+  if (CANIDS.has(sp) || SHOW.has(sp)) {
     // A paw (the wolf's and the show beasts': the cats' in their coat, the bear's dark with its long pale claws).
     const P = A.paw;
-    const top = sp === 'wolf' ? SLOTS.TRIM : sp === 'bear' ? SLOTS.HAIR : FUR;
+    const top = CANIDS.has(sp) ? SLOTS.TRIM : sp === 'bear' ? SLOTS.HAIR : FUR;
     const c = [D[0], P.h * 0.75, D[2] + P.len * 0.45];
     ellipsoid(m, c, P.w, P.h * 0.85, P.len * 0.62, lod === 0 ? 5 : 3, lod === 0 ? 10 : 6, (p) => weights([[bones[3], 1], [bones[2], p[1] > 0.045 ? 0.3 : 0]]), (p) => (p[1] < 0.012 ? SLOTS.DARK : top), (p) => coatTone(sp, p) * 0.95);
     if (lod === 0 || (P.claws && lod === 1)) {
@@ -720,7 +802,7 @@ function leg(m, sp, A, J, R, l, lod) {
         const tc = [D[0] + x, P.h * 0.45, D[2] + P.len * (0.85 - 0.12 * Math.abs(k - 1.5))];
         if (lod === 0) ellipsoid(m, tc, P.w * 0.32, P.h * 0.48, P.w * 0.38, 3, 5, fw, top, () => 0.9);
         if (P.claws) ellipsoid(m, add(tc, [0, -0.012, P.w * 0.3 + P.claws * 0.45]), 0.008, 0.009, P.claws * 0.55, 2, 4, fw, SLOTS.PAPYRUS, () => 0.8);
-        else if (sp === 'wolf') ellipsoid(m, add(tc, [0, -0.008, P.w * 0.35]), 0.004, 0.005, 0.009, 2, 4, fw, SLOTS.DARK);
+        else if (CANIDS.has(sp)) ellipsoid(m, add(tc, [0, -0.008, P.w * 0.35]), 0.004, 0.005, 0.009, 2, 4, fw, SLOTS.DARK);
       }
     }
   } else if (sp === 'horse') {
@@ -740,8 +822,8 @@ function leg(m, sp, A, J, R, l, lod) {
   } else if (A.cloven) {
     // A goat's or a sheep's pastern and its small cloven hoof (the cleft a dark line down its front).
     const H = A.cloven;
-    const top = [D[0], H.h + 0.012, D[2] + 0.012];
-    const bot = [D[0], 0.0, D[2] + 0.022];
+    const top = [D[0], H.h + 0.6 * H.r, D[2] + 0.6 * H.r];
+    const bot = [D[0], 0.0, D[2] + 1.1 * H.r];
     limbLoft(m, [D, top, bot], {
       u0: 0, u1: 2, rows: lod === 0 ? 3 : 2, cols: R.legR, side: sd,
       rad: (u) => (u < 1 ? [H.r * 0.85, H.r * 0.9, H.r * 0.85] : [lerp(H.r * 0.9, H.r, u - 1), lerp(H.r, H.r * 1.15, u - 1), lerp(H.r * 0.9, H.r * 0.8, u - 1)]),
@@ -777,11 +859,11 @@ function tail(m, sp, A, J, R, lod) {
     u0: -0.15, u1: 3, rows: R.tail, cols: R.tailR, fwd: [0, 1, 0],
     rad: (u) => {
       const r = keyed(A.tail, u)[0];
-      return [r, r * (sp === 'wolf' ? 1.1 : 1), r * (sp === 'wolf' ? 0.95 : 1)];
+      return [r, r * (CANIDS.has(sp) ? 1.1 : 1), r * (CANIDS.has(sp) ? 0.95 : 1)];
     },
     w: (u) => chainW(bones, Math.min(2.99, u), QB.root),
-    slot: (u, phi) => (sp === 'wolf' ? (u > 2.75 ? SLOTS.DARK : Math.cos(phi) > 0.75 && u < 2 ? SLOTS.HAIR : FUR) : sp === 'horse' ? SLOTS.HAIR : SHOW.has(sp) ? (A.tuft && u > 2.7 ? SLOTS.HAIR : FUR) : SLOTS.SKIN),
-    tone: (u, phi, p) => coatTone(sp, p) * 1 * (1 + (sp === 'wolf' ? 0.08 * Math.sin(phi * 6 + u * 8) : 0)),
+    slot: (u, phi) => (CANIDS.has(sp) ? (u > 2.75 ? SLOTS.DARK : Math.cos(phi) > 0.75 && u < 2 ? SLOTS.HAIR : FUR) : sp === 'horse' || A.bristles ? SLOTS.HAIR : SHOW.has(sp) ? (A.tuft && u > 2.7 ? SLOTS.HAIR : FUR) : SLOTS.SKIN),
+    tone: (u, phi, p) => coatTone(sp, p) * 1 * (1 + (CANIDS.has(sp) ? 0.08 * Math.sin(phi * 6 + u * 8) : 0)),
   });
   if (sp === 'horse') {
     // The hair of the tail: a long full fall from the dock, swinging with it.
@@ -862,7 +944,7 @@ function mane(m, A, J, lod) {
   // Two faces of a fin standing up from the crest, falling to the left a little.
   for (const face of [1, -1]) {
     m.grid(n, 1, (i, j) => {
-      const s = 0.05 + (0.97 * i) / n;
+      const s = 0.2 + (0.82 * i) / n;
       const [y, z, , hu] = keyed(N, Math.min(1, s));
       const h = 0.1 * (1 - 0.4 * s) * (lod === 0 ? 1 + 0.15 * Math.sin(i * 2.3) : 1);
       const base = [0, y + hu * 0.98, z - 0.02];
@@ -1001,7 +1083,7 @@ function tower(m, A, J, lod) {
     const [top, bot, w, keel, n] = keyed(A.trunk, z);
     const yc = (top + bot) / 2;
     const h = (top - bot) / 2;
-    const [x, y] = ringPt(phi, w + 0.03, h + 0.03, h + 0.03, keel, n);
+    const [x, y] = ringPt(phi, w + 0.1, h + 0.12, h + 0.05, keel, n);
     const p = [x, yc + y, z];
     return { p, c: [0, yc, z], uv: [phi, z], w: trunkWeights(J, p), slot: Math.abs(phi) > 1.08 ? SLOTS.TRIM : SLOTS.ACCENT, tone: 0.85 + 0.1 * Math.cos(phi * 4) };
   });
@@ -1078,7 +1160,7 @@ function bigEars(m, J, lod) {
         // From the oval's middle out to its rim, the rim a little out from the head and curled.
         const y = c[1] + Math.cos(a) * 0.5 * r;
         const z = c[2] + Math.sin(a) * 0.36 * r;
-        const x = c[0] + sd * (0.03 * v * v + 0.04 * Math.max(0, Math.sin(a)) * v) + face * sd * 0.015;
+        const x = c[0] + sd * (0.03 * v * v + 0.04 * Math.max(0, Math.sin(a)) * v + 0.2 * Math.max(0, -Math.sin(a)) * v) + face * sd * 0.015;
         return { p: [x, y, z], c: [c[0] - sd * face, y, z], uv: [a, v], w: ew, slot: SLOTS.SKIN, tone: (face > 0 ? 0.88 : 0.72) * (0.92 + 0.08 * Math.sin(a * 9 + v * 7)) };
       });
     }
@@ -1107,21 +1189,38 @@ function elephantTrunk(m, A, J, R) {
 // The builder
 // ---------------------------------------------------------------------------
 
-/** A beast by its key's parts: species ('wolf', 'horse', 'elephant') and options (tack, tower), at `lod`. */
+/** A beast by its key's parts: species (ANATOMY's names) and options (tack, tower, a coat's patches), at `lod`. */
 export function buildQuad(species, opts, lod) {
   const A = species === 'horse' && opts.has('mule') ? MULE : ANATOMY[species];
   if (!A) throw new Error(`No beast ${species}`);
   const J = restJoints(species);
-  const R = RES[Math.max(0, Math.min(2, lod | 0))];
+  const R = (SMALL.has(species) ? RES_SMALL : RES)[Math.max(0, Math.min(2, lod | 0))];
   const m = new Mesher();
-  trunk(m, species, A, J, R);
-  neck(m, species, A, J, R);
+  // The body's parts, each growing out of the next (people/mesher.js part): how far their flesh runs together is a
+  // share of the body's girth.
+  const reach = 0.5 * Math.max(...A.trunk.map((k) => k[3]));
+  const N = A.neck.map(([, y, z, w, hu, hd]) => ({ c: [0, y, z], r: [w, hu, hd] }));
+  m.part(trunkDist(A), reach, () => trunk(m, species, A, J, R));
+  m.part(limbDist(N.map((k) => k.c), (u) => mixR(N, u), [0, 1, 0]), reach, () => neck(m, species, A, J, R));
   head(m, species, A, J, R, lod);
-  for (let l = 0; l < 4; l++) leg(m, species, A, J, R, l, lod);
+  for (let l = 0; l < 4; l++) {
+    const keys = l < 2 ? A.fore : A.hind;
+    const pts = LEGS[l].map((b) => J[b]);
+    const top = -keys[0][0];
+    const lift = add(pts[0], [-pts[0][0] * 0.45 * top, top * 0.35 * len(sub(pts[1], pts[0])), 0]);
+    m.part(limbDist([lift, ...pts], (u) => keyed(keys, u < 1 ? (u - 1) * top : u - 1), [0, 0, 1]), reach * 0.8, () => leg(m, species, A, J, R, l, lod));
+  }
   tail(m, species, A, J, R, lod);
+  if (species === 'horse' && !opts.has('mule')) mane(m, A, J, lod);
+  if (species === 'elephant') {
+    bigEars(m, J, lod);
+    elephantTrunk(m, A, J, R);
+  }
+  if (opts.has('pied')) pied(m);
+  coatSlots(m, species);
   if (species === 'horse') {
-    if (!opts.has('mule')) mane(m, A, J, lod);
     if (opts.has('pack')) packSaddle(m, A, J, lod);
+    if (opts.has('pack') || opts.has('halter')) bridle(m, A, lod);
     if (opts.has('saddle')) {
       saddle(m, A, J, lod);
       bridle(m, A, lod);
@@ -1136,14 +1235,131 @@ export function buildQuad(species, opts, lod) {
     // A maned male; 'maneless' a lioness.
     if (!opts.has('maneless')) lionMane(m, A, J, lod);
   } else if (species === 'elephant') {
-    bigEars(m, J, lod);
-    elephantTrunk(m, A, J, R);
     tusks(m, A, lod);
     if (opts.has('tower')) tower(m, A, J, lod);
   } else if (species === 'goat') {
     goatHorns(m, A, lod);
+  } else if (species === 'ox') {
+    oxHorns(m, A, lod);
+    if (opts.has('yoke')) yoke(m, A, lod);
+  } else if (species === 'dog' && opts.has('collar')) {
+    collar(m, A, lod);
   }
   return m;
+}
+
+/** How far a point is outside a ring of half width `w`, up `hu`, down `hd` (x across, y up from its middle), along the ray from the middle. */
+function ringDist(x, y, w, hu, hd, n = 2) {
+  const v = (Math.abs(x / w) ** n + Math.abs(y / (y > 0 ? hu : hd)) ** n) ** (1 / n);
+  // (At the middle itself: as deep as the ring is wide.)
+  return v < 1e-3 ? -Math.min(w, hu, hd) : Math.hypot(x, y) * (1 - 1 / v);
+}
+
+/** How far a point is outside the trunk's loft (metres, negative inside). */
+function trunkDist(A) {
+  const z0 = A.trunk[1][0];
+  const z1 = A.trunk[A.trunk.length - 2][0];
+  return (p) => {
+    const z = Math.max(z0, Math.min(z1, p[2]));
+    const [top, bot, w, keel, n] = keyed(A.trunk, z);
+    const h = (top - bot) / 2;
+    const y = p[1] - (top + bot) / 2;
+    const k = 1 - keel * Math.min(1, Math.max(0, -y / h)) ** 2;
+    const d = ringDist(p[0], y, w * k, h, h, n);
+    return p[2] === z ? d : Math.hypot(Math.max(0, d), p[2] - z);
+  };
+}
+
+/** The radii of rings `N` ({ r }) at u along them. */
+function mixR(N, u) {
+  const i = Math.max(0, Math.min(N.length - 2, Math.floor(u)));
+  const k = Math.max(0, Math.min(1, u - i));
+  return N[i].r.map((q, j) => lerp(q, N[i + 1].r[j], k));
+}
+
+/** How far a point is outside a limb along joints `pts` with radii `rad(u)` ([side, toward `fwd`, away from it]). */
+function limbDist(pts, rad, fwd) {
+  const segs = pts.slice(1).map((b, i) => ({ a: pts[i], d: sub(b, pts[i]) }));
+  return (p) => {
+    let best = null;
+    segs.forEach(({ a, d }, i) => {
+      const q = sub(p, a);
+      const t = Math.max(0, Math.min(1, (q[0] * d[0] + q[1] * d[1] + q[2] * d[2]) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])));
+      const o = sub(q, mul(d, t));
+      const l = len(o);
+      if (!best || l < best.l) best = { l, o, u: i + t };
+    });
+    const [rs, rf, rb] = rad(best.u);
+    const f = best.o[0] * fwd[0] + best.o[1] * fwd[1] + best.o[2] * fwd[2];
+    // (What is neither to the side nor ahead counts with ahead: past a limb's end the distance grows.)
+    const x = best.o[0];
+    const y = Math.sqrt(Math.max(0, best.l * best.l - x * x)) * (f < 0 ? -1 : 1);
+    return ringDist(x, y, rs, rf, rb);
+  };
+}
+
+/** The coat's patches: the trim's colour over the back and flanks where a slow noise says, as a spotted dog's or cow's. */
+function pied(m) {
+  const from = new Set([SLOTS.MANTLE.i, SLOTS.HAIR.i, SLOTS.SKIN.i]);
+  for (let i = 0; i < m.count; i++) {
+    if (!from.has(m.mat[i * 2])) continue;
+    const [x, y, z] = [m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]];
+    if (Math.sin(z * 11 + 1.3) + Math.sin(y * 9 + x * 14) + 0.8 * Math.sin(x * 9 - z * 17) > 0.35) m.mat[i * 2] = SLOTS.TRIM.i;
+  }
+}
+
+/** The body as built so far in its coat's slots (people/mesher.js: hair that lies along it), not skin's and cloth's; the tack comes after. */
+function coatSlots(m, species) {
+  const to = new Map([
+    [SLOTS.SKIN.i, species === 'elephant' ? SLOTS.HIDE.i : SLOTS.COAT.i], [SLOTS.MANTLE.i, species === 'sheep' ? SLOTS.FLEECE.i : SLOTS.COAT_MANTLE.i],
+    [SLOTS.TRIM.i, SLOTS.COAT_TRIM.i], [SLOTS.HAIR.i, SLOTS.COAT_HAIR.i],
+  ]);
+  for (let i = 0; i < m.mat.length; i += 2) m.mat[i] = to.get(m.mat[i]) ?? m.mat[i];
+}
+
+/** An ox's horns: out from the poll, then up and forward in the lyre of the grey breeds, pale, dark at the tips. */
+function oxHorns(m, A, lod) {
+  const hw = weights([[QB.head, 1]]);
+  const [, y, z] = A.head.from;
+  for (const sd of [1, -1]) {
+    const pts = [[sd * 0.06, y + 0.05, z + 0.03], [sd * 0.24, y + 0.1, z + 0.03], [sd * 0.36, y + 0.24, z + 0.08], [sd * 0.35, y + 0.42, z + 0.13]];
+    limbLoft(m, pts, {
+      u0: 0, u1: 3, rows: [9, 5, 3][lod], cols: [8, 5, 3][lod], fwd: [0, 0, 1],
+      rad: (u) => { const r = 0.036 * (1 - u / 3.25); return [r, r, r]; },
+      w: () => hw, slot: () => SLOTS.PAPYRUS, tone: (u) => (u > 2.4 ? 0.35 : 0.95 - 0.1 * u),
+    });
+  }
+}
+
+/** The ox's yoke: a beam across the neck before the withers, its bow under the throat. */
+function yoke(m, A, lod) {
+  const [y, z, w, hu, hd] = keyed(A.neck, 0.4);
+  const nw = weights([[QB.neck, 0.5], [QB.chest, 0.5]]);
+  const top = y + hu;
+  limbLoft(m, [[-0.42, top + 0.02, z], [-0.15, top + 0.07, z], [0.15, top + 0.07, z], [0.42, top + 0.02, z]], {
+    u0: 0, u1: 3, rows: [8, 4, 3][lod], cols: [8, 5, 4][lod], fwd: [0, 1, 0], rad: () => [0.045, 0.05, 0.05], w: () => nw, slot: () => SLOTS.WOOD, tone: () => 0.85,
+  });
+  if (lod === 2) return;
+  const n = lod === 0 ? 14 : 8;
+  m.grid(1, n, (i, j) => {
+    const phi = (TAU * j) / n;
+    const [x, dy] = ringPt(phi, w + 0.02, hu + 0.03, hd + 0.02);
+    return { p: [x, y + dy, z + (i - 0.5) * 0.035], c: [0, y, z], uv: [phi, i], w: nw, slot: SLOTS.WOOD, tone: 0.7 };
+  });
+}
+
+/** A dog's collar: somebody feeds this one. */
+function collar(m, A, lod) {
+  const n = [12, 8, 5][lod];
+  const [y, z, w, hu, hd] = keyed(A.neck, 0.62);
+  const [y1, z1] = keyed(A.neck, 0.7);
+  const tilt = Math.atan2(y1 - y, z1 - z);
+  m.grid(1, n, (i, j) => {
+    const phi = (TAU * j) / n;
+    const [x, dy] = ringPt(phi, w + 0.007, hu + 0.007, hd + 0.007);
+    const s = (i - 0.5) * 0.024;
+    return { p: [x, y + dy * Math.sin(tilt) + s * Math.sin(tilt), z - dy * Math.cos(tilt) + s * Math.cos(tilt)], c: [0, y, z], uv: [phi, i], w: weights([[QB.neck, 0.4], [QB.neck2, 0.6]]), slot: SLOTS.LEATHER, tone: 0.9 };
+  });
 }
 
 /**
@@ -1183,7 +1399,7 @@ function goatHorns(m, A, lod) {
 }
 
 /** The mule's anatomy: the horse's (it runs on the horse's rig and clips), its ears long and broad. */
-const MULE = { ...ANATOMY.horse, head: { ...ANATOMY.horse.head, ear: { base: 0.065, deep: 0.045, h: 0.27, tilt: 0.28 } } };
+const MULE = { ...ANATOMY.horse, head: { ...ANATOMY.horse.head, ear: { base: 0.075, deep: 0.055, h: 0.23, tilt: 0.42 } } };
 
 /**
  * A mule's pack saddle: a pad and a wooden frame over the back, the girth,

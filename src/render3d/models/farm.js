@@ -15,8 +15,11 @@
  *                        the time of year's look, fruit 0 / 1 / 2; an
  *                        orchard or a grove is nine instances
  *   vine:look:f          a row of vines: a vineyard is six
- *   pig:coat:pose        an animal (livestock.js): a pen's pigs, a
- *   horse:coat:pose      paddock's horses, moving by their matrices
+ *   pig:coat:pose        an animal stood still (livestock.js), for the kits
+ *   horse:coat:pose      of other buildings: a temple's victim, a stable's horses
+ *
+ * A pen's pigs and a paddock's horses are actors (people/actors.js: beasts
+ * on their skeleton, moved on the GPU), livestock.js herdActors.
  *
  * What the sim says, and what it shows (farmLook):
  *   - the field's step from its progress
@@ -38,8 +41,7 @@
  *
  * The keys change only when one of these does (a step is a fifth of a
  * harvest, every few game days), never with the day: a farm's list of kits
- * is kept per building (memo) and rebuilt only when its look changes; the
- * animals' matrices alone are refilled each frame.
+ * is kept per building (memo) and rebuilt only when its look changes.
  * ----------------------------------------------------------------------------
  */
 
@@ -47,7 +49,8 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { buildFarmstead } from './farmstead.js';
 import { buildDressing, TREE_SPOTS, VINE_ROWS, PEN, PADDOCK } from './farmKinds.js';
 import { buildTree, buildVineRow, treeLookOf } from './orchard.js';
-import { buildPig, buildHorse, herdPlaces, penCells, PIG_COATS, HORSE_COATS } from './livestock.js';
+import { buildPig, buildHorse, herdActors, penCells } from './livestock.js';
+import { cast } from '../people/actors.js';
 import { farmDormant } from '../../sim/production.js';
 import { hash2 } from '../texgen.js';
 
@@ -134,8 +137,7 @@ function put(arr, i, x, z, yaw, s = 1) {
 /**
  * The kits a farm is made of besides its main one, as modelPass.js reads
  * them: [{ key, mats (Float32Array of 4 x 4 matrices, the farm's own
- * metres), n }]; `animals` (null for none) the herd's slots to refill each
- * frame (moveAnimals). `id` seeds each farm's trees' turn and size, so no
+ * metres), n }]; `actors` (null for none) its herd's cast. `id` seeds each farm's trees' turn and size, so no
  * two farms' trees stand alike.
  */
 export function farmParts(look, id = 0) {
@@ -165,42 +167,14 @@ export function farmParts(look, id = 0) {
     VINE_ROWS.zs.forEach((z) => put(e.mats, e.n++, cx, z, 0, 1));
     more.push(e);
   }
-  let animals = null;
+  let actors = null;
   if (look.pigs || look.horses) {
     const pig = look.kind === 'sty';
     const n = pig ? look.pigs : look.horses;
-    const coats = pig ? PIG_COATS.length : HORSE_COATS.length;
-    const poses = pig ? ['stand', 'root'] : ['stand', 'graze'];
-    const slots = new Map();
-    const which = [];
-    for (let i = 0; i < n; i++) {
-      const coat = Math.floor(hash2(i, seed, 21) * coats);
-      which.push(poses.map((pose) => {
-        const key = `${pig ? 'pig' : 'horse'}:${coat}:${pose}`;
-        let e = slots.get(key);
-        if (!e) {
-          e = { key, mats: new Float32Array(16 * n), n: 0 };
-          slots.set(key, e);
-          more.push(e);
-        }
-        return e;
-      }));
-    }
     const cells = pig ? penCells(PEN.roam, Math.max(n, 6)) : [...penCells(PADDOCK.right, 6), ...penCells(PADDOCK.left, 2)];
-    animals = { n, which, cells, slots: [...slots.values()], seed: seed * 7 + 3, places: [], young: pig && look.step <= 2 ? n - 2 : 0, pig };
+    actors = cast(herdActors(pig ? 'pig' : 'horse', n, cells, seed * 7 + 3, { young: pig && look.step <= 2 ? n - 2 : 0 }));
   }
-  return { more, animals };
-}
-
-/** Move a farm's animals to where they are at time `t` (seconds): refill their slots' matrices. */
-export function moveAnimals(a, t) {
-  for (const e of a.slots) e.n = 0;
-  herdPlaces(a.n, a.cells, a.seed, t, a.places, a.pig ? { pace: 0.3, still: 0.5, young: a.young } : { pace: 0.18, still: 0.7 });
-  for (let i = 0; i < a.n; i++) {
-    const o = a.places[i];
-    const e = a.which[i][o.pose];
-    put(e.mats, e.n++, o.x, o.z, o.yaw, o.scale);
-  }
+  return { more, actors };
 }
 
 /** Build any of a farm's kits by its key (see the header). Returns a THREE.Group. */
@@ -243,10 +217,9 @@ export function farmModel(type) {
         let fp = ghosts && ghosts.get(sig);
         if (!fp) {
           fp = farmParts(look, 0);
-          if (fp.animals) moveAnimals(fp.animals, 0);
           if (ghosts) ghosts.set(sig, fp);
         }
-        return { key, state: 'always', ice: false, more: fp.more };
+        return { key, state: 'always', ice: false, more: fp.more, ...(fp.actors ? { actors: fp.actors } : {}) };
       }
       const memo = (ctx.farmMemo ??= new Map());
       const sig = `${b.type}|${look.step}|${look.cond}|${look.tree}|${look.fruit}|${look.pigs}|${look.horses}`;
@@ -256,13 +229,12 @@ export function farmModel(type) {
         memo.set(b.id, e);
       }
       e.seen = ctx.frame;
-      if (e.animals) moveAnimals(e.animals, ctx.clock || 0);
       // (Forget farms long unseen: demolished, or another city's.)
       if (ctx.frame % KEEP === 0 && memo.pruned !== ctx.frame) {
         memo.pruned = ctx.frame;
         for (const [id, m] of memo) if (ctx.frame - m.seen > KEEP) memo.delete(id);
       }
-      return { key, state: 'always', ice: false, more: e.more };
+      return { key, state: 'always', ice: false, more: e.more, ...(e.actors ? { actors: e.actors } : {}) };
     },
     build: buildFarmPart,
   });

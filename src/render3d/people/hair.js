@@ -28,7 +28,9 @@ function hairline(style, phi, lod) {
   const front = Math.cos(phi);
   const side = Math.abs(Math.sin(phi));
   // The forehead's line, round the temples, down over the ears' tops, low at the nape.
-  let th = 1.02 + 0.5 * (1 - front) * 0.5 + 0.38 * smooth(0.3, -0.6, front);
+  let th = 0.94 + 0.5 * (1 - front) * 0.5 + 0.4 * smooth(0.3, -0.6, front);
+  // (Back at the temples, down again before the ears.)
+  if (style !== 'bun') th += 0.2 * gauss((Math.abs(phi) - 1.22) / 0.16) - 0.07 * gauss((Math.abs(phi) - 0.68) / 0.2);
   // Over the ears a bay (they show), behind them down to the nape.
   th -= 0.18 * gauss((Math.abs(phi) - 1.55) / 0.25);
   if (style === 'crop' && lod === 0) th += 0.06 * Math.max(0, front) ** 2 * Math.abs(Math.sin(phi * 9)) ** 0.7;
@@ -42,7 +44,7 @@ export function hair(style, kind, lod) {
   const m = new Mesher();
   const rows = R.rows;
   const cols = R.cols;
-  const thick = { crop: 0.007, curls: 0.013, bun: 0.009, bald: 0.006 }[style];
+  const thick = { crop: 0.008, curls: 0.015, bun: 0.012, bald: 0.006 }[style];
   m.grid(rows, cols, (i, j) => {
     const phi = -Math.PI + (TAU * j) / cols;
     const edge = hairline(style, phi, lod);
@@ -53,7 +55,7 @@ export function hair(style, kind, lod) {
     let off = thick * (1 - smooth(0.75, 1, v) * 0.85);
     if (lod < 2) {
       if (style === 'curls') off += 0.006 * Math.abs(Math.sin(phi * 9 + th * 11) * Math.sin(th * 13 - phi * 5));
-      if (style === 'crop') off += 0.0025 * Math.sin(phi * 14 + th * 6) * (1 - v * 0.5);
+      if (style === 'crop') off += 0.0035 * Math.sin(phi * 7 + th * 9) * Math.sin(phi * 4 - th * 5) * (1 - v * 0.4) ;
       // The middle parting: the hair falls away either side of it.
       if (style === 'bun') off -= 0.006 * gauss(phi / 0.05) * smooth(1.2, 0.3, th);
     }

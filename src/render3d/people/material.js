@@ -24,6 +24,11 @@
  *     how much the wool's woven texture shows (none on skin), how much snow
  *     and rain it takes. One program, one draw a piece and level for the
  *     whole city, a crowd of many colours.
+ *   - Detail by what a slot is (mesher.js SLOTS' kind): the cloth's hanging
+ *     folds and wear, the lie of a beast's coat, a head's strands of hair,
+ *     drawn in the fragment by the point's place on the figure at rest, so
+ *     they stay with the cloth as it moves; each fades out before it would
+ *     be finer than a pixel.
  *   - A child's head: what the head's bone carries is scaled about the
  *     neck by the instance's head scale (a child is drawn at three quarters
  *     with a head nearer a grown man's).
@@ -53,8 +58,7 @@ import { LOOK, patchLook, surfaceTextures, cachedMaterial } from '../materials.j
 import { bakeClips, CLIP_NAMES, CLIP_INDEX, WALK_SPEED } from './clips.js';
 import { BONE, BONE_COUNT, BONES } from './rig.js';
 import { SLOTS, SLOT_COUNT } from './mesher.js';
-import { beastBones } from '../units/beastTexture.js';
-import { bakeBeasts } from '../units/quadRig.js';
+import { beastBones, beastGlsl } from '../units/beastTexture.js';
 
 /** The clips' frames as a texture: BONE_COUNT x 3 texels a row, a row a frame. */
 let BONES_TEX = null;
@@ -95,7 +99,7 @@ function shared() {
   for (let i = 0; i < SLOT_COUNT; i++) {
     A.push(new Vector4(0.8, 0, 0, 0));
     B.push(new Vector4(1, 0, 1, -1));
-    C.push(0);
+    C.push(new Vector2(0, 0));
   }
   for (const [name, s] of Object.entries(SLOTS)) {
     A[s.i].set(s.rough, s.metal, s.tex, s.snow);
@@ -106,7 +110,7 @@ function shared() {
       const t = TINTS[name] || [1, 1, 1];
       B[s.i].set(t[0], t[1], t[2], s.col);
     }
-    C[s.i] = s.wet;
+    C[s.i].set(s.wet, s.kind || 0);
   }
   const H = BONES[BONE.head].at;
   SHARED = {
@@ -128,7 +132,7 @@ uniform highp sampler2D uPeopleBones;
 uniform vec4 uPeopleClips[ PEOPLE_CLIPS ];
 uniform vec4 uPeopleSlotA[ ${SLOT_COUNT} ];
 uniform vec4 uPeopleSlotB[ ${SLOT_COUNT} ];
-uniform float uPeopleSlotC[ ${SLOT_COUNT} ];
+uniform vec2 uPeopleSlotC[ ${SLOT_COUNT} ];
 uniform vec4 uPeopleHead;
 uniform float uPeopleWalk;
 attribute vec4 aBones;
@@ -142,7 +146,8 @@ attribute vec4 aActMisc;
 #ifndef PEOPLE_DEPTH
 varying vec3 vPeopleCol;
 varying vec4 vPeopleMat;
-varying float vPeopleWet;
+varying vec2 vPeopleWet;
+varying vec3 vPeopleRest;
 #endif
 mat4 peopleBone( float row, float b ) {
   ivec2 c = ivec2( int( b + 0.5 ) * 3, int( row + 0.5 ) );
@@ -184,32 +189,7 @@ vec3 peopleUnpack( float v ) {
  * (units/material.js), and the skinning by what a piece is (aActMisc.w).
  */
 const BEAST_PARS = () => /* glsl */ `
-uniform highp sampler2D uBeastBones;
-uniform vec4 uBeastClips[ ${bakeBeasts().table.length} ];
-mat4 beastBone( float row, float b ) {
-  ivec2 c = ivec2( int( b + 0.5 ) * 3, int( row + 0.5 ) );
-  vec4 r0 = texelFetch( uBeastBones, c, 0 );
-  vec4 r1 = texelFetch( uBeastBones, c + ivec2( 1, 0 ), 0 );
-  vec4 r2 = texelFetch( uBeastBones, c + ivec2( 2, 0 ), 0 );
-  return mat4( r0.x, r1.x, r2.x, 0.0, r0.y, r1.y, r2.y, 0.0, r0.z, r1.z, r2.z, 0.0, r0.w, r1.w, r2.w, 1.0 );
-}
-mat4 beastFrame( float row ) {
-  mat4 m = aWeights.x * beastBone( row, aBones.x );
-  if ( aWeights.y > 0.0 ) m += aWeights.y * beastBone( row, aBones.y );
-  if ( aWeights.z > 0.0 ) m += aWeights.z * beastBone( row, aBones.z );
-  if ( aWeights.w > 0.0 ) m += aWeights.w * beastBone( row, aBones.w );
-  return m;
-}
-mat4 beastSkin( float clip, float time ) {
-  vec4 c = uBeastClips[ int( clip + 0.5 ) ];
-  float f = mod( time * c.z, c.y );
-  float f0 = floor( f );
-  float k = f - f0;
-  mat4 a = beastFrame( c.x + f0 );
-  mat4 b = beastFrame( c.x + mod( f0 + 1.0, c.y ) );
-  return a + ( b - a ) * k;
-}
-// A building's figure: a person's clip (aActMisc.w 0), a beast's (1); a rigid piece has none (2).
+${beastGlsl()}// A building's figure: a person's clip (aActMisc.w 0), a beast's (1); a rigid piece has none (2).
 mat4 actSkin( float clip, float time ) {
   if ( aActMisc.w > 1.5 ) return mat4( 1.0 );
   return aActMisc.w > 0.5 ? beastSkin( clip, time ) : peopleSkin( clip, time );
@@ -359,13 +339,15 @@ vec3 objectNormal = normalize( mat3( pSkin ) * normal );
   vPeopleCol = col * aMat.y;
   vPeopleMat = uPeopleSlotA[ si ];
   vPeopleWet = uPeopleSlotC[ si ];
+  vPeopleRest = position;
 }
 `;
 
 const FRAG_PARS = /* glsl */ `
 varying vec3 vPeopleCol;
 varying vec4 vPeopleMat;
-varying float vPeopleWet;
+varying vec2 vPeopleWet; // how much rain darkens it, its kind
+varying vec3 vPeopleRest;
 `;
 
 const FRAG_MAP = /* glsl */ `
@@ -374,6 +356,68 @@ const FRAG_MAP = /* glsl */ `
   diffuseColor.rgb *= mix( vec3( 1.0 ), sampledDiffuseColor.rgb, vPeopleMat.z );
 #endif
 diffuseColor.rgb *= vPeopleCol;
+float peopleH = 0.0; // the detail's height (metres), for the normal
+{
+  vec3 r = vPeopleRest;
+  // Metres of the figure a pixel covers: a detail fades as its waves near two pixels.
+  float px = max( length( dFdx( r ) ), length( dFdy( r ) ) );
+  float kind = floor( vPeopleWet.y + 0.5 );
+  if ( kind == 1.0 ) {
+    // Cloth hangs in folds, broad ones and the creases between, dustier toward the hem and worn unevenly.
+    float broad = lookNoise( vec3( r.x * 17.0 + r.y * 3.0, r.y * 2.0, r.z * 17.0 ) );
+    float fine = lookNoise( vec3( r.x * 41.0 - r.y * 6.0, r.y * 5.0, r.z * 41.0 ) + 9.0 ) - 0.5;
+    fine *= 1.0 - smoothstep( 0.008, 0.02, px );
+    peopleH = 0.02 * broad + 0.007 * fine;
+    diffuseColor.rgb *= 0.74 + 0.42 * broad + 0.2 * fine + 0.12 * ( lookNoise( r * 5.0 + 3.0 ) - 0.5 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.16, 0.11 ), 0.16 * smoothstep( 0.6, 0.1, r.y ) );
+  } else if ( kind == 2.0 || kind == 3.0 ) {
+    // Hair lies back and down along a beast; a mane, a tail and a man's head in thicker locks.
+    float lie = r.z * 0.75 + r.y * 0.65;
+    float over = r.y * 0.75 - r.z * 0.65;
+    float f = kind == 2.0 ? 75.0 : 55.0;
+    float lock = lookNoise( vec3( r.x * f, over * f, lie * f * 0.16 ) ) - 0.5;
+    lock *= 1.0 - smoothstep( 0.45, 1.1, px * f );
+    float patchy = lookNoise( r * 7.0 + 2.0 ) - 0.5;
+    peopleH = ( kind == 2.0 ? 0.0016 : 0.006 ) * lock + ( kind == 2.0 ? 0.008 * lookNoise( r * 5.0 ) : 0.0 );
+    diffuseColor.rgb *= 1.0 + ( kind == 2.0 ? 0.3 : 0.75 ) * lock + 0.22 * patchy;
+    if ( kind == 2.0 ) diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), diffuseColor.rgb, 0.8 );
+  } else if ( kind == 4.0 ) {
+    // Skin: a little ruddier here, sallower there.
+    diffuseColor.rgb *= mix( vec3( 1.05, 0.95, 0.92 ), vec3( 0.97, 1.0, 1.0 ), lookNoise( r * 14.0 ) );
+  } else if ( kind == 5.0 ) {
+    // An elephant's hide: a net of wrinkles, paler with dust along the back.
+    float w1 = abs( lookNoise( vec3( r.x * 12.0 + r.y * 8.0, r.y * 17.0 - r.z * 9.0, r.z * 12.0 + r.x * 6.0 ) ) - 0.5 ) * 2.0;
+    float w2 = abs( lookNoise( vec3( r.x * 27.0 - r.y * 17.0, r.y * 33.0 + r.z * 21.0, r.z * 27.0 - r.x * 13.0 ) + 5.0 ) - 0.5 ) * 2.0;
+    w2 = mix( 0.5, w2, 1.0 - smoothstep( 0.01, 0.022, px ) );
+    peopleH = 0.004 * smoothstep( 0.0, 0.5, w1 ) + 0.0015 * smoothstep( 0.0, 0.5, w2 );
+    diffuseColor.rgb *= 0.8 + 0.14 * smoothstep( 0.0, 0.3, w1 ) + 0.1 * smoothstep( 0.0, 0.4, w2 ) + 0.12 * ( lookNoise( r * 3.0 ) - 0.5 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.36, 0.29, 0.2 ), 0.28 * smoothstep( 1.9, 2.6, r.y ) * lookNoise( r * 4.0 ) );
+  } else if ( kind == 6.0 ) {
+    // A fleece in curled locks.
+    float c1 = lookNoise( r * 24.0 );
+    float c2 = lookNoise( r * 55.0 + 4.0 ) - 0.5;
+    c2 *= 1.0 - smoothstep( 0.007, 0.017, px );
+    peopleH = 0.02 * c1 + 0.008 * c2;
+    diffuseColor.rgb *= 0.7 + 0.45 * c1 + 0.25 * c2;
+  }
+}
+`;
+
+/** The detail's bumps on the normal (after Mikkelsen: the height's slope across the screen), in the figure's own metres. */
+const FRAG_BUMP = /* glsl */ `
+{
+  vec3 dx = dFdx( - vViewPosition );
+  vec3 dy = dFdy( - vViewPosition );
+  float unit = length( dx ) / max( 1e-6, length( dFdx( vPeopleRest ) ) );
+  vec3 r1 = cross( dy, normal );
+  vec3 r2 = cross( normal, dx );
+  float det = dot( dx, r1 );
+  vec3 slope = sign( det ) * ( dFdx( peopleH ) * r1 + dFdy( peopleH ) * r2 ) * min( unit, 4.0 );
+  float most = abs( det ) * 0.9;
+  // (None across the edge of two kinds: the step from one's height to the other's is no bump.)
+  slope *= 1.0 - step( 1e-4, fwidth( vPeopleWet.y ) );
+  normal = normalize( abs( det ) * normal - slope * min( 1.0, most / max( 1e-9, length( slope ) ) ) );
+}
 `;
 
 const FRAG_ROUGH = /* glsl */ `
@@ -414,10 +458,10 @@ export function patchPeopleShader(shader, depth, variant = null) {
     f = swap(f, '#include <roughnessmap_fragment>', FRAG_ROUGH, 'fragment');
     f = swap(f, '#include <metalnessmap_fragment>', FRAG_METAL, 'fragment');
     // (The normal map's chunk is still an include here: its text, with the slot's share of the weave.)
-    f = swap(f, '#include <normal_fragment_maps>', swap(ShaderChunk.normal_fragment_maps, 'mapN.xy *= normalScale;', 'mapN.xy *= normalScale * vPeopleMat.z;', 'normal map'), 'fragment');
+    f = swap(f, '#include <normal_fragment_maps>', swap(ShaderChunk.normal_fragment_maps, 'mapN.xy *= normalScale;', 'mapN.xy *= normalScale * vPeopleMat.z;', 'normal map') + FRAG_BUMP, 'fragment');
     // The look's snow and wet (materials.js FRAG_SURFACE) by the slot: none on a face, all on a mantle.
     f = swap(f, 'float cover = uLookSnow * uLookSnowMul;', 'float cover = uLookSnow * uLookSnowMul * vPeopleMat.w;', 'fragment');
-    f = swap(f, 'float wet = uLookWet * uLookWetMul * ( 1.0 - lookSnowAmt );', 'float wet = uLookWet * uLookWetMul * vPeopleWet * ( 1.0 - lookSnowAmt );', 'fragment');
+    f = swap(f, 'float wet = uLookWet * uLookWetMul * ( 1.0 - lookSnowAmt );', 'float wet = uLookWet * uLookWetMul * vPeopleWet.x * ( 1.0 - lookSnowAmt );', 'fragment');
     shader.fragmentShader = f;
   }
 }
@@ -437,7 +481,7 @@ export function peopleMaterial() {
       look(shader, renderer);
       patchPeopleShader(shader, false);
     };
-    m.customProgramCacheKey = () => 'people1';
+    m.customProgramCacheKey = () => 'people2';
     return m;
   });
 }

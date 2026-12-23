@@ -3,6 +3,29 @@
 Every release, newest first: what changed and why, with what was measured.
 The plan, the open lists and the decisions live in [ROADMAP.md](ROADMAP.md); the parity numbers (#n) there point at these entries.
 
+## v0.30.28
+
+People, beasts, and dogs in the streets.
+
+* **Street dogs**: one for about every 150 people, six at most. They trot along the roads near the homes, sniff at corners, sit and watch who goes by, and lie down in the road. They are for the eye only: the simulation, saves and clicks know nothing of them. *Settings > Ambient effects* turns them off with the birds.
+* **Every beast has one body.** Necks and legs grow out of the trunk instead of being stuck on, and each has its coat: hair that lies along it, a fleece in curls, an elephant's wrinkled hide. They looked like plastic toys.
+* **The farms' herds are alive**: the ranch's horses and the sty's pigs walk a few steps, lower their heads to the ground, chew and look up. They were tubes on four sticks that slid about.
+* **Mules, led horses and chariot teams on the road** walk with real gaits, and **a farm's wagon has two oxen**, the pole between them (it used to run through the one).
+* **People's clothes hang in folds**, dusty at the hem and belted where a belt shows; dyes are soft vegetable colours and undyed wool is the most common. Shoulders, wrists, cloaks and hair are reshaped.
+* Helmets no longer let the hair through: the plumes of heavy infantry floated over what looked like a bare head. An elephant's ears fan out from its shoulders, not into them.
+* No slower: the same frame times as v0.30.27, within the runs' noise.
+* 1469 unit tests
+
+## v0.30.27
+
+Roofs and plaster.
+
+* **Roofs are laid tile by tile.** Every tile has its own colour, from buff to liver brown, the courses show as lines, the cover tiles come in lengths, and no two roofs match. They were one orange sheet with a pipe down each joint.
+* **Terracotta is clay-coloured**: buff and brown rather than orange, on jars and pots too.
+* **Plaster looks limewashed**: brushed coats of slightly different white, longer rain streaks, and red bands with a brushed edge, rubbed thin and chipped here and there.
+* No slower: the same frame times as v0.30.26, within the runs' noise.
+* 1466 unit tests
+
 ## v0.30.26
 
 One renderer: the 2D sprite renderer (Classic) is gone.

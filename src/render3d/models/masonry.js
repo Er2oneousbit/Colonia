@@ -17,6 +17,7 @@
  * ----------------------------------------------------------------------------
  */
 
+import { layTiles } from './roofTiles.js';
 import {
   BufferGeometry, Float32BufferAttribute, CylinderGeometry, Shape, Path, ExtrudeGeometry, BoxGeometry, Group, Mesh,
 } from 'three';
@@ -130,117 +131,16 @@ export function tuscanColumn(r, h, lod = 0, { plinth = true } = {}) {
 
 /**
  * A tiled roof on a four-sided slope: `quad` gives its corners as [x, y, z]
- * (the eave's two ends first, left to right as seen from below it, then
- * the top edge's, right to left), flat tegulae as one sheet with a row of
- * shading per course, imbrices (half pipes over the joints) running down
- * it every `pitch` metres and clipped to its sides, antefixes along the
+ * (the eave's two ends first, left to right as seen from below it, then the
+ * top edge's, right to left): roofTiles.js lays it, with antefixes along the
  * eave. Returns { tiles: [geometries] } in terracotta.
  */
 export function tiledRoof(quad, { pitch = 0.42, lod = 0, seed = 1, antefix = true, thick = 0.06, imbrexR = 0.07 } = {}) {
-  const [e0, e1, t1, t0] = quad;
-  const rnd = artRng(seed);
-  const tiles = [];
-  // The sheet: rows along the slope, each course a shade lighter or darker (old tiles mixed with new).
-  const courses = lod === 2 ? 1 : Math.max(2, Math.round(dist(e0, t0) / 0.5));
-  const pos = [];
-  const col = [];
-  const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-  for (let c = 0; c < courses; c++) {
-    // Each course starts a little down over the one below it (lifted by a tile's thickness there): no gap between.
-    const lap = c ? 0.25 : 0;
-    const a0 = lerp(e0, t0, (c - lap) / courses);
-    const a1 = lerp(e1, t1, (c - lap) / courses);
-    const b0 = lerp(e0, t0, (c + 1) / courses);
-    const b1 = lerp(e1, t1, (c + 1) / courses);
-    // Each course laps over the one below it: its lower edge a tile's thickness up.
-    const lift = lod === 2 ? 0 : thick * 0.5;
-    const up = (p, k) => [p[0], p[1] + k, p[2]];
-    pos.push(...up(a0, lift), ...up(a1, lift), ...b1, ...up(a0, lift), ...b1, ...b0);
-    const s = 0.86 + rnd() * 0.18;
-    for (let k = 0; k < 6; k++) col.push(s, s, s);
-  }
-  const sheet = new BufferGeometry();
-  sheet.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  sheet.setAttribute('color', new Float32BufferAttribute(col, 3));
-  sheet.computeVertexNormals();
-  // (Whichever way round the caller gave the corners, the tiles face the sky.)
-  if (sheet.attributes.normal.getY(0) < 0) {
-    const p = sheet.attributes.position;
-    for (let i = 0; i < p.count; i += 3) {
-      const x = p.getX(i + 1);
-      const y = p.getY(i + 1);
-      const z = p.getZ(i + 1);
-      p.setXYZ(i + 1, p.getX(i + 2), p.getY(i + 2), p.getZ(i + 2));
-      p.setXYZ(i + 2, x, y, z);
-    }
-    sheet.computeVertexNormals();
-  }
-  boxUV(sheet);
-  tiles.push(sheet);
-  if (lod === 2) return { tiles };
-  // Imbrices: half pipes over the joints, straight down the slope, every `pitch` across it,
-  // each clipped to the slope's sides (a hipped or a valleyed side cuts the runs short).
-  const mid = (a, b) => a.map((v, i) => (v + b[i]) / 2);
-  const em = mid(e0, e1);
-  const U = sub(mid(t0, t1), em);
-  const L = sub(e1, e0);
-  const ll = Math.hypot(L[0], L[1], L[2]);
-  for (let i = 0; i < 3; i++) L[i] /= ll;
-  const lat = (p) => dot(sub(p, em), L);
-  const [a0, b0, a1, b1] = [lat(e0), lat(t0), lat(e1), lat(t1)];
-  const lo = Math.min(a0, b0);
-  const hi = Math.max(a1, b1);
-  const n = Math.max(1, Math.round((hi - lo) / pitch));
-  const radial = lod ? 3 : 5;
-  for (let k = 1; k < n; k++) {
-    const x = lo + ((hi - lo) * k) / n;
-    // Inside while side 0's lateral (a0 to b0 as s goes 0 to 1) is at most x, and side 1's at least x.
-    let s0 = 0;
-    let s1 = 1;
-    for (const [a, b, sign] of [[a0, b0, 1], [a1, b1, -1]]) {
-      const d = (b - a) * sign;
-      const c = (x - a) * sign; // inside where d * s <= c
-      if (Math.abs(d) < 1e-9) {
-        if (c < 0) s1 = -1;
-        continue;
-      }
-      if (d > 0) s1 = Math.min(s1, c / d);
-      else s0 = Math.max(s0, c / d);
-    }
-    if (s1 - s0 < 0.05) continue;
-    const at = (s) => [em[0] + L[0] * x + U[0] * s, em[1] + L[1] * x + U[1] * s, em[2] + L[2] * x + U[2] * s];
-    const from = at(s1);
-    const to = at(s0);
-    tiles.push(imbrex(from, to, radial, rnd, imbrexR));
-    if (antefix && lod === 0 && s0 < 1e-6) tiles.push(antefixAt(to, sub(to, from), rnd));
-  }
+  const laid = layTiles(quad, { lod, seed, pitch, thick, r: imbrexR });
+  const rnd = artRng(seed + 5);
+  const tiles = [laid.geometry];
+  if (antefix && lod === 0) for (const e of laid.eaves) tiles.push(antefixAt(e.p, e.down, rnd));
   return { tiles };
-}
-
-const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
-/** A half pipe (imbrex run) from a to b, lying on the slope, ridge up. */
-function imbrex(a, b, radial, rnd, r = 0.07) {
-
-  const g = new CylinderGeometry(r, r * 1.05, dist(a, b), radial * 2, 1, true, Math.PI / 2, Math.PI);
-  // Built along y: lay it along a -> b, its open side down.
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const dz = b[2] - a[2];
-  const l = Math.hypot(dx, dy, dz);
-  // (Its -z half, turned to lie along z, is the half facing up: a ridge, not a gutter.)
-  g.rotateX(Math.PI / 2);
-  // Now along z with its ridge up; tip and turn it to the run's direction.
-  const yaw = Math.atan2(dx, dz);
-  const pitchA = -Math.asin(dy / l);
-  g.rotateX(pitchA);
-  g.rotateY(yaw);
-  g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.01, (a[2] + b[2]) / 2);
-  boxUV(g);
-  const s = 0.9 + rnd() * 0.15;
-  return tintGeometry(g, () => s);
 }
 
 /** An antefix: a small upright palmette closing an imbrex at the eave. */

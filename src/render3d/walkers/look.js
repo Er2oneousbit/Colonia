@@ -13,16 +13,15 @@
  *            walker himself, where the game puts him (renderer.js walkerWorld):
  *     person   an actor spec (actors.js pack: body, dress, hair, beard, props,
  *              colours, old, seed) and `wprops` (walkers/props.js)
- *     rigid    a piece key (walkers/beasts.js: 'beast:mule:pack', 'cart:handcart')
+ *     rigid    a piece key (walkers/beasts.js: 'cart:handcart')
+ *     quad     a beast's piece key (units/quadMesh.js: 'quad:horse:mule:pack')
  *     place    { at: 'self' } | { at: 'ahead', x, y, z } (in the walker's own
  *              frame: his cart, his chariot's team) | { at: 'trail', gap, side }
  *              (that far behind him along the way he came: his family, his mule)
- *              | { at: 'trail', gap, side, aim: k } (facing figure k: a wagon
- *              behind its ox) | { at: 'rope', from: [k, point], to: [k, point] }
+ *              | { at: 'trail', gap, side, aim: [k, l] } (facing the middle of
+ *              figures k and l: a wagon behind its oxen) | { at: 'rope', from: [k, point], to: [k, point] }
  *     move, stand  the clips he walks and stands with (motion.js may choose
  *              others by what he does: a prefect runs to a fire)
- *     stride   a beast's metres a cycle of its legs; swing its legs' swing
- *              (rad, negative: a trot); bob its back's rise (m)
  *   loads    [{ good, n, on: k, at: [[x, y, z], ...], scale }]: the goods on
  *            figure k, as the warehouse stacks them (models/wares.js buildLoad)
  *   key      what the look was made from: a new key, a new look
@@ -34,18 +33,18 @@ import { GOODS } from '../../data/goods.js';
 import { GODS } from '../../data/gods.js';
 import { DYES, TUNICS, PALLAE, pick, hash01 } from '../people/actors.js';
 import { LEAD_HAND } from '../people/clips.js';
-import { HANDCART_BED, WAGON_BED, CHARIOT, BEAST_STRIDE } from './beasts.js';
+import { HANDCART_BED, WAGON_BED, CHARIOT } from './beasts.js';
 import { cartCapacity, isWagon, cargoLevel, horsesLed, LED_GOODS } from './cargo.js';
 
-/** Walker kinds drawn as 3D people (ships are ships/pass.js's). */
+/** Walker kinds drawn as 3D figures (ships are ships/pass.js's); 'dog' the streets' strays (render/strays.js), no walker of the sim's. */
 export function drawnIn3D(type) {
   const def = WALKER_TYPES[type];
-  return !!def && def.kind !== 'ship';
+  return type === 'dog' || (!!def && def.kind !== 'ship');
 }
 
 /** Where a beast's halter is (its own frame), for the rope that leads it; where a pack mule's tail is tied to the next. */
-export const HALTER = Object.freeze({ mule: [0, 1.22, 1.24], horse: [0, 1.48, 1.34], ox: [0, 0.8, 1.3] });
-export const CRUPPER = Object.freeze([0, 1.05, -0.7]);
+export const HALTER = Object.freeze({ mule: [0, 1.25, 1.06], horse: [0, 1.42, 1.2], ox: [0, 0.97, 1.2] });
+export const CRUPPER = Object.freeze([0, 1.06, -0.72]);
 
 /** A colour from a CSS '#rrggbb'. */
 const hex = (css, fallback = 0xc9a86b) => (typeof css === 'string' && /^#[0-9a-f]{6}$/i.test(css) ? parseInt(css.slice(1), 16) : fallback);
@@ -77,14 +76,12 @@ function person(seed, o) {
   };
 }
 
-/** A beast. */
-function beast(kind, opts, place, colours) {
-  const key = ['beast', kind, ...opts].join(':');
-  const trot = opts.includes('trot');
-  const stride = BEAST_STRIDE[trot ? `${kind}:trot` : kind];
-  const swing = (kind === 'ox' ? 0.26 : trot ? 0.46 : 0.33) * (trot ? -1 : 1);
-  return { rigid: key, beast: kind, place, stride, swing, bob: kind === 'ox' ? 0.02 : trot ? 0.045 : 0.03, colours, scale: 1 };
+/** A beast on its skeleton (units/quadMesh.js piece `quad`): the clips it walks and stands with, its scale. */
+function beast(quad, place, colours, { move, stand, scale = 1 }) {
+  return { quad, place, move, stand, colours, scale };
 }
+const mule = (place, colours) => beast('quad:horse:mule:pack', place, colours, { move: 'horse:walk', stand: 'horse:stand', scale: 0.88 });
+const ox = (place, colours) => beast('quad:ox:yoke', place, colours, { move: 'ox:walk', stand: 'ox:stand' });
 
 /** A rope from figure a's point to figure b's. */
 function rope(a, pa, b, pb) {
@@ -130,7 +127,7 @@ export function reachOf(figures) {
   for (const f of figures) {
     const p = f.place;
     if (p.at === 'ahead') ahead = Math.max(ahead, p.z + (f.rigid === 'cart:handcart' ? 1.9 : f.rigid === 'cart:chariot' ? 0.4 : 1.2));
-    else if (p.at === 'trail') behind = Math.max(behind, p.gap + (f.rigid ? 1.1 : 0.2));
+    else if (p.at === 'trail') behind = Math.max(behind, p.gap + (f.rigid || f.quad ? 1.1 : 0.2));
   }
   return ahead > 0 ? ahead : -behind;
 }
@@ -175,14 +172,25 @@ function muleTrain(seed, leader, n, packs) {
   const figs = [leader];
   for (let k = 0; k < n; k++) {
     const good = packs[k % Math.max(1, packs.length)];
-    figs.push(beast('mule', ['pack'], { at: 'trail', gap: 2.25 + k * 2.3, side: 0.05 }, { ...coat('mule', seed + k), accent: good ? goodColour(good) : 0xb59a6a }));
+    figs.push(mule({ at: 'trail', gap: 2.25 + k * 2.3, side: 0.05 }, { ...coat('mule', seed + k), accent: good ? goodColour(good) : 0xb59a6a }));
   }
   figs.push(rope(0, HAND, 1, HALTER.mule));
   for (let k = 1; k < n; k++) figs.push(rope(k, CRUPPER, k + 1, HALTER.mule));
   return figs;
 }
 
+/** The strays' coats (sRGB): [coat, back, belly and feet, its build's options], from the mosaics' hounds and any street's mongrels. */
+const DOG_COATS = [
+  [0xa87848, 0x8a5a34, 0xd8c4a0, ''], [0x3a2a20, 0x2a1e18, 0xe0d6c4, ':pied'], [0x5a4a3a, 0x2e241c, 0xa88a60, ''],
+  [0xc8b898, 0xb8a480, 0xe0d8c8, ':collar'], [0x8a5230, 0x6a3c22, 0xe0d6c4, ':pied'], [0x2c2622, 0x1e1a18, 0x8a6238, ':collar'],
+];
+
 const LOOKS = {
+  // A street dog (render/strays.js): its coat by its id, some with a collar.
+  dog: (w) => {
+    const [mantle, hair, trim, build] = DOG_COATS[Math.abs(w.id) % DOG_COATS.length];
+    return [beast(`quad:dog${build}`, { at: 'self' }, { mantle, skin: mantle, hair, trim, accent: 0x3a2414, leather: 0x7a3024 }, { move: 'dog:trot', stand: 'dog:stand', scale: 0.94 + 0.16 * hash01(w.id, 5) })];
+  },
   // Vigiles: a short tunic of the red the game gives them, nailed boots, the esparto bucket; they run to a fire.
   prefect: (w, seed) => [person(seed, {
     spec: { dress: ['tunic:short', 'caligae'], colours: { tunic: pick([DYES.madder, DYES.oxblood, DYES.madder], seed, 1), leather: 0x4a3020 } },
@@ -347,7 +355,7 @@ function chariotLook(w, seed) {
     person(seed, { spec: { dress: ['tunic:short', 'helmet'], colours: { tunic: fac, metal: 0x6e4a2e } }, move: 'drive', stand: 'drive', lift: CHARIOT.floor }),
     { rigid: 'cart:chariot', place: { at: 'ahead', x: 0, y: 0, z: 0 }, scale: 1, colours: { accent: fac }, wheels: true },
   ];
-  for (const [x, z] of CHARIOT.horses) figs.push(beast('horse', ['trot'], { at: 'ahead', x, y: 0, z }, coat('horse', seed + x)));
+  for (const [x, z] of CHARIOT.horses) figs.push(beast('quad:horse:yoke', { at: 'ahead', x, y: 0, z }, coat('horse', seed + x), { move: 'horse:trot', stand: 'horse:stand' }));
   return figs;
 }
 
@@ -364,24 +372,25 @@ function cartLook(w, seed, ctx) {
     if (!loaded) return [man];
     const n = Math.min(3, horsesLed(w.cargo.amount));
     const figs = [man];
-    for (let k = 0; k < n; k++) figs.push(beast('horse', [], { at: 'trail', gap: 2.5 + k * 2.6, side: 0 }, coat('horse', seed + k * 3)));
+    for (let k = 0; k < n; k++) figs.push(beast('quad:horse:halter', { at: 'trail', gap: 2.5 + k * 2.6, side: 0 }, coat('horse', seed + k * 3), { move: 'horse:walk', stand: 'horse:stand' }));
     figs.push(rope(0, HAND, 1, HALTER.horse));
     for (let k = 1; k < n; k++) figs.push(rope(k, [0, 1.2, -0.85], k + 1, HALTER.horse));
     return figs;
   }
   const n = loaded ? cargoLevel(w.cargo.amount, cartCapacity(origin, w.cargo.amount)) : 0;
   if (isWagon(origin)) {
-    // The farm's wagon: the drover leads the ox, the wagon behind it, its pole to the yoke.
+    // The farm's wagon: the drover leads the yoke of oxen, the pole between them to it, the wagon behind.
     const B = WAGON_BED;
     const oxGap = 1.95;
     const figs = [
       person(seed, { spec: { dress: ['tunic:short'], hair: 'curls', colours: { tunic } }, move: 'lead' }),
-      beast('ox', ['yoke'], { at: 'trail', gap: oxGap, side: 0 }, coat('ox', seed)),
-      { rigid: 'cart:wagon', place: { at: 'trail', gap: oxGap + B.pole - 0.73, side: 0, aim: 1 }, scale: 1, colours: {}, wheels: true },
+      ox({ at: 'trail', gap: oxGap, side: 0.44 }, coat('ox', seed)),
+      ox({ at: 'trail', gap: oxGap, side: -0.44 }, coat('ox', seed + 1)),
+      { rigid: 'cart:wagon', place: { at: 'trail', gap: oxGap + B.pole - 0.73, side: 0, aim: [1, 2] }, scale: 1, colours: {}, wheels: true },
       rope(0, HAND, 1, HALTER.ox),
     ];
     const spots = [[-0.27, -0.5], [0.27, -0.5], [-0.27, 0.45], [0.27, 0.45]];
-    return { figures: figs, loads: n ? [{ good, n, on: 2, at: spots.slice(0, n).map(([x, z]) => [x, B.y, z]), scale: 0.9 }] : [] };
+    return { figures: figs, loads: n ? [{ good, n, on: 3, at: spots.slice(0, n).map(([x, z]) => [x, B.y, z]), scale: 0.9 }] : [] };
   }
   // A handcart pushed before him.
   const H = HANDCART_BED;

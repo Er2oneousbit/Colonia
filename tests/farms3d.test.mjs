@@ -24,10 +24,11 @@ import assert from 'node:assert/strict';
 import { Matrix4, Vector3, Box3 } from 'three';
 import { MODELS, modelFor, modelMatrix, hasModel, modelLamps, TILE_M } from '../src/render3d/models.js';
 import { kitOf } from '../src/render3d/kit.js';
-import { farmStep, farmLook, farmParts, fruitOf, pigCount, horsesOut, dressStep, FARM_KIND, moveAnimals } from '../src/render3d/models/farm.js';
+import { farmStep, farmLook, farmParts, fruitOf, pigCount, horsesOut, dressStep, FARM_KIND } from '../src/render3d/models/farm.js';
 import { granaryStock, granaryParts, STOCK_SLOTS, GRANARY_FOODS, GRANARY } from '../src/render3d/models/granary.js';
 import { treeLookOf } from '../src/render3d/models/orchard.js';
-import { TREE_SPOTS } from '../src/render3d/models/farmKinds.js';
+import { TREE_SPOTS, PEN, PADDOCK } from '../src/render3d/models/farmKinds.js';
+import { actorBounds } from '../src/render3d/people/actors.js';
 import { BUILDINGS } from '../src/data/buildings.js';
 import { CONFIG } from '../src/config.js';
 
@@ -89,32 +90,31 @@ test('farms3d: a farm\'s kits change only when its look does, not with each day\
   assert.notEqual(dressStep('wheat', 1), dressStep('wheat', 3));
 });
 
-test('farms3d: the animals move by their matrices alone, and stay in their pen', () => {
-  const look = { kind: 'sty', step: 4, cond: 'n', tree: 'leaf', fruit: 0, pigs: 10, horses: 0 };
-  const fp = farmParts(look, 3);
-  const a = fp.animals;
-  assert.equal(a.n, 10);
-  const keys = fp.more.map((m) => m.key);
-  const at = (t) => {
-    moveAnimals(a, t);
-    let n = 0;
-    const pts = [];
-    for (const e of a.slots) {
-      n += e.n;
-      for (let j = 0; j < e.n; j++) pts.push(new Vector3().setFromMatrixPosition(new Matrix4().fromArray(e.mats, j * 16)));
+test('farms3d: a herd is alive (actors on the beasts\' skeleton), each beast in its own cell of the pen', () => {
+  const base = { cond: 'n', tree: 'leaf', fruit: 0, pigs: 0, horses: 0 };
+  for (const id of [1, 3, 8, 21]) {
+    const sty = farmParts({ ...base, kind: 'sty', step: 4, pigs: 10 }, id).actors;
+    const ranch = farmParts({ ...base, kind: 'stable', step: 0, horses: 8 }, id).actors;
+    assert.equal(sty.actors.length, 10);
+    assert.equal(ranch.actors.length, 8);
+    assert.ok(sty.actors.some((a) => a.routeLength > 0) && ranch.actors.some((a) => a.routeLength > 0), 'some of them walking');
+    for (const a of sty.actors) {
+      assert.match(a.beast, /^quad:pig/);
+      // (The whole length of its walk, its nose and its rump, inside the fence.)
+      for (const p of actorBounds(a)) assert.ok(p.x - p.r > PEN.x0 && p.x + p.r < PEN.x1 && p.z - p.r > PEN.z0 && p.z + p.r < PEN.z1, `pig at ${p.x}, ${p.z}`);
     }
-    return { n, pts };
-  };
-  const s0 = at(0);
-  const s1 = at(40);
-  assert.equal(s0.n, 10);
-  assert.equal(s1.n, 10);
-  assert.deepEqual(fp.more.map((m) => m.key), keys, 'the same kits, only their matrices move');
-  assert.ok(s0.pts.some((p, i) => p.distanceTo(s1.pts[i]) > 0.05), 'some pig has walked on in 40 s');
-  // Every pig inside the pen's fence at every moment.
-  for (let t = 0; t < 600; t += 7.3) {
-    for (const p of at(t).pts) assert.ok(p.x > -2.0 && p.x < 5.52 && p.z > -5.4 && p.z < 5.52, `pig at ${p.x}, ${p.z}`);
+    for (const a of ranch.actors) {
+      assert.match(a.beast, /^quad:horse/);
+      const { right: R, left: L } = PADDOCK;
+      const inside = (p, [x0, z0, x1, z1]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1;
+      for (const p of actorBounds(a)) assert.ok(inside(p, R) || inside(p, L), `horse at ${p.x}, ${p.z}`);
+    }
   }
+  // Piglets while the litter is young; the same herd every time it is asked for; no herd on a field.
+  const young = farmParts({ ...base, kind: 'sty', step: 1, pigs: 4 }, 5).actors.actors;
+  assert.equal(young.filter((a) => a.scale < 0.7).length, 2);
+  assert.deepEqual([...farmParts({ ...base, kind: 'sty', step: 1, pigs: 4 }, 5).actors.actors[2].local], [...young[2].local]);
+  assert.equal(farmParts({ ...base, kind: 'wheat', step: 1 }, 5).actors, null);
 });
 
 test('farms3d: the granary\'s places fill with its stock, food by food, round its four sides', () => {
@@ -231,7 +231,8 @@ test('farms3d: trees stand where the 3D ground hoes round them; each level of de
   }
   for (const key of ['farmstead:n', 'dress:wheat:4:n', 'dress:olive:4:n', 'dress:stable:0:n', 'tree:apple:0:leaf:2', 'tree:olive:1:leaf:2', 'vine:leaf:2', 'pig:0:stand', 'horse:2:graze', 'granary:n', 'gstock:fish']) {
     const t = [0, 1, 2].map((l) => kitOf(modelFor(key).build(key, l)).triangles);
-    assert.ok(t[0] > t[1] && t[1] > t[2], `${key}: ${t}`);
+    // (A beast among a kit's parts is drawn a level lighter: its middle and far levels are one.)
+    assert.ok(t[0] > t[1] && (t[1] > t[2] || (/^(pig|horse):/.test(key) && t[1] === t[2])), `${key}: ${t}`);
   }
 });
 

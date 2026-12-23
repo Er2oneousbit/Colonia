@@ -392,6 +392,7 @@ which also scales their funds.
 * **Turning** (`turn.js`): `turnUV` and `turnDir` say where a point or a direction of a building's own plan lands after its quarter turns; the models turn by the same rule (`models.js modelMatrix`).
 * **Life in the picture** (visual only, never touches the sim): new buildings rise out of the ground with a dust puff; fires glow and throw embers; homes, kilns and forges smoke (`SMOKE_AT`, `effects.js`: particles the
   back end draws as quads); `ambient.js` moves cloud shadows, passing birds and the gulls over the fishing grounds.
+  Street dogs live in `strays.js`.
   Settings can turn the ambient layer off, and the OS reduced-motion preference disables all decorative motion.
 * **Order of a frame**: models and ground, painted quads, build ghosts, particles, cloud shade and birds, then the **night** (`lighting.js` queues it, `render3d/postPass.js` draws it: the scene is multiplied by a light map
   filled with the sky tint plus warm pools of light, then the glows of lamps, torches and fires are added),
@@ -544,6 +545,11 @@ models in the game").
   the court by arched doorways (dark inside), their tiled roofs sloping into the court; one storey and a wide court (7.5 m of the 12) because from the game's camera a wall hides 1.7 times its height of
   ground behind it, and the court is where the stock shows.
   Its court holds eight bays of timber dunnage, four loads (100 units each) to a bay: 32 loads, the game's 3,200.
+* **Roof tiles** (`render3d/models/roofTiles.js`): every tiled slope is laid tile by tile (`layTiles`, behind `masonry.js tiledRoof` and `domus.js slope`; `rural.js tiledSlope` has its own shape and takes its colours): pans in
+  courses, each darker at its upper end in the shade of the course above, and tapered cover tiles over the joints.
+  A tile's colour is one of the kiln's (`FIRED`) times its roof's own cast (`roofCast`), as vertex colours on the one terracotta surface, so a roof is still one mesh.
+  Offsets are straight up, never out along the slope's normal: an eave stays over its own plot.
+  Slopes over 16 square metres get longer tiles and plainer covers; far out a slope is at most six faces.
 * **What they hold** (`wares.js`): a warehouse's **load** (`buildLoad`, one square metre, one cart of 100 units) is the good as it was stored: wine in slender Dressel 2-4 amphorae standing and lying,
   oil in globular Dressel 20s, grain in sacks, vegetables, fruit, olives, grapes and fish in heaped baskets, salt meat in barrels, clay in a heap, logs on bearers, iron bars in crossed layers on skids,
   a marble block, flax in bundles, linen in bolts, folded clothes in dyes, red-gloss pottery in a straw-packed crate, furniture (a couch frame, a stool, a chest, a table), shields and pila, arrows in
@@ -567,7 +573,8 @@ models in the game").
   Trees and vines (`orchard.js`) grow from a seeded skeleton (tapered limbs; a gnarled, split stock for the olive), their leaves small two-sided cards in clusters shaded as one crown (each card's normal
   out of the crown's middle) round a darker core of the same colour, so a crown reads as a mass; apple, pear and fig in the orchard's three rows, the olive silver under its leaves; vines on stakes and a
   pole (vinea jugata) with a lumpy hedge along it; looks by the month (`treeLookOf`: bare in winter, blossom in spring, autumn colours; the olive evergreen), fruit by the step.
-  The animals (`livestock.js`): pigs in three coats, rooting or standing; horses in six coats, grazing or head up; each one geometry in one material (`hide`, its coat in vertex colours).
+  The animals (`livestock.js`): pigs in three coats, horses in six, on the beasts' skeleton (`units/quadRig.js`, `quadMesh.js`): a pen's or a paddock's herd is actors (`herdActors`: each beast in its own
+  cell, most walking a few steps and grazing at each end); `buildPig` and `buildHorse` pose one still into plain geometry (`hide`, its coat in vertex colours) for a stable's stalls, a tent's pen, a temple's victim.
   New surfaces (`surfacesRural.js`): thatch, rubble, bark, wicker.
   Triangles a farm at detail 0 / 1 / 2 (the farmhouse and the kind's things at their ripe step, trees and animals included): wheat 24.0k / 5.4k / 1.3k, vegetables 25.5k / 5.8k / 1.7k, orchard 58.3k /
   15.0k / 3.1k, olive grove 61.2k / 15.7k / 3.5k, vineyard 47.0k / 13.0k / 2.6k, flax 24.3k / 5.1k / 1.5k, pig farm 31.7k / 8.2k / 2.2k, horse ranch 26.5k / 7.1k / 1.7k.
@@ -1007,8 +1014,7 @@ Piscatoria as the lab's models, in the look's materials.
   fountain has no stream).
   A draw call a part whatever the number of buildings; a look unused for 600 frames is freed.
 * **Looks of several kits** (`more`): a variant may return, besides its own kit, a list `more` of other kits each with the matrices (in the building's own metres) of its copies: a farm's farmhouse, its
-  kind's things, its nine trees or six vine rows, its animals (their matrices refilled each frame: `farm.js moveAnimals`, `livestock.js herdPlaces`, each animal wandering a loop in its own cell of the
-  pen and stopping to root or graze); a granary's goods by food.
+  kind's things, its nine trees or six vine rows (its herd is actors: `livestock.js herdActors`); a granary's goods by food.
   Each kit is instanced on its own across every building that shows it, so the farms in view cost a draw a part of each kit, not a draw a farm.
   Kits that are parts, not buildings, are built by their key's first word (`models.js MODEL_PARTS`, `modelFor`).
   A farm's list is kept per building (`farmModel` memo) and made again only when its look changes (a step is a fifth of a harvest; the season, its condition, its herd), never with the day's growth; a
@@ -1385,7 +1391,7 @@ Piscatoria as the lab's models, in the look's materials.
   is two tied-back halves while `open` and one cloth across the front while `shut` (`clothOpen`, `clothShut`), and coals glow only while `open` (`emberOpen`).
   The **Family Tent** (2) is two bays of the same on three poles, a hide awning on a batten and two poles in front of the flap, a rush mat, a water jar, a second fire and, in one look, a washing line.
   The **Lean-to** (3) is a ridge beam on two forked posts with a shallow front slope to a low wattle wall and a short steep back slope, in reed (`pentRoof`) or sods, a wattle end, a bank-and-stone end,
-  a hide curtain in a low doorway (drawn aside while `open`), a footing, a woodpile, a hearth, and in one look a wattle pen with a pig (`livestock.js buildPig`, one coat, rooting).
+  a hide curtain in a low doorway (drawn aside while `open`), a footing, a woodpile, a hearth, and in one look a wattle pen with a pig (`livestock.js buildPig`, rooting).
   The **Hut** (level 4, 1 x 1) is a rubble or mud-brick room on a stone footing under thatch (gabled, hipped, or in crude tiles as a lean-to or across the street), a plank door, a clay smoke pot on the
   ridge, a bench, jars, a woodpile or a hurdle of withies by the door.
   The **Cottage** (5) is plastered over a red dado, a shuttered window beside the door, a tiled roof, in a small walled yard with a fig, a trellis, an arbor over the path or a well-head (puteal) with
@@ -1777,9 +1783,9 @@ Before the models and the walkers' programs are ready they are not drawn; the si
   No: it is not drawn, that frame.
   (Its pieces are built within a budget a frame, another level of detail standing in where there is one.)
   The selected walker's ring and the night's lanterns are still painted from its item (`walkers3d`).
-* **Looks** (`look.js`, pure): `walkerLook(w, ctx)` is a list of figures, the walker first: people (an actor spec for `actors.js pack`, plus `wprops` of `props.js`), rigid pieces (`beasts.js`: a mule, a
-  horse, an ox, a handcart, a wagon, a chariot, a rope), each placed `self`, `ahead` in the walker's frame, `trail` (that far back along the way he came, a side offset, optionally aimed at another
-  figure: a wagon at its ox) or `rope` (between two figures' points); the clips each walks and stands with; the loads on a cart (the warehouse's `buildLoad` kits, placed by the model pass).
+* **Looks** (`look.js`, pure): `walkerLook(w, ctx)` is a list of figures, the walker first: people (an actor spec for `actors.js pack`, plus `wprops` of `props.js`), beasts on the units' skeleton
+  (`quad`: a pack mule, a led horse, a chariot's team, a yoke of oxen, a street dog), rigid pieces (`beasts.js`: a handcart, a wagon, a chariot, a rope), each placed `self`, `ahead` in the walker's frame, `trail` (that far back along the way he came, a side offset, optionally aimed at the middle
+  of two others: a wagon at its oxen) or `rope` (between two figures' points); the clips each walks and stands with; the loads on a cart (the warehouse's `buildLoad` kits, placed by the model pass).
   Colours by the walker's id (`hash01`, the dyes' palette): stable for good.
   `lookKey` says what a look depends on (type, cargo, family, mule, packs, god, venue, sender); the pass makes a look again only when it changes.
 * **Motion** (`motion.js`, render-only state by walker id, forgotten 240 frames after last seen): the place from walkerWorld (metres: view tiles x `TILE_M`, a deck's lift through `ART_PX`); the facing
@@ -1796,13 +1802,16 @@ Before the models and the walkers' programs are ready they are not drawn; the si
   the metres rolled, the gait's cycle, how much it moves; a rope's length and rise), written each frame and uploaded as the rows used: the only upload of a frame while the same walkers stay in view.
   The people's shader through `patchPeopleShader`'s variant: the top of `main()` reads a piece's figure (`aActMisc.w`) in place of the building route, and the rest pose is scaled (a child) and moved to
   the figure's place after the turn.
-  A rigid piece is not skinned: its vertices name a hinge in `aBones.x` (a wheel turned by the metres rolled over its radius; a leg's upper and lower part swung by the gait, a walk's four beats or a
-  trot's diagonals, the knee folding as it comes forward; the neck nodding), the beast's back bobbing; a rope's metre is stretched to its length.
+  A beast is skinned from the beasts' own baked clips (`units/beastTexture.js beastGlsl`, shared by the walkers', the units' and the buildings' shaders), its gait by the metres covered as a person's walk.
+  A rigid piece is not skinned: its vertices name a hinge in `aBones.x` (a wheel turned by the metres rolled over its radius); a rope's metre is stretched to its length.
   Instances (one InstancedMesh a piece and level, in the models' slot: lit by the sun, shadows at the middle and full levels, the snow and rain of `patchLook`, hidden behind models by the depth buffer)
   are written again only when the set in view changes (who, in what look, at what level).
   Pieces are built at the people's level for the zoom (`peopleLodFor`), 6 ms a frame (one build may overrun), freed after 900 frames unseen.
   The programs are compiled in the background once the models are ready (a hidden proxy each; the shadow caster's under a render target), and the walkers draw only once they are.
   The cart loads go through `ModelPass.extra`: the model pass places them with the warehouses' own kits (one draw a part for all of them).
+* **The street dogs** (`render/strays.js`): the renderer's own, as the birds are: `Strays.update(game, tick)` keeps `dogsFor(population)` of them (`DOG_EACH` people to a dog, `MAX_DOGS`) on road tiles near lived-in homes,
+  walking tile to tile, never back unless at a dead end, stopping at one tile in eight to sniff, sit, stand or lie; by the game's ticks, so they are still while it is paused. Each has a walker's fields
+  (and a number under zero), so `walkerWorld` places it and the walkers' pass draws it (type `dog`, `look.js`); they are never in the items, the click spots, the lanterns, a save or the sim's random numbers.
 * **The lab** (`labWalkers.js`, the = key): every walker type and the variants that look different on a loop of road each, labelled, drawn by the game's pass; `__lab.walkers.where(i)` and `closeUp(i)`
   for close-ups, `setClock` to hold them still.
 
@@ -1833,7 +1842,7 @@ Before the models and the units' programs are ready they are not drawn; the sim 
   handaxe, greataxe, lance, dory, javelin(s), sling, trident, net, furca, club, signum, aquila, vexillum).
   A flag's cloth carries its distance from the bar in `aBones.w` (200 and up, weight 0: no bone is numbered so high), and the shader ripples it along its normal (`material.js`).
   `buildUnitPiece` builds `uprop:`, `ugear:` and `quad:` keys and hands the rest to the walkers' (`buildWalkerPiece`: the people's pieces, the chariot).
-* **The beasts** (`quadRig.js`, `quadMesh.js`): a wolf, a horse and an elephant on one skeleton plan of 31 bones (pelvis, loins, thorax, two neck bones, skull and jaw, ears, three tail bones, four a
+* **The beasts** (`quadRig.js`, `quadMesh.js`): a wolf, a horse, an elephant, an ox, a pig, a goat, a sheep and a dog (the wolf's frame at 0.76), and the shows' beasts below, on one skeleton plan of 31 bones (pelvis, loins, thorax, two neck bones, skull and jaw, ears, three tail bones, four a
   leg, three for the trunk), each species its own joints at rest.
   A pose rotates bones and gives each foot a target: a two-bone solver finds the elbow (behind) or the stifle (ahead) in the leg's plane, the shoulder blade swings the foreleg's top with its reach, and
   a foot beyond reach is let rise onto its toe (no leg ever parts at a joint).
@@ -1843,7 +1852,12 @@ Before the models and the units' programs are ready they are not drawn; the sim 
   The tests hold a planted foot within 4 cm of its mark (a gallop's full stretch) and every clip seamless.
   The bodies are lofts of superellipse rings along the trunk (rump to brisket: a wolf's deep narrow chest and tucked loins, a horse's barrel), the neck, the skull and its jaw, each leg (from its muscle
   mass inside the body to the paw or the hoof) and the tail; the shoulder's and haunch's mass is weighted to the leg too.
-  Coats by slot: a wolf's flanks in the mantle's slot (rough and woven, as fur takes light), its saddle the hair, the cream the trim; a horse's coat the skin, mane and points the hair, socks the trim.
+  The parts run into one another (`people/mesher.js` `part` and `meltParts`): each gives how far a point is outside its surface, and a vertex near another part swells to a fillet between the two (a smooth
+  minimum) and takes a normal between them, so a neck grows out of a chest with no seam and no more triangles; a tunic's sleeves and a body's arms are joined the same way.
+  Coats by slot: a wolf's flanks take the mantle's colour, its saddle the hair's, the cream the trim's; a horse's coat the skin's, mane the hair's, socks the trim's. `coatSlots` then puts them in the coat's
+  own slots (`COAT`, `COAT_MANTLE`, `COAT_TRIM`, `COAT_HAIR`, `HIDE`, `FLEECE`), whose `kind` tells the fragment shader what to draw by the point's place at rest: hair lying back and down, wrinkles, curls
+  (`people/material.js`; cloth's folds and wear, a head's strands and skin are kinds of the same table). Each detail fades before its waves are finer than two pixels.
+  The small beasts have fewer rows (`RES_SMALL`).
   Tack: the four-horned saddle with its cloth, girth, breast strap and breeching hung with phalerae, the bridle; a Numidian's neck rope; a chariot pony's yoke saddle; the elephant's tower.
   The clips bake once (`bakeBeasts`, about 20 ms: 18 clips, 796 rows of 93 texels) into a texture of their own with their table, and the seat's and deck's track a frame (`riderAt`) so a rider is put
   where the back carries him.

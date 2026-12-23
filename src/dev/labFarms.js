@@ -20,8 +20,9 @@ import { GameMap, Terrain, Road } from '../world/map.js';
 import { Ground } from '../render3d/ground/ground.js';
 import { SITE, S_RESTING, S_IDLE, siteWord } from '../render3d/ground/groundMap.js';
 import { FIELD_OF, GROWTH_STEPS } from '../render3d/ground/groundSites.js';
-import { farmLook, farmKey, farmParts, moveAnimals, buildFarmPart } from '../render3d/models/farm.js';
+import { farmLook, farmKey, farmParts, buildFarmPart } from '../render3d/models/farm.js';
 import { triangles } from '../render3d/shapes.js';
+import { PeopleBatch } from '../render3d/people/batch.js';
 
 /** The farms, as the player knows them, where they stand (tile of the footprint's corner). */
 export const FARM_SCENE = Object.freeze({
@@ -110,7 +111,7 @@ export function buildFarmsScene(tex, quality = 'high') {
     const holder = new Group();
     holder.position.set(ORIGIN_X + (f.x + 1.5) * 4, 0, ORIGIN_Z + (f.y + 1.5) * 4);
     group.add(holder);
-    return { ...f, holder, kits: [], animals: null, look: null, tris: 0 };
+    return { ...f, holder, kits: [], herd: null, look: null, tris: 0 };
   });
   /** Built kits, shared by the farms that show them (as the game's are): key|lod -> Group. */
   const built = new Map();
@@ -133,6 +134,13 @@ export function buildFarmsScene(tex, quality = 'high') {
     return c;
   };
   const _m = new Matrix4();
+  /** The herds (farm.js: actors), drawn by the game's own batch. */
+  const herds = new PeopleBatch(group);
+  function drawHerds() {
+    herds.begin(state.lod);
+    farms.forEach((f, i) => { if (f.herd) herds.add(f.herd, _m.makeTranslation(f.holder.position.x, 0, f.holder.position.z), i + 1); });
+    herds.end();
+  }
 
   /** Build every farm again for the state (and free the kits no farm shows now). */
   function rebuild() {
@@ -149,29 +157,14 @@ export function buildFarmsScene(tex, quality = 'high') {
       f.tris += groupTriangles(main);
       f.static = [];
       for (const it of parts.more) {
-        if (parts.animals && parts.animals.slots.includes(it)) continue;
         for (let j = 0; j < it.n; j++) {
           _m.fromArray(it.mats, j * 16);
           f.tris += groupTriangles(place(f.holder, it.key, _m));
         }
       }
-      // The animals: one copy of each animal in each pose, shown by where it is in its day.
-      f.animals = parts.animals;
-      f.herd = [];
-      if (f.animals) {
-        const a = f.animals;
-        for (let i = 0; i < a.n; i++) {
-          const poses = a.which[i].map((e) => {
-            const c = place(f.holder, e.key, _m.identity());
-            c.visible = false;
-            return c;
-          });
-          f.herd.push(poses);
-          f.tris += groupTriangles(poses[0]);
-        }
-        moveFarm(f, 0);
-      }
+      f.herd = parts.actors;
     }
+    drawHerds();
     // Kits no farm shows any more (another step, season, level of detail): freed.
     const used = new Set();
     for (const f of farms) f.holder.traverse((o) => { if (o.isMesh) used.add(o.geometry); });
@@ -182,25 +175,6 @@ export function buildFarmsScene(tex, quality = 'high') {
         g.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
         built.delete(id);
       }
-    }
-  }
-
-  /** Set each animal's copy to where it is at time t (farm.js moveAnimals, read back from its slots). */
-  function moveFarm(f, t) {
-    const a = f.animals;
-    if (!a) return;
-    moveAnimals(a, t);
-    // (moveAnimals filled each slot in animal order: walk them again to find each animal's matrix.)
-    const at = new Map(a.slots.map((e) => [e, 0]));
-    for (let i = 0; i < a.n; i++) {
-      const o = a.places[i];
-      const e = a.which[i][o.pose];
-      const j = at.get(e);
-      at.set(e, j + 1);
-      f.herd[i].forEach((c, p) => {
-        c.visible = p === o.pose;
-        if (p === o.pose) c.matrix.fromArray(e.mats, j * 16);
-      });
     }
   }
 
@@ -226,9 +200,9 @@ export function buildFarmsScene(tex, quality = 'high') {
       state.lod = l;
       rebuild();
     },
-    /** The animals at time t (seconds). */
-    life(t) {
-      for (const f of farms) moveFarm(f, t);
+    /** Each frame: any piece of the herds not built yet. */
+    life() {
+      drawHerds();
     },
     /** Each farm's triangles at a level of detail (built fresh: the lab's report). */
     triangles(lod = state.lod) {

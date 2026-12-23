@@ -32,6 +32,7 @@ import { WalkerPass, buildWalkerPiece, packFigure } from '../src/render3d/walker
 import { walkerMaterial, walkerDepthMaterial, FIGURE_FLOATS } from '../src/render3d/walkers/material.js';
 import { CLIPS, CLIP_INDEX } from '../src/render3d/people/clips.js';
 import { BONE_COUNT } from '../src/render3d/people/rig.js';
+import { QBONE_COUNT, BEAST_CLIP_INDEX } from '../src/render3d/units/quadRig.js';
 import { walkerWorld, Renderer } from '../src/render/renderer.js';
 import { toView } from '../src/render/view.js';
 import { ART_PX } from '../src/render3d/projection.js';
@@ -70,7 +71,7 @@ test('walkers3d: every walker type but the ships is drawn in 3D, dressed, carryi
       // Dressed: a body and at least one garment; carrying something (a prop, a cart, a beast) or riding in a chariot.
       const lead = packed[0].pieces;
       assert.ok(lead[0].startsWith('body:') && lead.some((p) => /^(tunic|toga|limus|paenula|pallium|palla)/.test(p)), `${say}: dressed (${lead})`);
-      const carries = packed.some((f) => f.pieces.some((p) => p.startsWith('prop:') || p.startsWith('wprop:') || p.startsWith('cart:') || p.startsWith('beast:')));
+      const carries = packed.some((f) => f.pieces.some((p) => p.startsWith('prop:') || p.startsWith('wprop:') || p.startsWith('cart:') || p.startsWith('quad:')));
       assert.ok(carries, `${say}: carries something`);
       for (const f of look.figures) {
         if (!f.person) continue;
@@ -103,12 +104,13 @@ test('walkers3d: every piece of every look builds at every level, skinned to the
       for (const v of g.attributes.normal.array) assert.ok(Number.isFinite(v), `${key}@${lod}: a normal`);
       const b = g.attributes.aBones.array;
       const w = g.attributes.aWeights.array;
-      const rigid = key.startsWith('beast:') || key.startsWith('cart:') || key === 'rope';
+      const rigid = key.startsWith('cart:') || key === 'rope';
+      const bones = key.startsWith('quad:') ? QBONE_COUNT : BONE_COUNT;
       for (let i = 0; i < b.length; i += 4) {
-        if (rigid) assert.ok(b[i] <= 10, `${key}: hinge ${b[i]}`);
+        if (rigid) assert.ok(b[i] <= 1, `${key}: hinge ${b[i]}`);
         else {
           assert.ok(Math.abs(w[i] + w[i + 1] + w[i + 2] + w[i + 3] - 1) < 1e-5, `${key}@${lod}: weights`);
-          for (let k = 0; k < 4; k++) assert.ok(b[i + k] < BONE_COUNT, `${key}@${lod}: bone`);
+          for (let k = 0; k < 4; k++) assert.ok(b[i + k] < bones, `${key}@${lod}: bone`);
         }
       }
       const t = g.index.count / 3;

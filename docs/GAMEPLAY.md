@@ -1930,6 +1930,9 @@ None of this changes the simulation: the same seed plays out the same way with e
   Overcast dims the scene and hides sun shadows and cloud shade.
   Thunderstorms flash (at most every 5 seconds) and thunder rolls in a moment later; heavy storms make some homes light their lamps by day.
   Birds stay home at night and in rain or snow.
+* **Street dogs** turn up once people live in your town: one for about every 150 people, six at most.
+  They trot along the roads near the homes, sniff at corners, sit and watch, and lie down in the road.
+  They are only company: they block nothing, eat nothing and cannot be clicked. *Settings > Ambient effects* sends them away along with the birds and cloud shadows.
 * **The city in 3D.**
   Every building is a 3D model (the monuments at every stage of their building and all twenty home levels too), with the people in it, the walkers, soldiers and ships: they stand in the ground's sunlight and cast real
   shadows on it (Ground High), and while you place one its ghost is the model itself.

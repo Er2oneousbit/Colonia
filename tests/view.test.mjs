@@ -243,7 +243,7 @@ test('view: a renderer attached to a game opens unturned', () => {
   const game = newGame({ seed: 'view-attach' });
   const r = Object.create(Renderer.prototype);
   r.camera = cameraAt(game.map.w, game.map.h, 3);
-  Object.assign(r, { unsub: [], headings: new Map(), ambient: { reset() {} }, appear: new Map(), weather: { reset() {} }, sprites: { invalidateWhere() {} }, palPrev: null, snowPrev: null });
+  Object.assign(r, { unsub: [], headings: new Map(), ambient: { reset() {} }, strays: { reset() {} }, appear: new Map(), weather: { reset() {} }, sprites: { invalidateWhere() {} }, palPrev: null, snowPrev: null });
   r.attach(game);
   assert.equal(r.camera.turn, 0);
   assert.equal(r.viewTurn, 0);
