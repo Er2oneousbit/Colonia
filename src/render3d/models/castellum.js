@@ -66,8 +66,6 @@ export const RES = Object.freeze({
   tower: Object.freeze({ at: 5.15, half: 0.45, top: 3.95 }),
   spout: Object.freeze({ z: 2.0, y: 1.44 }),
 });
-/** The castellum's top: its water towers' tanks. */
-export const RES_TOP = RES.tower.top + 0.13 + 0.68;
 
 /** Dirt splashed up the foot: a vertex colour by height. */
 const grime = (y) => 0.82 + 0.18 * smoothstep(0.0, 1.2, y);

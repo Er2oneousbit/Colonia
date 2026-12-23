@@ -221,7 +221,6 @@ export const GROUP_W = 1.38;
  * 'pullati' the poor in dark wool and the women at the top. Each band two
  * variants (the order of the people in a group, their colours).
  */
-export const CROWD_BANDS = Object.freeze(['toga', 'plebs', 'pullati']);
 export const CROWD_VARIANTS = 2;
 
 /** Skin and hair tones (sRGB). */

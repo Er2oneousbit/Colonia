@@ -84,8 +84,6 @@ export const WASH = Object.freeze({
 });
 /** Tufa rubble, the stone of a Republican ground floor left unplastered. */
 export const TUFA = 0xd0bc94;
-/** Brick of Ostia's insulae: red, yellow-brown and a warm grey-red. */
-export const BRICK = Object.freeze({ red: 0xd49078, yellow: 0xe6cc92, grey: 0xcdc0ac, dark: 0xc07e68 });
 /** Woodwork: dark oak, weathered grey, ochre-brown, an olive green of the painted ones. */
 export const WOODS = Object.freeze({ oak: 0x6a4a2c, grey: 0x8a7d68, brown: 0x8a5e34, olive: 0x59683f, red: 0x8a4630 });
 /** Awnings and cloths: madder, woad, weld, undyed. */

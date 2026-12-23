@@ -88,9 +88,6 @@ export const CAMP3D = Object.freeze({
 
 const C = CAMP3D;
 
-/** The supply's looks: fed and watered, short of food, short of water, short of both. */
-export const CAMP_SUPPLY = Object.freeze(['ok', 'hungry', 'dry', 'both']);
-
 /** The braziers' flames on the gate posts, and the kitchen fire: the lamps of the night (models.js modelLamps). */
 export const CAMP_LAMPS = Object.freeze([
   Object.freeze([-C.gate.x, C.gate.h + 0.35, C.gate.z + 0.05, 1]),

@@ -30,7 +30,7 @@
  * ----------------------------------------------------------------------------
  */
 
-import { SPECIES, SPECIES_IDS, CLIMATES, ACCENTS, ROCKS, TREE_VARIANTS } from './species.js';
+import { SPECIES, CLIMATES, ACCENTS, ROCKS, TREE_VARIANTS } from './species.js';
 
 /** Tiles between the stand field's lattice points. */
 export const STAND_CELL = 6;
@@ -178,6 +178,3 @@ export function rocksOfTile(map, i, ctx) {
   }
   return out;
 }
-
-/** The species' indices (SPECIES_IDS) by name, for packing a plant into numbers. */
-export const SPECIES_INDEX = Object.freeze(Object.fromEntries(SPECIES_IDS.map((n, k) => [n, k])));

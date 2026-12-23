@@ -163,8 +163,6 @@ const PROPS = {
 /** Worn on the head, not held: made where the head rests. */
 const WORN = new Set(['tragic', 'comic']);
 
-export const SHOW_PROP_NAMES = Object.freeze(Object.keys(PROPS));
-
 /** A show prop in the left hand (`side` 'L') or the right ('R'), or worn, at level `lod`: a Mesher. */
 export function showProp(name, side, lod) {
   const make = PROPS[name];

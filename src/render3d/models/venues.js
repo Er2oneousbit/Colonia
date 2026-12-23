@@ -38,7 +38,7 @@
 
 import { Matrix4, Group } from 'three';
 import { VENUE_SEATS, SHOW_KINDS } from '../../data/buildings.js';
-import { cast, NOBODY, DYES, hash01 } from '../people/actors.js';
+import { cast, NOBODY, hash01 } from '../people/actors.js';
 import { buildCrowdGroup, CROWD_VARIANTS } from './venue.js';
 import { buildTheatrum, theatrumSeats, THEATRUM_LAMPS } from './theatrum.js';
 import { buildAmphitheatrum, buildAmphitheatrumStage, amphitheatrumSeats, AMPHITHEATRUM_LAMPS } from './amphitheatrum.js';
@@ -380,6 +380,3 @@ export function venueLook(type, lod, { state = 'open', acts = null, fill = FILL_
   if (shows) g.traverse((o) => { if (o.isMesh) o.visible = shows(o.userData.when, o.userData.state); });
   return g;
 }
-
-/** sRGB colours of the factions (the walkers' charioteers' and the race's). */
-export const FACTION_COLOURS = Object.freeze({ russata: DYES.madder, albata: DYES.candida, prasina: 0x3f8a4a, veneta: 0x3a62a8 });

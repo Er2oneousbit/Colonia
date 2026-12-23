@@ -56,7 +56,6 @@ import { gable, slope, letters, textWidth, rake, darkIn } from './domus.js';
 import { sacraMaterials, box, D, lin } from './sacra.js';
 import { templeFrame, templeColumns } from './aedes.js';
 import { NUMEN } from './numina.js';
-import { artRng } from '../texgen.js';
 
 /** The sanctuary's measures (metres): the game, the lab and the tests read them. */
 export const FANUM = Object.freeze({
@@ -706,11 +705,6 @@ export function buildFanum(god, t, { lod = 0, seed = 1201, extra = null } = {}) 
   if (out.clay.length) p.add('clay', m.clay, out.clay, small);
   if (out.cloth.length) p.add('cloth', m.cloth, out.cloth, small);
   return p.build();
-}
-
-/** A hash of a place for scattering: [0, 1). */
-export function scatter(seed) {
-  return artRng(seed);
 }
 
 export { tube, revolve, profileOf };

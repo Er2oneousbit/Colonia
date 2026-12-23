@@ -72,8 +72,6 @@ import { steamMaterial, plume } from './healing.js';
 
 /** The types drawn here. */
 export const VILLAGE_TYPES = Object.freeze(['native_hut', 'native_meeting', 'native_crops']);
-/** The states (see the header). */
-export const VILLAGE_STATES = Object.freeze(['calm', 'trade', 'angry', 'war']);
 
 const TAU = Math.PI * 2;
 const Q = Math.PI / 2;

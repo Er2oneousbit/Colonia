@@ -84,9 +84,6 @@ export function underEave(form, x, z, margin = 0) {
   return (x / (e.rx + margin)) ** 2 + ((z - e.cz) / (e.rz + margin)) ** 2 < 1;
 }
 
-/** The things of a hut's yard (yardThing). */
-export const YARD_THINGS = Object.freeze(['quern', 'woodpile', 'pots', 'rack', 'loom', 'chop', 'hurdle', 'skep']);
-
 /** A list of empty bins by material name. */
 function bins() {
   return {
@@ -557,6 +554,3 @@ export function yardThing(name, { lod = 0 } = {}) {
   THINGS[name](out, lod);
   return partsOf(`yard-${name}`, out);
 }
-
-/** How far a yard thing reaches from its origin (m, its footprint's radius): the tests and the layout keep it in the hut's circle. */
-export const YARD_REACH = Object.freeze({ quern: 0.95, woodpile: 0.6, pots: 0.75, rack: 0.75, loom: 0.75, chop: 0.62, hurdle: 0.8, skep: 0.36 });

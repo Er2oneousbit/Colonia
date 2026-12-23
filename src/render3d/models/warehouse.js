@@ -162,11 +162,6 @@ export function fitLoads(want, room) {
   return n;
 }
 
-/** How full a warehouse is (0 to 1) by what it shows: loads standing over the 32 it has room for. */
-export function shownFill(stock) {
-  return warehouseLoads(stock, 0).length / SLOTS.length;
-}
-
 /** The warehouse's state from the sim: open (staffed) or shut. */
 export function warehouseState(b) {
   return b.efficiency > 0 ? 'open' : 'shut';
@@ -518,8 +513,5 @@ export function setWarehouseState(w, state) {
   for (const m of w.meshes) m.visible = warehouseShows(m.userData.when, state);
 }
 
-/** The slots' matrices and their count (the lab and tests). */
+/** How many slots there are (the lab and tests). */
 export const SLOT_COUNT = SLOTS.length;
-export function slotMatrix(i) {
-  return SLOT_MATS[i];
-}

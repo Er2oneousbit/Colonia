@@ -39,7 +39,6 @@
 import { DESIGNS } from './designs.js';
 import { placesOf, HORTATOR_T } from './hulls.js';
 import { DYES } from '../people/actors.js';
-import { BEAT } from '../people/clips.js';
 
 /** The near partners whose ships are coasters (their traders sail the coasts of the western sea). */
 export const COASTER_PARTNERS = Object.freeze(['massilia', 'cirta']);
@@ -219,14 +218,6 @@ export function crewOf(kind, m, { people = null, throwing = false } = {}) {
     });
   });
   return list;
-}
-
-/** The hortator's block on a liburnian (hulls.js): BEAT before and to the right of the hortator's place (the tests). */
-export function hortatorBlock(kind = 'liburnian') {
-  const P = placesOf(kind);
-  const z = at(kind, HORTATOR_T, 0, 0)[2];
-  // He faces +z (the rowers ahead of him toward the bow): his right is -x.
-  return [0.05 + BEAT.side, P.deck(HORTATOR_T) - 0.02 + BEAT.height, z + BEAT.ahead];
 }
 
 /**

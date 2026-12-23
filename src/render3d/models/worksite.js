@@ -1100,9 +1100,6 @@ export function siteActors(site) {
   return out;
 }
 
-/** A site's lamps at night: none of its own (a camp's braziers and a monument's lamps are their models'). */
-export const SITE_LAMPS = Object.freeze([]);
-
 // ---------------------------------------------------------------------------
 // The stage view: what the sim says a monument shows (read only)
 // ---------------------------------------------------------------------------
