@@ -29,10 +29,13 @@ const N_TEXTURES = N_GROUND + Object.keys(SURFACES).length;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
 if (args.includes('--help')) {
-  console.log('node tests/e2e/smoke.mjs [--file dist/colonia.html] [--shots dir] [--gpu]');
+  console.log('node tests/e2e/smoke.mjs [--file dist/colonia.html] [--shots dir] [--gpu] [--part game|models]');
   process.exit(0);
 }
 const file = path.resolve(args.includes('--file') ? args[args.indexOf('--file') + 1] : path.join(ROOT, 'dist/colonia.html'));
+// The two halves stand alone (each its own browser), so they can run side by side: 'game' (the menus,
+// building, every screen) and 'models' (section 8: the city's models up close, the look lab). Neither: all.
+const part = args.includes('--part') ? args[args.indexOf('--part') + 1] : null;
 const shots = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
 if (!fs.existsSync(file)) {
   console.error(`Missing ${file}. Run "npm run build" first.`);
@@ -86,6 +89,7 @@ try {
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !ignorable(m.text())) errors.push(m.text()); });
 
+  if (part !== 'models') {
   // 1. Main menu
   await page.goto(url);
   await page.waitForSelector('.menu-card', { timeout: 15000 });
@@ -3174,6 +3178,7 @@ try {
       await bp.mouse.up();
       await bp.evaluate(() => window.colonia.ui.selectTool(null));
     }
+    await bp.waitForFunction(() => window.colonia.renderer.backend.drawsWalkers, null, { timeout: 60000, polling: 100 }).catch(() => {});
     const ramp = await bp.evaluate(() => {
       const app = window.colonia;
       const g = app.game;
@@ -3199,6 +3204,8 @@ try {
       g.walkers.set(id, w);
       const lifts = [];
       const picks = [];
+      // (His figure's pieces are built in the first frames that ask for them.)
+      for (let n = 0; n < 60 && !r.walkerSpots.some((q) => q.id === id); n++) r.render(0, 0.016);
       for (const [p, sx, sy] of [[0, w.x, w.y], [0.5, w.x, w.y], [0.5, spot.x, spot.y]]) {
         w.x = sx; w.y = sy;
         w.tx = sx - spot.dx; w.ty = sy - spot.dy;
@@ -3592,7 +3599,7 @@ try {
     const panelOf = () => mp.evaluate(() => ({ target: window.colonia.ui.info.target, text: document.querySelector('#info-panel')?.textContent || '' }));
     let recClick = null;
     if (rec) {
-      await mp.waitForTimeout(300);
+      await mp.waitForFunction((id) => window.colonia.renderer.walkerSpots.some((v) => v.id === id), rec.id, { timeout: 60000, polling: 100 }).catch(() => {});
       const p = await figureAt(rec.id, 'walker');
       if (p) {
         await mp.mouse.click(p.x, p.y);
@@ -3885,11 +3892,13 @@ try {
     await fp.close();
   }
 
+  } // (part 'game')
+
   // 8. The renderer (render3d/) up close, on a browser of its own: the demo
   //    city's models, clicks that pick a building (the well by its footprint)
   //    and a walker, the view turned, the build menu's icons, a lost WebGL
   //    context and its return.
-  {
+  if (part !== 'game') {
     const glBrowser = await chromium.launch({ args: GL_ARGS });
     try {
       const gp = await glBrowser.newPage({ viewport: { width: 1280, height: 800 } });

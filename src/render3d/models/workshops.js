@@ -59,7 +59,7 @@ export function workshopState(b) {
   return b.efficiency > 0 ? 'open' : 'shut';
 }
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
 const frost = (place) => ((place && place.snow) || 0) >= 2;
 
 /** The product's cap: a workshop stops at two lots (sim/production.js updateWorkshop). */

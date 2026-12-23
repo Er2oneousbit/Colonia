@@ -180,7 +180,7 @@ export class Minimap {
     // camera frame: 1 minimap px = HALF_W world px
     const v = camera.viewRect();
     const unit = HALF_W; // world px per minimap px
-    // (Never smaller than 6 x 4 px, round the same middle: at the WebGL renderer's closest zooms
+    // (Never smaller than 6 x 4 px, round the same middle: at the closest zooms
     // on a big map the view is a few minimap pixels across, and a frame that small was lost.)
     const w = (v.w / unit) * scale;
     const h = (v.h / unit) * scale;

@@ -28,7 +28,7 @@
  * through and tinted (green where it can go, orange where no road would
  * reach it, as the 2D ghost's tints), its opaque parts only, from the same
  * kits through InstancedMeshes of their own (two materials, one program),
- * in the rig's ghost slot: drawn after the sprites, over everything, as the
+ * in the rig's ghost slot: drawn after the painted quads, over everything, as the
  * 2D ghost is.
  *
  * Ready. A model draws only once its materials' textures are painted and
@@ -84,7 +84,7 @@ const COMPILE_GIVE_UP_S = 30;
  * nothing to draw in its place.
  */
 const BUILD_MS = 8;
-/** Tries at compiling that may throw before the models give way to the sprites for good. */
+/** Tries at compiling that may throw before the models are given up for good. */
 const WARM_TRIES = 3;
 
 /**
@@ -168,7 +168,7 @@ export class ModelPass {
     this.people = new PeopleBatch(rig.modelSlot);
     this.peopleOn = true;
     // Why models cannot draw on this GPU (a program that does not link, textures that could not
-    // be painted): null while all is well. The sprites draw instead, for good.
+    // be painted): null while all is well. Flat footprints are drawn instead, for good.
     this.failed = null;
     this.warmTries = 0;
     this.retryAt = 0;
@@ -187,7 +187,7 @@ export class ModelPass {
   fail(why) {
     if (this.failed) return;
     this.failed = why;
-    console.error(`3D models: ${why}. The buildings keep their sprites.`);
+    console.error(`3D models: ${why}. The buildings show as flat footprints.`);
   }
 
   /**
@@ -222,7 +222,7 @@ export class ModelPass {
     const now = performance.now();
     if (!this.slowSaid && now - this.since > SLOW_S * 1000) {
       this.slowSaid = true;
-      console.error(`3D models: still not ready after ${SLOW_S} s (${this.status()}); the buildings show their sprites meanwhile.`);
+      console.error(`3D models: still not ready after ${SLOW_S} s (${this.status()}); the buildings show as flat footprints meanwhile.`);
     }
     if (this.warming && now - this.warmStart > COMPILE_GIVE_UP_S * 1000) {
       console.error(`3D models: their programs never reported compiled after ${COMPILE_GIVE_UP_S} s; drawing them anyway.`);
@@ -234,7 +234,7 @@ export class ModelPass {
   /**
    * After the compile: did every model program link? A program the GPU's
    * compiler refused draws nothing (three says so at its first use), which
-   * would leave a hole where the building stands: so the sprites instead.
+   * would leave a hole where the building stands: so flat footprints instead.
    */
   checkLinked() {
     const ctx = this.gl.getContext();

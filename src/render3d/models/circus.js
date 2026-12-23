@@ -2,8 +2,7 @@
  * models/circus.js
  * ----------------------------------------------------------------------------
  * The hippodrome of the 3D look: three 5 x 5 sections in a row (15 x 5
- * tiles, 60 by 20 m), each its own building and its own kit, from the record
- * rather than the 2D sprite:
+ * tiles, 60 by 20 m), each its own building and its own kit, from the record:
  *
  *   - The Circus Maximus as Trajan rebuilt it (Dionysius of Halicarnassus
  *     III.68, Pliny, the Forma Urbis's fragments, the circus mosaics of

@@ -659,7 +659,7 @@ export class Renderer {
   /**
    * The draw depth of a soldier in his fort's yard (at map point fx, fy, as
    * drawn this frame): just after the fort's last strip, before its flag
-   * cloth. Strips are whole screen columns of the sprite, walls, tents and
+   * cloth. Strips are whole screen columns of its cover, walls, tents and
    * yard in one, so a man drawn at his own depth was painted over by the
    * fort; drawn after it he shows, and stays clickable (his yard spot keeps
    * him clear of the walls in front of him, FORT_YARD). null: he is not in
@@ -1842,7 +1842,7 @@ export class Renderer {
   /**
    * The red "no road" sign over every building in view that needs a road
    * and has none it can use (sim/roadAccess.js lacksRoad). It floats just
-   * above the art (`H`, the sprite's height over the footprint's top
+   * above the art (`H`, the model's height over the footprint's top
    * corner; 0 for an overlay's flat footprint) and never shrinks below
    * its zoom-1 size (about 20 CSS px across), so it shows at every zoom.
    */

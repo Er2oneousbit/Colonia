@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * The street fountain (lacus) of the 3D look, in four looks that rise with
  * the neighbourhood (render3d/fountainTier.js chooses one), built from what
- * survives of Roman public fountains rather than from the 2D sprite. All
+ * survives of Roman public fountains. All
  * four fit one game tile (4 m) and face +z: the spout, and the pillar or
  * wall it comes from, stand at the back (-z), the tank in front of it.
  *

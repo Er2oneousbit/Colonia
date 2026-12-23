@@ -3,8 +3,7 @@
  * ----------------------------------------------------------------------------
  * The forum of the 3D look: in this game the building that registers the
  * households and collects the taxes, so here a town's tax office, 2 x 2
- * tiles (8 m square), from what survives of Roman civic offices rather
- * than from the 2D sprite:
+ * tiles (8 m square), from what survives of Roman civic offices:
  *
  *   - A low podium of travertine with two steps up from the street, as the
  *     buildings round a forum stood (Pompeii's municipal offices at the

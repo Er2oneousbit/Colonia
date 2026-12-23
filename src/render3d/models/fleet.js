@@ -38,7 +38,7 @@ import { buildPortus, buildPortusPart, PORTUS, portusActors } from './portus.js'
 import { cast } from '../people/actors.js';
 import { waterRowsSide } from '../../sim/entities.js';
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3), as models.js reads it; the water's margins freeze. */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3), as models.js reads it; the water's margins freeze. */
 const frost = (place) => ((place && place.snow) || 0) >= 2;
 
 /** The angle (about y) that turns a model built facing +z to face `side`. */
@@ -47,7 +47,7 @@ export const sideAngle = (side) => ((2 - (side & 3)) * Math.PI) / 2;
 /**
  * Which side a fleet building faces: its own (set by the sim with its
  * berth), or for a ghost (no id, no waterSide) the side the terrain gives
- * there, or the sprite's default (buildingArt.js artState: 1).
+ * there, or 1.
  */
 export function waterSideOf(b, ctx) {
   if (Number.isInteger(b.waterSide)) return b.waterSide & 3;

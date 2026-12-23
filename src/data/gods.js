@@ -7,7 +7,7 @@
  * handled in sim/religion.js.
  *
  * color: the priest's tunic, the advisor heading and the temple's pediment
- * (render/buildingArt.js TEMPLE_LOOKS), so each must stand apart from the
+ * (render3d/models/numina.js), so each must stand apart from the
  * other four at a glance.
  * harderWrath: angered again before it calms, the god strikes harder (the
  * original's major curse; sim/religion.js). The other gods strike the same.

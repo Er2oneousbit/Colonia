@@ -200,9 +200,9 @@ Buildings get a `phase` (`id % TICKS_PER_DAY`) so their daily work is spread ove
   A walker with `offRoad` (rioters, and prefects chasing them or walking back from a chase) follows a path over open land (`landPath`: A* with roads cheaper and trees dearer) and only plans again when a
   building or wall appears on it; `held` > 0 freezes a walker for a tick (a prefect and a criminal in a struggle).
 * **Unit** (`sim/units.js`): soldiers and raiders (and a native village's villagers, side `native`) are not walkers.
-  They move freely over open land in continuous tile coordinates (tile centers at .5), fight, and are drawn live by `render/militaryArt.js`.
+  They move freely over open land in continuous tile coordinates (tile centers at .5), fight, and are drawn by `render3d/units/`.
   `px/py` keep the previous tick's position so the renderer can interpolate.
-  Ships of war are units too, with `naval` in `data/units.js` (`sim/navy.js`, drawn by `render/shipArt.js`): a liburnian has its `station` and berth `slot` (and a `ramCooldown`), a raider ship its
+  Ships of war are units too, with `naval` in `data/units.js` (`sim/navy.js`, drawn by `render3d/ships/`): a liburnian has its `station` and berth `slot` (and a `ramCooldown`), a raider ship its
   `invasion`, `crew` (the warriors still aboard), fire `pots` and `waitTicks` before it sets out; both follow water routes (`path` over their `navBody`).
   `updateMilitary()` sorts them out of the land lists, so soldiers, raiders, towers and the crime code never see a ship, and runs them in `updateNavy()`.
   A Roman unit is `trained` or not (`sim/training.js`), and a new liburnian on its way to the Portus has `drill` (its id) and `drillDay`, and moored there training `trainLeft`; a soldier on a trip from
@@ -335,14 +335,8 @@ which also scales their funds.
   passes that loop over map tiles (`mapRectOfView`; with the camera looking past the edge it stays empty).
   Depth is the view's x + y (`stripsFor` cuts a building from its footprint's view corner, `viewFoot`; walkers' `walkerWorld(w, alpha, t, W, H).d`; a bridge deck's `bridgeSpan(..., t)`; ghosts by
   `ghostOrder(items, t, W, H)`).
-  Neighbour masks are worked out on the map and rotated (`rotMask`: N becomes E at turn 1; `rotNibbles` for an aqueduct's links and reservoirs and a blend's edges and corners; `rotBlend`; `viewAxis` for
-  roadblocks, `bridgeLook` for bridges), so a turned tile uses the sprite and key a turn-0 tile of that shape uses: no new ground keys.
-  A building is drawn at its footprint's view corner (`Renderer.footAt`) with its art at `artTurn(b, t)` = `(b.turn + t) & 3`, and so are its flags, altar flame, crowd, stock, kiln smoke, forge sparks
-  and night lights; a hippodrome's races face `raceSpot(..., t)`'s direction.
-  Walkers face their map step turned (`viewDir`; standing, their `lastDir` turned).
-  Soldiers, raiders and ships: the sim's `u.facing` is the unturned screen's, so the renderer keeps each unit's last heading (`Renderer.headings`, render state only) and `unitFace()` turns it: the way
-  it moved, or toward the foe it stands and fights (`u.target`), giving way to the sim's facing when they disagree (a raider turned to strike a building); `drawUnit` and `drawWarship` take that facing,
-  `drawProjectile` the turned velocity.
+  Neighbour masks are worked out on the map and rotated (`rotMask`: N becomes E at turn 1; `viewAxis` for roadblocks, `bridgeLook` for bridges).
+  A building stands at its footprint's view corner (`Renderer.footAt`), its model turned `artTurn(b, t)` = `(b.turn + t) & 3`; walkers and units take the turn with their place.
   Map gates turn their pillars (`mapGateOffset(..., t)`); tile sides for outlines go through the camera, so overlays, coverage, hints, ranges, the ghost and its footprint, the no-road edges, selection
   outlines and rally lines all follow.
   The **minimap** turns with the view (as the original's): it is drawn row by row of the view, so a turned minimap is the unturned minimap of the turned map, the camera frame stays a rectangle and a
@@ -352,12 +346,8 @@ which also scales their funds.
   a still cursor changed); scrolling stays screen-relative.
   The turn is saved with the camera state (`Camera.serialize()`'s `turn`; a save without it opens at 0) and `Renderer.attach()` starts every game unturned; nothing in the sim depends on it
   (`tests/view.test.mjs` checks a game is unchanged by turning).
-* **Zoom levels per renderer** (`config.js`, `Camera.setLevels`): Classic has five, `ZOOM_LEVELS` 0.5 / 0.75 / 1 / 1.5 / 2; the WebGL back end has `ZOOM_LEVELS_3D`, the same five then 3 / 4 / 6, to see
-  the models up close (it hands them to the camera through `zoomLevels`, `Renderer.setBackend`).
-  A level's index means the same zoom under both, so a save keeps only `zoomIndex` and stays readable by either: a level the renderer lacks becomes its closest, at once, the middle of the screen kept
-  (`setLevels` when the player goes back to Classic from 4x; `restore` when a save made at 4x opens in Classic, working out the saved view's middle from the zoom its index stood for).
-  6x was kept after screenshots on the GPU: the models hold up there (the well's puteal, the fountains' basins, the market's pavilion, the forum's columns, the granary's and the warehouse's walls), the
-  frame costs what 2x does, and sprites stretched twice still read as the flat art they are.
+* **Zoom levels** (`config.js ZOOM_LEVELS`): 0.5 / 0.75 / 1 / 1.5 / 2 / 3 / 4 / 6.
+  A save keeps the level's index, so a new level is appended, never inserted.
   Keyboard (`+` / `-`), wheel and pinch all go through `zoomStep`, so they reach every level; panning by keys, the screen's edge and dragging is in CSS px, so it keeps its feel on screen at any zoom
   (slower over the map up close, as it should be).
 * **Camera** (`camera.js`): `zoomIndex` is the zoom level the player picked; `zoomF` is the zoom shown, which eases to the level in about 0.2 s with the point under the cursor pinned.
@@ -365,177 +355,64 @@ which also scales their funds.
   `centerOnTile` and setting `zoomIndex` stay instant (loads, tests).
   `smooth = false` (reduced motion) makes everything instant.
   `update(dt)` runs once per frame from the renderer.
-* **Sprites**: every piece of art is a `spec` (size, anchor, draw function) rendered once per zoom level into an offscreen canvas (`sprites.js`).
-  Art is procedural (`terrainArt.js`, `buildingArt.js`) using the tiny iso kit in `draw.js` (boxes with wall texture and contact shadows, tiled roofs with eave shadows, columns, windows with optional
-  shutters and flower boxes, trees).
-  Sprites are made for the zoom LEVEL and remember their scale `s`; while a zoom eases, `blit()` stretches them by `scale / s` (building strips snap to whole pixels so they do not show seams).
-  New sprites get about 8 ms per frame (`spriteBudgetMs`); past that the cache borrows the other kept zoom level's copy, so a zoom never stalls while hundreds of sprites are drawn, and they sharpen over
-  the next few frames.
-  With nothing to borrow (the 2D view after a fall back from WebGL: the cache holds no building at that zoom) a building's get passes a `standIn`, a flat footprint from `render/coverArt.js`, so a spent
-  budget never makes every visible sprite in one frame.
-  **Scale cap**: a sprite is drawn at `min(zoom x pixel ratio, SPRITE_SCALE_MAX)` (6 device px a world px: `Camera.spriteScale`), never capped under Classic (its closest, 2x at a pixel ratio of 2, is
-  4); past it, at WebGL's 4x and 6x, the sprite is stretched by `scale / s` as while a zoom eases, smoothly (linear filtering).
-  A sprite's memory grows with the square of its scale (`SpriteCache.bytes` counts it; the performance readout shows it with the zoom): on the Large demo city (demo 3, 120 days, the farms) after looking
-  over the whole town, 38 MB at 2x, 85 MB at 3x to 6x (at a pixel ratio of 2 one scale for all three, so going between them redraws nothing; at 1 they are drawn at 3, 4 and 6); a cap of 8 measured 151
-  MB for edges a little crisper at 4x and 6x.
-  At a new zoom the sprites in view are made in one frame of 2 to 5 ms (the 8 ms budget is not reached: few sprites are in view up close).
-  **Cover sprites**: a building drawn as a 3D model still needs its sprite, only to read what hides a figure behind it and where its sign stands, both in world px; it is made in its own small cache at
-  one world px a pixel (`Renderer.coverSprites`, on the same time budget and look change as the main one), never at the zoom's scale (a farm's was 3.5 MB at 6x); once the model's kit is built the cover
-  is a box over the footprint as high as the model (`mcov:{size}:{px}`, `coverArt.js`, the height measured from the kit by `ModelPass.coverPx`), not the art's silhouette, which stands a different height
-  (a fort's rampart: 17 px as a model, 36 as art), and until then the art's cover: 145 MB of the city's sprites at 6x before, 85 after; 64 MB at 2x before, 38 after.
-* **Draw calls**: keep them down in the per-tile passes.
-  Chromium flushes a canvas mid-frame past a few thousand draw calls, which roughly doubled the frame time when zoomed out, so edge blends are painted into the ground tile's sprite (`groundBlendSpec`)
-  instead of drawn as a second sprite.
-  Test zoomed-out views (`zoom=0`) after adding anything per tile.
-  Turning the view adds no draw calls: with the whole Large map on screen at the widest zoom (4200 x 2200, the demo city, so every turn draws the same things) a frame took 94.8 ms unturned (94.5 before
-  the view could turn) and 95.0 to 95.8 ms at turns 1 to 3 when it came in.
-  On a 1600 x 900 screen the odd turns frame a differently shaped piece of the map (a quarter turn of the tiles is not one of the screen), so they can hold more objects and cost more for that alone
-  (22.8 ms unturned, 23.3 to 24.1 ms turned, on Large).
-* **Collection and back ends** (`items.js`, `canvasBackend.js`, `render3d/`): `Renderer.render()` works out what to draw and a back end draws it, told in this order each frame: `begin()`; the ground in
-  the view's rows (`ground(spr, wx, wy)`, an overlay's tint `groundFill`, a sun glint `groundLive(draw, box)`); building shadows (`fill(pts, color)`); the sorted items (`items(list)`: `K_STRIP` sprites
-  with their depth `d`, strip `j` of `n` and alpha, and the kinds painted live each frame, which `Renderer.drawLive(ctx, it)` paints onto whatever 2D context it is given); buildings with a 3D model
-  (`model(b, place)`, only where `hasModel(type)` says so); then, for a back end that composes (WebGL), `post(layers)` with what lies over the scene and under the night (particles, gulls, cloud puffs,
-  flocks, the night's tint and lights, the lightning's flash); then `present()`.
-  With Classic, the renderer paints those itself on #view after the scene, as it always did.
-  The rest (the weather's drops and flakes, signs, tool previews, coverage and outlines) the renderer paints on its 2D context: #view's with Classic, the transparent overlay canvas's with WebGL (see
-  "Composition, render scale and the performance readout").
-  Both back ends place a sprite through `spriteRect()` (device px: whole pixels 1:1, or stretched with strips snapped to whole pixels), so a sprite lands on the same pixels either way.
-  A back end whose `drawsGround` is true this frame (the WebGL one with its 3D ground, see "The 3D ground") draws the ground itself: the renderer then leaves out the ground's sprites (terrain, shores,
-  roads, plazas, rubble, sun glints) but still tells it the overlay tints and building shadows, and leaves out the 2D shadow of a building whose model casts a real one (`modelShadows`).
-  The Classic back end (`canvasBackend.js`, the default) is the old drawing call for call: its picture is pixel-identical to v0.19.13's (12 views: four view turns by day and night, the widest and
-  closest zoom, an overlay, a selected fort).
-  `Renderer.setBackend()` swaps them (`App.applyRenderer()`: Settings > Renderer, or `?renderer=3d`); `Renderer.be` is the one drawing this frame, the Classic one while WebGL cannot (`ready` false);
-  `stats.backend` says which.
-* **The WebGL back end** (`render3d/webglBackend.js`, three.js, beta): every sprite is a textured quad on the device px `spriteRect()` gives.
-  A sprite's canvas is uploaded once as a texture and freed when the sprite cache lets the sprite go (`SpriteCache.onDrop`: a zoom level dropped, last month's look, a snow level, `clear()` on a pixel
-  ratio change).
-  What is painted live each frame is painted by the same functions into a cell of one live-art texture (`liveBox.js` sizes each cell from the art's measured reach; only the rows used are uploaded),
-  drawn as a quad in its place in the order; fills are triangles.
-  Quads are batched in the painter's order, up to 16 textures a draw call (a slot per vertex, the fragment shader picks the texture; an atlas of all sprites would make it one call, not needed yet: 113
-  to 325 draw calls a frame on a 1600 x 900 screen, 1,697 for the whole Uber map).
-  The camera (`projection.js aimCamera`) is a real orthographic three.js camera framing exactly the 2D camera's world px rectangle at its scale: turned 45 degrees about the vertical and looking down at
-  the angle whose sine is HALF_H / HALF_W (30 degrees), in a 3D world of the VIEW's tiles (x = u, z = v, y up), so a view turn needs no camera move and `screenToTile`, `toScreen` and picking are
-  untouched.
-  Colors pass as bytes (three.js's color management off, no output conversion; textures premultiplied and blended ONE, ONE_MINUS_SRC_ALPHA, as the 2D canvas blends).
-  Its canvas is on the page under the renderer's 2D overlay and #view (`Renderer.mountLayers`); until v0.20.8 `present()` copied its picture onto the 2D canvas every frame instead.
-  A lost context (`webglcontextlost`) hands the drawing to Classic until `webglcontextrestored`.
-  Against Classic the picture differs by 1 level of rounding on blended shadows and tints and on antialiased edges (0.6 to 8% of pixels, nearly all by 1) and in the models.
-  Frame times, headless (`stats.drawCalls`, `textures`, `live`, `liveTexture` count its work): on a GPU (RTX 5060 Ti, D3D11), Large map at 1600 x 900, Classic 16.7 / 38.8 / 16.7 ms a frame at 1x / 0.5x
-  / 2x and WebGL 16.6 in all three; the whole Large map at 0.5x on 4200 x 2200 113.5 ms against 16.6, Uber 230.7 against 28.8.
-  Under SwiftShader (software WebGL, as in CI) every WebGL frame pays a software GPU's fixed costs: 50 to 150 ms at 1600 x 900 against Classic's 17 to 100, though the whole Large map is still faster
-  (77.7 against 306.7 ms).
-* **Depth with 3D models**: models are drawn first (see "The look lab's models in the game"), with the depth buffer on; then the quads in the painter's order, each tested against the depth the models
-  wrote but writing none.
-  Among themselves quads keep the 2D order exactly; a model hides what is behind it pixel by pixel, and what is in front of it is blended over it.
-  Sprites and models share one depth measure (`projection.js`): D = u + v + z / 48 tiles for a point of the view z px up (the 2D renderer's x + y on the ground, nearer the higher).
-  Ground quads lie on the ground (`groundDepth`, a little further back, so a tile never paints over a model's foot); the other quads stand up like cardboard cutouts on the ground line of their sort
-  depth `d` (`standDepth`), so a walker in front of a tall model is in front of it at every height of his figure and one behind it is hidden.
-* **3D models**: see "The look lab's models in the game" below: the well and the fountain are the lab's models, instanced, at a level of detail by the zoom, in the 3D ground's light.
-  A modelled building's sprite is still made and its strips kept in `coverStrips` (not drawn): a figure behind it is hidden where the sprite would be, and the building is picked by its footprint
-  (`app.js clickTile`) as always.
-  The night and the weather's tint and its signs apply as to a sprite; its 2D shadow too, except at Ground High, where it casts its real one.
-* **Depth sorting**: flat things (terrain, roads, rubble) draw first.
-  Everything tall is sorted by the x + y of its front point (in view tiles: the painter's order turns with the view).
-  Multi-tile buildings are cut into half-tile-wide vertical **strips**, each sorted by the front-most footprint tile it covers.
-  That is what lets a walker pass correctly in front of and behind a colosseum with a simple sort.
-  A strip is a whole screen column of the sprite (back walls, yard and front walls in one), so a soldier in his fort's yard is drawn just after the fort's last strip (`Renderer.yardDepth()`, before its
-  flag cloth); his yard spot keeps him clear of the walls in front of him.
-* **Picking figures** (`pickWalker`, `pickUnit`): each frame keeps where every walker and land unit was drawn and at what depth (`walkerSpots`, `unitSpots`, with `d`) and the building strip items it
-  drew (`coverStrips`: sprite, anchor, strip j of n and depth).
-  A click finds the figures whose box holds the point, and one is hidden there only if a building strip drawn after him (a greater depth) is opaque at that pixel (`coverDepthAt()`: the strip's own
-  column, the sprite pixel that `blit`/`blitStrip` put there at any zoom or view turn, alpha 128 or more, read with `getImageData` on the sprite's canvas).
-  Pixels are read only on a click, for the first figure that asks, never per frame.
-  Before, a building was a box as tall as its sprite over its whole footprint, flag poles and all, and hid figures standing in plain view beside it.
+* **What the renderer collects** (`renderer.js`): `Renderer.render()` works out what is in view and hands it to the back end (`render3d/webglBackend.js`), told in this order each frame: `begin()`; overlay tints
+  tile by tile (`groundFill`); buildings, wall and aqueduct tiles (`model(b, place)`); the soft shadows of the ground at Low and Plain (`fill(pts, color)`); people and units (`walker`, `unit`); what is painted,
+  sorted by depth (`items(list)`); the build ghosts (`ghostModel`); `post(layers)` with what lies over the scene and under the night (particles, gulls, cloud puffs, flocks, the night's tint and lights, the
+  lightning's flash); then `present()`.
+  The rest (rain and snow, signs, tool previews, coverage and outlines) it paints on the transparent overlay canvas (see "Composition, render scale and the performance readout").
+  There is no other renderer: the 2D sprite renderer (Classic) was removed in v0.30.26.
+  Without WebGL 2 the page says so (`App.startRenderer`); while a context is lost the screen says that, until `webglcontextrestored`.
+* **What is still painted** (`items.js` lists the kinds): bridges and roadblocks are cached sprites (`K_STRIP`, `bridgeArt.js`); fires, the forts' standards, the gateways at the map's ends, an overlay's columns and flat
+  footprints, and the ring and health bar over a figure are painted anew each frame (`Renderer.drawLive`, `marks.js`, `liveArt.js`) into cells of one live-art texture (`liveBox.js` sizes each cell from the
+  art's measured reach; only the rows used are uploaded).
+  A sprite is a `spec` (size, anchor, draw function, drawn with the small iso kit in `draw.js`) made once per zoom level (`sprites.js`), at most at `SPRITE_SCALE_MAX` device px a world px, stretched while a zoom
+  eases or past that; its canvas is a texture until the cache lets it go (`SpriteCache.onDrop`).
+  All of it is quads, batched in the painter's order, up to 16 textures a draw call.
+* **The 3D camera** (`projection.js aimCamera`): an orthographic three.js camera framing exactly the 2D camera's world px rectangle at its scale, turned 45 degrees about the vertical and looking down at the angle whose
+  sine is HALF_H / HALF_W (30 degrees), in a world of the VIEW's tiles (x = u, z = v, y up), so a view turn needs no camera move and `screenToTile`, `toScreen` and picking are plain 2D math.
+  Colors of the painted quads pass as bytes (three.js's color management off).
+* **Depth**: models are drawn first, with the depth buffer on; then the quads in the painter's order (the x + y of their front point in view tiles), each tested against the depth the models wrote but writing none.
+  One measure for both: D = u + v + z / 48 tiles for a point of the view z px up.
+  Ground quads lie on the ground (`groundDepth`, a little further back); the others stand up like cutouts on the ground line of their depth `d` (`standDepth`), so a standard in front of a tall model is in front of it at
+  every height and one behind it is hidden.
+* **The build menu's icons** (`render3d/iconPass.js`, `ui/icons.js`): each is a picture of the building's own model, taken once in plain noon light, on the game's own WebGL canvas between two frames (one a frame, as the
+  menu asks: `App.frame`) and read back over black and over white, whose difference gives its transparency.
+  Roads, plazas, bridges and the like are painted.
+* **3D models**: see "The look lab's models in the game" below.
+  Until their programs are compiled (a second or two on a cold GPU cache) a building shows as its flat footprint (`K_FOOTPRINT`).
+* **Picking figures** (`pickWalker`, `pickUnit`): each frame keeps where every walker and land unit was drawn and at what depth (`walkerSpots`, `unitSpots`, with `d`), and for each building a **cover**: a box over its
+  footprint as high as its model stands (`coverArt.js`; the height measured from the kit by `ModelPass.coverPx`), never drawn, cut into half-tile strips each at the depth of the front-most tile it covers (`coverStrips`).
+  A click finds the figures whose box holds the point, and one is hidden there only if a strip in front of him is opaque at that pixel (`coverDepthAt()`; pixels are read only on a click, never per frame).
+  A soldier in his fort's yard counts as in front of the fort (`Renderer.yardDepth()`).
+  A building is picked by its footprint (`app.js clickTile`).
   Ships of war are picked by `pickShip` (no cover test: a hull click wins over the building on that tile).
 * **Overlays** (`overlays.js`): tile tints and info columns; non-relevant buildings drawn as flat footprints.
   The crime overlay's columns and words come from `ui/crimeInfo.js`, the health overlay's (disease risk, sick homes in `SICK_COLOR`) from `ui/healthInfo.js`; the Problems overlay (`ui/problems.js`) puts
   sick homes and homes in unrest ahead of what a home lacks.
-* **Turned art** (`turn.js`): any building can be drawn turned 0 to 3 quarter turns clockwise (turn 1 takes the art's +u edge to +v), a pure function of its art and the turn, so the view rotation can
-  draw a building at `(b.turn + view turn) & 3` with no art of its own.
-  Art is still written for turn 0, back to front.
-  `buildingSpec(..., turn)` draws through `drawTurned()`: at turn 0 it draws straight onto the canvas as it always did; turned, `P()` and the primitives turn (u, v) inside the footprint (`turnUV`),
-  `box()` and the roofs turn their rectangle and draw the faces seen after the turn (an odd turn swaps a gable's ridge axis), `windows()` show on the seen face of their axis (a wall's windows run all
-  round it), and `door()` stays where it is: turned away it is drawn on the hidden face, under the walls, and records no night light.
-  Meanwhile the canvas is a recorder (`TurnRecorder`): every paint call is kept with its state and path in **units** (one primitive each, or the direct canvas calls that follow the `P()` points that
-  placed them, as tall as 12 px unless they lie flat on one wall), each with its box in turned (u, v, z); `sortUnits()` orders them back to front (A first when it lies wholly on the far side of B along
-  u or v, or below it along z; units apart on the screen are left alone; two that overlap keep their drawing order, unless one is a face (`decal()`, or a flat vertical polygon), which goes in front of
-  what is on its inner side and behind what is on its outer side once it looks away), then the recording is replayed onto the canvas.
-  Hand fixes for art that assumed its facing: a gable's pediment and its emblem, the arch's face and the big statue's inscription are `decal()` faces; the theater's bowl is drawn through footprint
-  points; the iron mine's hill has its far sides; the ranch fence goes rail by rail; a 2x2 block of homes draws each home in its own square (`withOrigin()`); round or square-symmetric buildings
-  (`SAME_EVERY_WAY`: the well, fountain, reservoir, arenas, oracle and small statue) draw as written at any turn.
-  Live details turn too: flags (`flagsFor(type, size, turn)`), the altar flame (`templeAltar(S, turn)`), kiln smoke and forge sparks, the theater's crowd, night windows and torches
-  (`lightsOf(..., turn)`), and the warehouse's and granary's stock (`drawTurnedOver()`: the stock and the building's own walls, recorded once per type, turn and snow, sorted together; only the stock is
-  painted, each piece followed by the walls in front of it that overlap it, so a wall in front covers it again and nothing translucent is painted twice).
-  Round buildings' night torches stay put (`lightsOf` uses turn 0 for `SAME_EVERY_WAY`), and a hippodrome's ghost is drawn back to front (`ghostOrder()`).
-  The races are laid on the turned track by `raceSpot()`.
-  `tests/e2e/artsheet.html?turns=1` shows every building and home level at the four turns (`turns=temple,farm` for some kinds, `snow=1` under snow) and the whole hippodrome each way.
-* **Building sprite keys** are `b:{type}:{size}:{variant}:{state}` (`buildingKey()` in `renderer.js`; `state` from `artState()`: a home's level, a farm's growth, a garden's or statue's 1 once its care
-  is down to 60% or less (`NEGLECT_STEP`; drawn dry and dull, `neglectTint()`)...), then `:t{turn}` for a building drawn turned (`turnKey()` of `artTurn(b, view turn)`, its own turn plus the view's;
-  nothing at 0, so unturned keys are as they always were, and a building turned 3 seen at view turn 1 shares the unturned sprite), then `:sick` for a sick home (drawn a little pale with a pale cloth on
-  a pole, `sickSign()` in `buildingArt.js`), then the snow suffix `~n{level}`, which stays last so a look change can drop sprites by suffix.
-* **Fishing and races** (looks only): a fishing boat (`drawFishingBoat()`) shows its state (sail up under way, the net cast with a ring of floats while fishing, a basket of fish on the way home); gulls
-  over each fishing ground (`drawGulls()` in `waterArt.js`, `Renderer.drawFishingGrounds()`, drawn still with reduced motion).
-  The hippodrome's three sprites share one design (`hippodromeArt.js`, state = section).
-  While races run, three chariots lap the spina (`Renderer.raceItems()`): each is queued just after the strip of its section's sprite that holds it (strips are screen columns drawn at their front tile's
-  depth), or the track would paint over it.
-  The charioteer and a chariot maker's team are drawn as a chariot and pair (`drawChariot()`).
-  The shipyard's art state is its water side plus the hull on the slip (none, ribs, planked); the wharf's its water side plus baskets of fish while it holds a catch.
-* **The raw producers and the workshops** (Classic) are drawn as their 3D models are designed, in the models' metres (`indU`, `indV`, `IND_H` in `buildingArt.js`; the plan of `render3d/models/clayPit.js` and its siblings).
-  Their art state (`industryArtState()`) is bit 0 set when the building has no staff (shut: the lantern cold, a producer's tools leaning, a workshop boarded up and its fire out), then the stores as steps of 0 to 3 (none, a third, two thirds, full, as the models read them: `stockStep`).
-  A producer has one store (x2); a workshop has its raw material, a second raw material (the Fletcher's iron) and its product, two bits each, so a sprite key carries at most 128 looks and only the ones a city shows are ever drawn.
-  State 0 is staffed and empty, which is also the placement ghost's look.
-  The kiln's vent, the forge's flue and the bloomery's stack are where the renderer starts their smoke (`SMOKE_AT` in `renderer.js`).
-  A turned sprite sorts its units pairwise, and one tie that cycles can put a whole wall in front of everything inside it: so each fitting is one unit (`indUnit`), the shed's interior is one unit, the roof is boxed above the walls' tops, and long fences and lines are cut in pieces.
-  `tests/e2e/artsheet.html?industry=1` shows all twelve staffed and empty, staffed and full, idle, and turned.
-* **Walkers** are drawn live each frame (`walkerArt.js`), not cached, so they have no sprite keys.
-  A walker type's `item` picks what it carries; the criminals have their own: a protester shakes a `placard`, a hooded thief carries a `sack`, a rioter waves a flickering `torch` (the raised arms bob
-  with the clock, visual only).
-* **Carts** show their cargo (`render/cargoArt.js`): each good has its own item (sacks of wheat, crates of vegetables and fruit, baskets of olives and grapes, joints of meat, clay lumps, logs, iron
-  ingots, marble blocks, pots, pale oil and dark wine amphorae, tables and chairs, shields with spears, sheaves of arrows, bundles of flax with blue flowers at their heads, bolts of linen, stacks of
-  folded clothes in two dyes) in a `layout` (`pile`, `row` or `layers`); a good missing from `CARGO_ART` gets a block in its `GOODS` color.
-  The load shows as 1 to 4 items against what the cart holds (`cargoLevel`), and what it holds depends on who sent it (`cartCapacity`: a farm's wagon `FARM_CART_LOAD`, a warehouse's single lot
-  `CART_CAPACITY`, everyone else `CART_LOAD`), so the renderer passes the sending building's def to `drawWalker`.
-  A farm's cart is a longer four-wheeled wagon drawn by an ox; horses (`LED_GOODS`) are led on a rope behind the drover, one per 100 units, and a ranch's drover walks home with only the rope.
-  A caravan's mule carries plain bales on its way in and, on its way out, the goods it bought (`walker.packs`, set by `caravanArrive()`; art only, the sim never reads it; saved with the walker, and a
-  save without it just shows bales).
-  All of it is a few shapes per item, drawn live; `tests/e2e/artsheet.html?carts=1` shows every good at two loads, both facings.
-* **Life in the picture** (visual only, never touches the sim): buildings cast soft shadows to the lower right (drawn after the ground, before objects; `shadowLength()` in `buildingArt.js`); new
-  buildings rise out of the ground with a dust puff; forests sway using 5 cached wind frames whose phase rolls across the map; water glints; working fountains spray; fires glow and throw embers; homes
-  smoke; smithies throw sparks.
-  `ambient.js` draws drifting cloud shadows and passing birds.
+* **Turning** (`turn.js`): `turnUV` and `turnDir` say where a point or a direction of a building's own plan lands after its quarter turns; the models turn by the same rule (`models.js modelMatrix`).
+* **Life in the picture** (visual only, never touches the sim): new buildings rise out of the ground with a dust puff; fires glow and throw embers; homes, kilns and forges smoke (`SMOKE_AT`, `effects.js`: particles the
+  back end draws as quads); `ambient.js` moves cloud shadows, passing birds and the gulls over the fishing grounds.
   Settings can turn the ambient layer off, and the OS reduced-motion preference disables all decorative motion.
-* **Live details** (`liveArt.js`): drawn every frame on top of their building as `K_EXTRA` items right after its strips: flag cloth (the sprite only has the poles when drawn with `live = true`;
-  `FLAG_SPECS` in `buildingArt.js` lists every flag), shoppers along the front of a stocked market, spectators in theaters and arenas while a show is booked (seats hidden by the stage or the arena floor
-  are skipped), the temple altar fire.
-* **Terrain**: 8 ground variants per land type.
-  Where two kinds of ground meet, a wavy fringe of the stronger one (forest floor > grass > meadow > sand > rock, `BLEND_RANK`) is painted onto the weaker tile.
-  The packed blend code per tile is cached (`Renderer.blendAt`) until `map.revision` changes.
-* **Order of a frame** (the same with either back end; with WebGL everything up to the flash is drawn on the GPU, the rest on the 2D overlay): ground, building shadows, sorted objects, particles, cloud
-  shade and birds, then the **night** (`lighting.js`: the scene is multiplied by a half-resolution light map filled with the sky tint plus warm pools of light, then window/torch/fire glows are added),
+* **Order of a frame**: models and ground, painted quads, build ghosts, particles, cloud shade and birds, then the **night** (`lighting.js` queues it, `render3d/postPass.js` draws it: the scene is multiplied by a light map
+  filled with the sky tint plus warm pools of light, then the glows of lamps, torches and fires are added),
   then **rain/snow/lightning** (`weather.js`), then the red **no-road signs** (`drawNoRoadSign()` in `liveArt.js`, over every building in view for which `lacksRoad()` holds; never smaller than its
   zoom-1 size, about 20 CSS px across, shown under overlays too; `stats.noRoad` counts them), then tool previews, radius hints and selection outlines, so those are never darkened.
-  A building ghost on a spot with no road it could use is drawn in the warning color (its own sprite key, `...:noroad`, before the snow suffix; `tintedSpec()`), with the edge tiles where a road would
-  serve it picked out (`accessEdgeTiles()`; `stats.ghostNoRoad`, `stats.roadEdges`), and `ui.js` puts the warning by the cursor in the tooltip's `warn` style.
+  A building's ghost with no road it could use is orange, with the edge tiles where a road would serve it picked out (`accessEdgeTiles()`; `stats.ghostNoRoad`, `stats.roadEdges`), and `ui.js` puts the warning by the cursor in
+  the tooltip's `warn` style.
 * **Day, season, weather** are derived per frame in `Renderer.updateEnvironment()`: time of day from `game.time.totalTicks` (`dayTime`, `DAY_TICKS`), the season palette from `game.time.month` and the
-  snow cover level (`seasonPalette(month, snow)`; `MONTH_LOOK` places each month among the four looks, and ground/tree/blend sprite keys end in `~p{look}[n{snow level}]`, building and rock keys in
-  `~n{level}` while snow lies), and the weather state machine advanced by the game ticks that passed (so it pauses with the game).
+  snow cover level (`seasonPalette(month, snow)`; `MONTH_LOOK` places each month among the four looks), and the weather state machine advanced by the game ticks that passed (so it pauses with the game).
   Seasons are calendar data (`sim/time.js` `seasonOf`, `SEASON_NAMES`, `GameTime.season()`; Dec-Feb winter, Mar-May spring, Jun-Aug summer, Sep-Nov fall); `weather.js` re-exports them.
   The weather draws a new spell when the season changes and `seasonalKind()` keeps rain and storms out of winter and snow out of the other seasons; `Renderer.attach()` calls `weather.reset()` so a new
   or loaded game opens clear and without snow.
-  Snow **cover** (`weather.cover`, 0..1) builds while it snows and melts after (slowly in winter, fast in spring); it is quantized to `coverLevel` 0..3 with a little hysteresis, and the art bakes it
-  into the sprites (white ground, snow-capped trees and rocks, snow on roofs via `setRoofSnow()` in `draw.js`, white fields), so there are no extra draws per frame.
-  A **look change** (new month or snow level) is prepared, then swapped: `SpriteCache.get(key, spec, fallback)` keeps returning the old look's sprite while the new one is drawn within a 4 ms budget per
-  frame (`pending` counts what is missing); the first frame that ends with nothing pending drops the old sprites (`finishLookChange`), so the next frame shows the new look whole.
-  When changes overlap (snow deepening again before the last level is ready), `lookStep()` keeps the complete old look as the stand-in and drops the half-made one.
-  A new or loaded game switches at once (`lookHard`).
-  Window positions for night lights come from the art itself: `draw.js` records where `windows()` and `door()` put openings when the art is drawn into `recordingContext()`.
+  Snow **cover** (`weather.cover`, 0..1) builds while it snows and melts after (slowly in winter, fast in spring): the ground and the models take it as it is; `coverLevel` 0..3, with a little hysteresis, is what a bridge's
+  sprite is painted for (its key ends in `~n{level}`) and what makes a hard frost.
 * **Coverage hints**: clicking a well/fountain/reservoir, or placing one, paints its supply area (dark blue) over the area already covered by that kind (pale blue, read from the sim's water layer).
   **Water hints** (`waterHintLayers`): while a tool is in hand, the water already there is tinted faintly under everything else: with the Housing tool, well water (palest) and fountain water (a stronger
   blue); with a building that needs piped water (fountain, baths), the reservoirs' piped area.
   Each tile is filled once with its strongest layer, each layer gets a thin outline, and tiles the coverage preview paints are left to it (`drawWaterHints`, counts in `stats.waterHint`).
-* **Bridges** (`bridgeProfile.js`, `terrainArt.js` `bridgeSpec`, `bridgeFootSpec`, `lowBridgeSpec`): the deck's height along a run of bridge tiles comes from the map alone (`bridgeProfile()`: the run
+* **Bridges** (`bridgeProfile.js`, `bridgeArt.js` `bridgeSpec`, `bridgeFootSpec`, `lowBridgeSpec`): the deck's height along a run of bridge tiles comes from the map alone (`bridgeProfile()`: the run
   scanned each way along `bridgeAxis()`, which a bridge neighbour decides before any road does).
-  The ship bridge stands `BRIDGE_DECK_Z` (33 px) over the water, over a merchantman's mast (the deck's width and far parapet hide 13 px more than its height; a test measures the ships' art against it),
+  The ship bridge stands `BRIDGE_DECK_Z` (33 px) over the water, over a merchantman's mast,
   and climbs from each bank on a ramp 1.5 tiles long: from the middle of the bank's road tile (its foot, `bridgeFeet()`, drawn on that road tile, so a road joining there from the side meets it at road
   level) to the far edge of the first water tile.
   A bank tile with a gate, an aqueduct, a roadblock or a building keeps its look and the ramp starts at the water's edge instead; a run that ends at more water stays up.
@@ -548,31 +425,11 @@ which also scales their funds.
   between the three points (`deckLift()`), so feet stay on the deck on a ramp at every turn.
   A ship bridge tile draws the pier at its far end (+t in the view): the near pier is the previous tile's, drawn earlier, so a ship under the tile (drawn just before its deck) shows in front of the near
   pier and behind the far one, its hull through the arch and its mast behind the deck.
-  Over a ramp a mast would stick up through the bridge, so a ship under a deck is drawn clipped (`mastClip()`, `Renderer.clipTo()`): cut where the deck over it is, as if its mast were struck, and never
-  above the bridge's far parapet.
-  The strike takes the first fifth of a tile past the far edge (the cut comes down from over the masthead, so the mast sinks behind the far parapet), and once the ship's middle is past the near face it
-  is drawn in two pieces: the hull behind the face's plane before the deck, the rest after it (`SHIP_IN_FRONT`), cut first at the arch's crown and rising clear of the mast before it leaves the tile.
   A fort's rally standard on a bridge stands on the deck with its men (a station's flag stays on the water).
   The run's first tile in the view draws its own near support.
   Sprite keys: `br{axis}{h0}.{hm}.{h1}[a][o{open}]` (ship bridge, `a` for that support, `o` with the open sides: 1 far, 2 near), `brf{axis}{+|-}{h}` (a foot, climbing toward the front or the back of the
   view), both with the snow suffix `~n{level}` (snow caps the parapets and cutwaters; the deck stays clear like the roads), and `brl{axis}{h0}.{hm}.{h1}` (low bridge, no snow).
-* **Aqueducts** (`terrainArt.js` `aqueductSpec`): cached sprites keyed by their connection mask (`aqueductMaskAt`: the low four bits are the connections, the next four mark which of them are reservoirs,
-  where the channel steps down to the rim) and by whether the tile is a road (a straight aqueduct over a road is drawn as a bridge with one wide arch).
-* **Temples** (`buildingArt.js` `TEMPLE_LOOKS`): one look per god (roof, walls, pediment and emblem, a piece in front).
-  The pediment is the god's color (`GODS[g].color`, which its priests wear), and no two roofs or pediments are near the same color (a test holds them apart), so the five read apart in the build menu's
-  small icons.
-* **Military layer** (`militaryArt.js`): walls/gates are cached sprites keyed by their neighbor mask (like aqueducts; the WebGL back end draws them as 3D models instead: see "The town walls in the
-  game"); soldiers, raiders, arrows, sling stones, fire pots and rally flags are drawn live each frame and depth-sorted with everything else.
-  Ships of war (`shipArt.js`: the liburnian's two banks of oars stroke with the distance rowed, its sail furled in battle and at rest; the raider ship shows the warriors still aboard) are drawn the same
-  way; the renderer keeps where each was drawn (`shipSpots`) so a click picks one (`pickShip`) for its panel.
-  A selected naval station shows the water its squadron guards (`drawSeaGuard`).
-  The Navalia and the Naval Station are cached sprites (`navyArt.js`), turned to the water like the dock (`state` = `waterSide`, plus the hull on the navalia's slip).
-  A waterside building out over the water adds `OVER_WATER_ART` (16) to its art state and is drawn by its own pier art (`dockQuayArt`, `wharfPierArt`, `shipyardPierArt`, `navaliaPierArt`,
-  `stationPierArt`, `portusPierArt`): its rows on the water as a deck on timber piles or stone piers (`waterArt.js pierDeck`, boxes, so every view turn orders them) with the renderer's water tiles
-  showing under and between them; one wholly on land from an older save keeps its old drawing.
-  Caesar's legionaries are drawn as Roman soldiers (armor, helmet, the legionary's shield and sword) in purple with a white plume, never with the raiders' hair, over the enemy's red shadow.
-  A triumphal arch (`triumphalArchArt`, `state` = `axis`) leaves its middle strip unpainted so the road drawn on the ground shows through, with the piers either side, the attic and its gilded team on
-  top, the vault's curve on the face the road comes out of.
+* **Ships of war**: a selected naval station shows the water its squadron guards (`drawSeaGuard`).
 * **Rally flags** (a deployed fort's standard, a deployed station's flag): the renderer keeps where each was drawn (`flagSpots`), and `pickFlag` finds the one under a screen point by the standard's own
   shape, never smaller than about 12 x 30 CSS px.
   `input.js` asks it first on a left press with no tool and no deploy pick (only a ship's hull, `pickShip(.., true)`, wins over it), so a flag beats the soldiers, walkers and buildings under it; the
@@ -673,7 +530,7 @@ models in the game").
   simpler versions.
   `window.__lab` adds `fountains`, `setFountainLod(n)`, `fountainTriangles(lod)`.
 * **The market, the forum and the warehouse** (`render3d/models/market.js`, `forum.js`, `warehouse.js`; their goods `wares.js`, shared building parts `masonry.js`; K, J, X in the lab:
-  `src/dev/labCommerce.js`), each at its true size on its footprint (8, 8 and 12 m), designed from the excavated buildings, not the sprites.
+  `src/dev/labCommerce.js`), each at its true size on its footprint (8, 8 and 12 m), designed from the excavated buildings.
   **The market** is a macellum after Pompeii's (a tholos over a water basin in its court), Puteoli's and Leptis Magna's (marble counters between the tholos's columns, a table of standard measures):
   eight Tuscan columns on a stepped octagon under a cone of tegulae and imbrices with antefixes and a bronze pine cone, a marble labrum of water, four marble fish counters between the columns; round the
   court eight stalls (a way in on each side), masonry counters painted with a dark socle and a red dado and topped with marble, under striped awnings on a timber frame that shade only the vendor (the
@@ -698,7 +555,7 @@ models in the game").
   2.4k / under 0.2k (wine 3.3k / 1.6k / 0.2k: a warehouse full of wine 120k / 58k / 9k), a market's full stalls and fish 21.1k / 11.1k / 3.3k; produce and fish close up are the things themselves
   (twenty-faced fruit and cabbages heaped in rings, fish laid across a heap), a heap from the middle zooms out.
 * **The farms** (`render3d/models/farm.js`, H in the lab: `src/dev/labRural.js`, `labFarms.js`): built from the agricultural writers (Cato, Varro, Columella) and the small farmsteads excavated round
-  Pompeii (the Villa Regina at Boscoreale), not from the sprites.
+  Pompeii (the Villa Regina at Boscoreale).
   All eight kinds (3 x 3, 12 m) share a farmhouse (`farmstead.js`) on the strip the 3D ground keeps as a yard (the art's u 0 to 1: x -6 to -2 m): a long house of rubble in lime mortar (`rubble`, a new
   surface) on a footing of bigger stones, limestone quoins, a gable roof of tegulae and imbrices (`rural.js tiledSlope`: courses that step, imbrices over the joints, the rafters' ends under the eaves),
   a smoke vent over the hearth, a loft door with its ladder (the farm's granary, as the writers advise), board shutters and a door, a lararium by the door, firewood and amphorae.
@@ -725,7 +582,7 @@ models in the game").
   Idle (no workers), its doors are shut.
   Triangles at detail 0 / 1 / 2: the building 44.5k / 9.3k / 1.1k; a place's goods 1.0k to 5.1k / 0.6k to 1.6k / 12 to 700.
 * **The prefecture and the engineer's post** (`render3d/models/prefecture.js`, `engineer.js`; S in the lab, the Services scene of `labCommerce.js`: the prefecture working, with its crew out at a fire
-  and idle, the engineer's post working and idle), each on its 4 m tile, designed from the record, not the sprites.
+  and idle, the engineer's post working and idle), each on its 4 m tile, designed from the record.
   **The prefecture** is a watch house after the pattern of the vigiles, dressed as the colony's night watch (an excubitorium, after the seventh cohort's in Trastevere, a house taken over by the watch,
   its lararium and the men's graffiti about the sebaciaria, the lamp duty): a house of rubble plastered white (the `plaster` surface, as the homes use it; fired brick is Imperial) over a tufa socle with
   a red dado (stucco-red), under a tiled gable along its front (`rural.js gableRoof`), a plastered cornice, a studded double door in a tufa frame under a cut tufa tablet with VIGILES and COH VII painted
@@ -775,7 +632,7 @@ models in the game").
   freezes the quench trough, the retting trough and the fuller's tub (`<type>:ice`).
   Tests: `tests/industry3d.test.mjs`.
 * **The town walls and the watchtower** (`render3d/models/townWall.js`, `turris.js`, their masonry `surfacesWalls.js`; A in the lab, `src/dev/labWalls.js`), designed from the walls Rome built round its
-  towns in the Republic and the early Empire, not from the sprites.
+  towns in the Republic and the early Empire.
   **The curtain**: 1.9 m thick, 3.6 m to its wall-walk, 5.3 m to the merlons' caps (`WALL`, `WALL_TOP`; lower than a real circuit's 6 to 10 m, because from the game's camera a wall hides 1.7 times its
   height of the town behind it, and the 2D art drew it lower still), on a footing of bigger stones, a string course of dressed stone under the walk, a breastwork and merlons with dressed caps on each
   face (no inside or outside is known: both faces are crenellated), a merlon on each outer corner; built from the plan of its arms (`parapetRuns`: a centre square and an arm to each edge with a
@@ -797,7 +654,7 @@ models in the game").
   tower on the run, a Turris at its end; an inner wall with a sound gate, a cracked and a breaching tile and a battered gate, shut; labelled; C cycles the stone, L the level of detail.
   `window.__lab.walls` has `setLook`, `pieces`, `triangles(lod)`.
 * **The fleet's harbour: the Navalia, the Statio and the Portus** (`render3d/models/navalia.js`, `statio.js`, `portus.js`, their shared parts `harbour.js`; D in the lab, the Harbour scene:
-  `src/dev/labHarbour.js`), each 12 m, designed from the record, not the sprites, and built as the game places a 3 x 3 waterside building: facing +z, the land row behind the shore line (z < -2,
+  `src/dev/labHarbour.js`), each 12 m, designed from the record, and built as the game places a 3 x 3 waterside building: facing +z, the land row behind the shore line (z < -2,
   `HARBOUR.shore`), the two front rows standing out over the water, whose surface is the ground's y = 0 (what is under it the look clips, so a pile simply goes down into the water).
   **Shared** (`harbour.js`): `sweep()` (a squared timber along a path, its grain along it, each face its own vertices), `board()` (a box with its grain along its long side), `pile()` (a driven pile,
   dark and wet below the tide line, green with weed at the waterline), `pileFoam`/`pierFoam` (foam lapping round a pile or a pier's foot, faded by vertex alpha, see-through, kept on the footprint),
@@ -832,7 +689,7 @@ models in the game").
 * **The waterside works: the Emporium, the Fabrica Navalis and the Piscatoria** (`render3d/models/tradeDock.js`, `fishYard.js`, `fishWharf.js`, registered in `waterside.js`; what they share is
   `watersideKit.js` (materials, a net hung on a frame, a shed's gable wall, lanterns on posts) with the fleet's `harbour.js` and the side, matrices, casts and lamps of `fleet.js`), the dock (Trade Dock,
   3 x 3) and the two fishing buildings (2 x 2, one front row over the water: `waterRowsFor`, so their shore line is z = 0 and they stand 8 m), built as the fleet's are: facing +z, turned to
-  `b.waterSide` by the matrices of `more` (the building's own kit, `dock:none`, `shipyard:none` and `wharf:none`, is empty), so one kit serves all four sides; `fits` keeps the sprite of an older save
+  `b.waterSide` by the matrices of `more` (the building's own kit, `dock:none`, `shipyard:none` and `wharf:none`, is empty), so one kit serves all four sides; the same for one of an older save
   wholly on land.
   **The Emporium** (the stoai and quays of the Greek and Etruscan trading ports, the earliest Greek cranes, Vitruvius X): a terrace of tufa ashlar at 0.5 m with steps up from the back, a mole of tufa
   over the west water rows (`quayMole`, travertine kerb, mooring rings) and a timber jetty on piles over the east ones (`jetty`), a plastered shed with a tiled gable open to the quay and the east, bays
@@ -854,7 +711,7 @@ models in the game").
   the slip with its timber, every basket).
 * **The forts, the barracks and the military academy** (`render3d/models/castra.js` the forts' shared parts, `castraPalisade.js` their rampart, `castraLegion.js`, `castraArcher.js`, `castraEquitum.js`,
   `tirocinium.js`, `campus.js`; C in the lab, the Military scene of `src/dev/labMilitary.js`: each fort manned (figures in its colours at the game's yard spots, troopers on horses), deployed and empty,
-  the barracks training a recruit with full racks, part stocked and idle, the academy with men drilling, staffed and idle), each on its 3 x 3 footprint (12 m), designed from the record, not the sprites.
+  the barracks training a recruit with full racks, part stocked and idle, the academy with men drilling, staffed and idle), each on its 3 x 3 footprint (12 m), designed from the record.
   **The forts** are camps of the Republic, earth and timber, as the siege camps round Numantia (Renieblas, 2nd century BC) and Polybius's description of the camp (book 6, 27 to 32) give them, laid out
   on the plan of the frontier forts in miniature (Housesteads, the Saalburg, Vindolanda: the headquarters against the back bank facing the gate across the yard, the men's blocks along the sides): not a
   smaller copy of the town wall's stone curtain.
@@ -898,7 +755,7 @@ models in the game").
   the legion fort, the others alike, a third of them or fewer casting a shadow past detail 0 (`castra.js assemble`: the clay is the roofs' terracotta, the plaques stone,  the standards' metal gilt and
   silver, their cords cloth; the lab's stand-in soldiers in the one dyed cloth, its colour in their vertices).
 * **The aqueducts and the castellum aquae** (`render3d/models/aqueduct.js`, `castellum.js`; 9 in the lab, the Water scene: `src/dev/labWater.js`), designed from the arcades and distribution tanks Rome
-  built, not from the sprites.
+  built.
   **The arcade**: squared tufa and peperino (the Aqua Marcia, the Aqua Claudia over the Campagna), squared limestone (the Pont du Gard, Segovia's coursing) or brick-faced concrete (the Aqua
   Alexandrina), an arch a tile on a plinth, an impost and a ring of voussoirs, a string course; on top the specus as Frontinus and Vitruvius describe it, a channel between masonry walls lined with opus
   signinum, its cover slabs only over the piers so the water shows (the open channel along Segovia's arcade).
@@ -910,7 +767,7 @@ models in the game").
   The scene lays a town's water out on a small map read by the game's own rules (a castellum on a lake filled through its intake, an aqueduct over a road, a corner, a tee into a second castellum, a spur
   out through its house, an end; a dry aqueduct to a dry castellum), labelled; C cycles the stone, L the detail, and the moods, snow and rain apply.
 * **The school, the library and the academy** (`render3d/models/ludus.js`, `bibliotheca.js`, `academia.js`, their shared parts and people `learning.js`; 7 in the lab, the Learning scene of
-  `src/dev/labLearning.js`: each open in the front row and shut behind, labelled), each on its footprint (8, 8 and 12 m), designed from the record, not the sprites.
+  `src/dev/labLearning.js`: each open in the front row and shut behind, labelled), each on its footprint (8, 8 and 12 m), designed from the record.
   **The school** (ludus litterarius) is a master's portico open to the street, as Roman schools were held in a pergula or under the forum's colonnade (the painting of the forum from the Praedia of Julia
   Felix, the Neumagen school relief): a tiled lean-to on four columns stuccoed red below and white above, LVDVS painted on a whitened board under its beam, the house wall behind with a door (its curtain
   drawn back while open), a red dado, a cupboard and a bench in the shade; in the court the master on a dais in a wicker cathedra with its high round back (`arcSweep`), a cushion, a footstool and his
@@ -971,7 +828,7 @@ models in the game").
   (four horses drawing, the chariot on spoked wheels, the victor, a Victory behind him), paved either side of its road with a kerb.
 * **The barber, the physician, the baths and the hospital** (`render3d/models/tonstrina.js`, `medicus.js`, `balneum.js`, `valetudinarium.js`, their shared parts and people `healing.js`; 8 in the lab,
   the Health scene of `src/dev/labHealth.js`: each at work in the front row and idle behind, the baths both full and still and dry, labelled; the lab's winter, or snow 2 and up, is the game's hard
-  frost), each on its footprint (4, 4, 8 and 12 m), designed from the record, not the sprites.
+  frost), each on its footprint (4, 4, 8 and 12 m), designed from the record.
   **The barber** (tonstrina) is a taberna as Pompeii's and Ostia's shops were: open across its width between piers with travertine quoins, a sill grooved for the boards that shut it (across the front
   when shut, stacked inside when open), a wooden lintel, TONSOR on a whitened board, a lean-to of tiles down to the street with the mezzanine's joists out under it, masonry benches either side (the
   barber's was the town's news: Plautus, Horace, Martial 7.61 on the barber shaving in the street); outside the client on a stool under a linen cloth (a turned cape drawn forward over his knees), the
@@ -996,7 +853,7 @@ models in the game").
   low wall to the street, the gate's long lintel cut VALETVDINARIVM, lanterns hung under it in the gateway.
 * **The senate house and the governor's residences** (`render3d/models/curia.js`, `praetorium.js`, `praetoriumMaius.js`, `regia.js`, what they share in `domus.js`; 6 in the lab, the Government scene of
   `src/dev/labGovernment.js`: each at work in the front row, the senate on its guard, the house and the villa shut up and the palace on its guard behind, labelled; the lab's winter, or snow 2 and up, is
-  the game's hard frost), each on its footprint (16, 12, 16 and 20 m), designed from the record, not the sprites.
+  the game's hard frost), each on its footprint (16, 12, 16 and 20 m), designed from the record.
   **The senate house** (curia) as the Republic had it, after the Curia Hostilia before Sulla's rebuilding and the council halls of the Latin colonies (Cosa's, Alba Fucens), dressed as an Etrusco-Italic
   temple (Vitruvius IV.7; the terracottas of Satricum, Veii and Pyrgi): a plain hall of tufa ashlar (opus quadratum) stuccoed cream over a red dado and scored as blocks, its corners left as bare tufa
   quoins, no windows, a low tufa podium with five steps between two honorary statues in the toga, bronze gone green; a porch of four unfluted Tuscan columns of plastered tufa (`masonry.js tuscanColumn`,
@@ -1030,8 +887,7 @@ models in the game").
   Guards, households and diners are actors (`domus.js guardActor`, `togateActor`, `servantActor`, `matronActor` make their specs).
 * **The training buildings of the shows** (`render3d/models/grex.js`, `ludusGladiatorius.js`, `vivarium.js`, `factio.js`, their shared parts `trainingParts.js`; Shift+T in the lab, the Training scene of
   `src/dev/labTraining.js`: each in a row of its states, training in front, a performer out in the middle, idle behind, labelled), each on its footprint (8, 12, 12 and 12 m), designed from the record,
-  not the sprites.
-  **The actor troupe** (grex) after the rehearsal mosaic from the House of the Tragic Poet at Pompeii (masks set out, a piper with the double pipes, the master among the players) and the Roman stage:
+    **The actor troupe** (grex) after the rehearsal mosaic from the House of the Tragic Poet at Pompeii (masks set out, a piper with the double pipes, the master among the players) and the Roman stage:
   the company's house along the back, its stuccoed front the stage's wall (a red dado, red and ochre panels, three doors framed in travertine, the middle one the king's, curtained), tragic and comic
   masks hung on pegs on its piers, a lean-to of tiles over it; a stage of boards before it with a step at its end and the prompter's desk; a rail of costumes airing at the left (the tragic syrma in
   saffron, murex, white, rose and woad), chests, a wig on its stand; the touring cart (the farms' cart, `rural.js cart`, loaded with chests and the rolled backdrop under a canvas tilt on hoops: Horace's
@@ -1059,7 +915,7 @@ models in the game").
   Built at full detail in 33 to 55 ms in node.
 * **The theatre, the amphitheatre, the Great Arena and the hippodrome** (`render3d/models/theatrum.js`, `amphitheatrum.js`, `arena.js`, `circus.js`, what they share in `venue.js`; Shift+E in the lab,
   the Venues scene of `src/dev/labVenues.js`: each with a show on and idle, on a made-up map of tiles so the shows' figures are placed by the game's own rules, labelled; V the camera close on each, L
-  the detail), each on its footprint (8, 12, 20 m; the hippodrome three 20 m sections), designed from the record, not the sprites.
+  the detail), each on its footprint (8, 12, 20 m; the hippodrome three 20 m sections), designed from the record.
   **The seating** (`caveaProfile`, `sweep`): a cavea is one profile (the podium wall, a walkway, the tiers of risers and treads with the walls, baltei, between them, a parapet, the outer face) swept
   along a family of curves (`ellipseCurves`: concentric ellipses, circles; `lineCurves`: the circus's straight sides), each step of the profile a strip of its own so a riser meets its tread at a hard
   edge; the strips face the way the profile is walked (its seen side on its left), checked on a built quad.
@@ -1133,8 +989,7 @@ models in the game").
 
 The WebGL back end draws the well (Puteus), the fountain (Lacus), the eight farms, the granary, the market, the forum, the warehouse, the prefecture, the engineer's post, the clay pit, the timber
 yard, the iron mine and the marble quarry, the town walls with their gates and towers, the watchtower (Turris), the Navalia, the Statio and the Portus, the Emporium, the Fabrica Navalis and the
-Piscatoria as the lab's models, in the look's materials, among the sprites.
-Classic does not change.
+Piscatoria as the lab's models, in the look's materials.
 
 * **One scene, one light** (`render3d/sunRig.js`): the 3D ground's sun, sky (a PMREM of three's Sky), hemisphere fill and shadow map live in one scene with two slots, the ground's and the models';
   three's sorting is off.
@@ -1146,7 +1001,7 @@ Classic does not change.
   shader.
 * **Kits and instancing** (`kit.js`, `modelPass.js`): `models.js` says, per type, which look a building shows (`variant(b, place, ctx)`: a key, a state, a frost) and how to build it (`build(key, lod)`,
   metres).
-  A look at a level of detail is built once (with three's colour management on for the while: the look's colours are sRGB to convert, the game's sprites plain bytes) into a kit, one part per material
+  A look at a level of detail is built once (with three's colour management on for the while: the look's colours are sRGB to convert, the painted quads plain bytes) into a kit, one part per material
   and state tag with each mesh's place baked in, and each part is one `InstancedMesh`: a frame refills the matrices of the buildings in view (`modelMatrix`: the footprint's middle, the building's turn
   plus the view's, a tile is 4 m whatever the footprint's size, so a 3 x 3 model spans 12 m, sunk while it rises), and a part shows only for the buildings whose state shows it (`partShows`: a dry
   fountain has no stream).
@@ -1173,10 +1028,9 @@ Classic does not change.
   view, 0.26M / 0.59M / 0.42M / 0.35M / 0.24M model triangles.
   Closer costs nothing more: fewer things are in view, and the ground's shader runs once a pixel whatever the zoom.
   Render scale's Auto, which judges by the frame time, needs nothing new.
-* **A farm needs the 3D ground** (`needsGround`): its field is the ground's; with the ground's sprites (Off, or still loading) a farm keeps its sprite, which draws its field.
-  The granary has no such need.
+* **A farm's field is the ground's** (see "The 3D ground"); its model is what stands on it.
 * **A model's lamps** (`lamps`, `models.js modelLamps`): the granary's lantern, lit while it is staffed, adds a pool and a glow to the night's light map (`Renderer.modelLampLights`) only when the
-  building is drawn as a model, so the Classic renderer's night is as it was.
+  building is drawn.
 * **Goods where the camera sees them**: a warehouse's loads fill bay by bay, the bays farthest from the camera at the view's turn first (`slotOrder`: the art turn T, the camera looking from +x +z), one
   load after another (a quarter full is the two far bays packed; when rounding every good up to whole loads asks for more than 32, the biggest give loads up and every good keeps one: `fitLoads`), so how
   full it is reads from the back of the court forward, which the front walls hide least.
@@ -1189,9 +1043,8 @@ Classic does not change.
   A market's wares are a kit a good and step merged by material (no part for each step's share); a good from detail 1 out is one mesh in one plain material with its colours baked into its vertices
   (`Bin.group`), and casts no shadow (`goods`): its shadow is a few pixels long there, and each part casting is one more draw in the sun's pass.
   Their lamps (`lamps`, lit while staffed): the forum's two lanterns by its middle door, the tholos's lantern (given facing both ways: `modelLamps` keeps the one on the side in view), the warehouse's at
-  its gate (a warehouse's sprite stays dark at night; its model's watchman's lamp burns).
-  A building drawn as a model is lit at night by its lamps only, not its sprite's windows, which would hang in the air beside it.
-  The 2D flags of a type drawn as a model are left out (its sprite's poles are not there), and so are the warehouse's 2D stock stacks (`drawWarehouseStock`): the model shows its stock itself.
+  its gate (a warehouse's watchman's lamp burns all night).
+  A building is lit at night by its own lamps only.
 * **The prefecture and the engineer's post in the game** (`models/services.js`): their state from the sim's fields, read only: the engineer's post `open` while staffed, else `shut`; the prefecture `out`
   while any of its walkers is on fire duty (`toFire` or `extinguish`, counted as `sim/risk.js fireCrewOut` counts them: `crewOut`, from the pass's game; first, since men at a fire fight on when the post
   loses its staff, and the kit is with them), else `open` staffed or `shut`; a ghost (no walkers) shows it staffed with its crew home.
@@ -1218,13 +1071,12 @@ Classic does not change.
   tile's middle (`merlonP`, a crenel across the edge), so any two meet at any turn (a test compares every arm's section at the edge with the straight wall's); the stone's textures are read at the
   world's metres on each face's own plane (`materials.js` `worldUV`, a uniform of the look's one program: `uLookWorldUV` sets `vMapUv` and the other maps' UVs from `vLookWPos`), so the masonry runs on
   from tile to tile and its repeat (4.8 m, 6 m) never lines up with the tiles; under a view turn the pattern shifts with the world, as the snow's noise does.
-  **Clicks**: the wall's sprite is not made; a cover sprite as tall as the model is (`wallCoverSpec`, boxes at the model's heights, a gate's passage left open so a walker in it is clicked, `wcov:` keys
+  **Clicks**: a cover as tall as the model is (`wallCoverSpec`, boxes at the model's heights, a gate's passage left open so a walker in it is clicked, `wcov:` keys
   in `coverSprites`), kept in `coverStrips` so a figure the model hides is hidden to a click; the tile is picked by its footprint as before.
   **Night**: a gate's torches (`gateTorchPoints`: the two on the face the view sees) take the place of the 2D gate's glows in the light map; the Turris's torches are its `lamps` (front and back, the one
   in view).
   **Ghost**: a dragged wall's plan (`Renderer.placeGhostModels`, `wallGhosts`) shows each tile to be built as the piece it would be with the plan's other tiles standing (its towers too, a planned gate's
   round ones: `extra.gateAt`), through `ghostModel` with its `variant` worked out (`modelPass.js placeGhost` takes it as given).
-  The 2D `wallSpec` sprites still draw with Classic and until the models are ready.
   **Triangles** a piece at detail 0 / 1 / 2 (polygonal): straight 360 / 288 / 168, corner 456 / 384 / 204, tee 540 / 444 / 240, cross 720 / 600 / 312, a square tower on a run 5.3k / 1.5k / 344, a round
   one 1.5k / 904 / 288, the gatehouse 2.9k / 1.5k / 668 (cracked and breaching pieces a few hundred more, their rubble), the Turris 23.8k / 3.7k / 0.7k (its archers only close up).
   **Cost, measured** (RTX 5060 Ti, ANGLE D3D11, 1600 x 900 at a pixel ratio of 2, Large map, demo 3 with two rings of wall round it, 246 tiles, Ground High, a slow pan, 240 frames with a 1 px read back,
@@ -1254,7 +1106,7 @@ Classic does not change.
   per building by a signature of its joins and their water): `reservoirJoins` reads the ring round its footprint in the model's own frame (the model turns with the building's turn and the view's
   together, `artTurn`, so its joins do not move with the view), an inlet (`reservoir:{look}:inlet`, its pour and rings while that aqueduct runs) at each aqueduct, into the house (`:house`) at the middle
   of its back, an intake (`:intake`) on a side on open water; `inletMatrix` turns the canonical +x inlet to its face and tile.
-  **Clicks**: no cover sprite, as the 2D aqueduct kept none, so a walker under or behind an arch is clicked as before; the tile is picked by its footprint, the reservoir by its own.
+  **Clicks**: no cover, so a walker under or behind an arch is clicked as before; the tile is picked by its footprint, the reservoir by its own.
   **Ghost**: a dragged aqueduct's plan shows each tile as the piece it would be with the plan's other tiles standing (`aqueductGhosts`, as `wallGhosts`).
   **Triangles** a piece at detail 0 / 1 / 2 (lime): straight 626 / 498 / 200, end 472 / 336 / 222, corner 932 / 660 / 438, tee 1102 / 694 / 458, cross 1566 / 1022 / 676, the road's arch 1106 / 738 /
   200, a stair into a reservoir with an arm beside it 862 / 710 / 362; the castellum 9.3k / 3.5k / 1.0k, an inlet 410 / 238 / 134.
@@ -1266,7 +1118,7 @@ Classic does not change.
   A waterside building never turns; it faces `b.waterSide` (or, for a ghost, the side the terrain gives), so its models are built facing +z and turned by the matrices of `more`: the building's own kit
   is empty (`'navalia:none'`), and the building, the hull, the stock and the drill are each a kit drawn in its frame with the side's turn in its matrix, so one kit serves all four sides (a kit a side
   would build four).
-  The Navalia `open` staffed or `shut`, its hull a kit by `hullStep(progress)` (0 none, 1 under 25, 2 under 50, 3 under 75, 4 finished: the 2D sprite's two looks split at 50 too), its timber, iron and
+  The Navalia `open` staffed or `shut`, its hull a kit by `hullStep(progress)` (0 none, 1 under 25, 2 under 50, 3 under 75, 4 finished), its timber, iron and
   linen the warehouse's loads (`'warehouse:load:timber'`, one a hundred, as many as the yard's places: `stockLoads`, `NAVALIA.stock`); the Statio `open` or `shut`; the Portus `open` or `shut`, and at
   drill (`portusDrill`: a liburnian there with `drill` its id and state `training`, the Portus at full staff with a road, as `sim/training.js trainsNow` asks, read without its berth lookup, which caches
   on the building) the crews' kit and the corvus down, else the racked oars and the corvus up.
@@ -1275,9 +1127,9 @@ Classic does not change.
   Their lamps (lit while staffed): the navalia's lanterns, the station's beacon and its door's lantern, the Portus's two.
   A lamp in the open is given facing both ways; one on a face (the shed's pillar, the principia's door) faces its water turned with the building: `modelLamps` takes a lamp's facing along x too (`sx`),
   so its glow never shows through the roof from behind.
-  One of an older save standing wholly on land (`waterRows` 0) keeps its sprite, which has a look for that: a type's optional `fits(b)` (`overWater`) is asked by the back end's `hasModel(type, b)`
+  One of an older save standing wholly on land (`waterRows` 0) is drawn the same way, its piles on the bank.
   wherever the renderer draws a building, its shadow or its lamps.
-  Ships stay the game's sprites: they berth past the front rows (the building's own water is closed to boats), standing on their tiles' ground line, so a model hides one behind it and one in front shows
+  Ships (their own pass) berth past the front rows (the building's own water is closed to boats), standing on their tiles' ground line, so a model hides one behind it and one in front shows
   whole.
 * **The forts, the barracks and the military academy in the game** (`models/militaryModels.js`): their state from the sim's fields, read only.
   A fort is `out` while deployed (`b.rally`) or with men away at a distant battle (`sim/away.js postsAway`), else `open` while it has men (its units, `u.fort`) or staff, else `shut`; the men of every
@@ -1334,7 +1186,7 @@ Classic does not change.
   One kit a look and level whatever the state; a hard frost (snow 2 or 3) is the residences' own look (`{type}:ice`): their pools and basins in the well's ice, the jets, rings and overflow gone.
   Their lamps (`lamps`, lit while staffed, `out` included): the curia's lampstands in its porch, the house's and the villa's lanterns either side of the door, the palace's lampstands at the head of its
   steps and on the hall's porch, all facing the street.
-  The 2D flags are left out with their sprites (the models fly their own standards).
+  The models fly their own standards.
   Console: `government [house|villa|palace]` builds a senate house near the city (if it has none) and the residence of that grade, taking down the one standing (and putting it back where it stood if the
   new one finds no room).
   Triangles at the three levels (the model and its columns, at work): curia 46.1k / 6.6k / 1.9k, house 47.6k / 12.2k / 5.5k, villa 71.1k / 15.7k / 6.7k, palace 90.6k / 20.5k / 8.5k.
@@ -1360,7 +1212,7 @@ Classic does not change.
   The oracle (no staff) is always `open`, its spring ice in a hard frost (`oracle:ice`), its ten columns one kit turned each to face out, vapour from its cleft; the mission post `open` staffed or
   `shut`, its olive the farms' olive kit and its gifts the warehouse's loads, instanced with theirs.
   Lamps (`lamps`, lit while staffed; the oracle's always): the altar's fire and the porch's lampstands, the oracle's tripods, the mission post's gate lantern and altar, facing the street.
-  A temple drawn as a model burns its own fire, so the renderer leaves out the sprite's altar flame (`live: 'altar'`).
+  A temple burns its own fire on its altar.
   Console: `temples [n]` builds n small temples of each god (default 1), a grand temple of each, the oracle and (in a city with native villages) the mission post near the city
   (`demoCity.js buildDemoTemples`).
   Triangles at the three levels, at work (the model and every kit of its `more`): small temples 36k to 46k / 8k to 10k / 2.5k to 3.2k, grand temples 57k to 75k / 15k to 17k / 4.5k to 5.4k, the oracle
@@ -1451,7 +1303,7 @@ Classic does not change.
   the sheep deep under a fleece in the mantle's slot, both on small cloven hooves (`cloven`).
   The `more` lists are kept by their look (form, turn, things, state, the oak's look) and shared by every piece that looks so, nothing written a frame; casts by their look and state; the lamps by id,
   forgotten when the pass draws another game (the villages' ids start again in every game).
-  A plot `needsGround` (its soil is the ground's, a farm's field's kind: with the ground's sprites it keeps its sprite).
+  A plot's soil is the ground's, as a farm's field.
   Lamps: a hut's hearth at its door, facing out of it (`HUT_LAMPS`, kept by id when its variant runs: `modelLamps` asks of a building alone); the meeting place's fire, given facing both ways.
   Console: `villages calm|angry|war|trade` sets every village's state (a staffed mission post for trading, built if none).
   Triangles at the three levels (the whole look with its kits): a hut 4.4k / 1.5k to 1.8k / 0.4k to 0.5k (the hut kit alone 1.4k to 5.3k / 0.8k to 1.1k / 0.1k to 0.3k), a meeting place 22.5k to 25.0k /
@@ -1497,7 +1349,7 @@ Classic does not change.
   11.5 / 7.0 to 7.4 ms against 8.0 to 8.7 / 8.0 to 8.3 / 5.3 to 5.7, 30k / 78k / 135k more model triangles.
 * **The Great Sanctuaries, the Pantheon and the Lighthouse in the game** (`models/sacredMonuments.js`; the models `models/fanum.js` (the sanctuary's massif, faces, ramps, stairs, porticoes and the
   temple while it rises), `fanumGods.js` (each god's ground), `fanumPeople.js` (its people, its crew, its site), `pantheum.js`, `pharus.js`, the rubble `sacredRuin.js`; the site's dressing the shared
-  `models/worksite.js`; the look lab's Sacred monuments scene, Shift+G, `src/dev/labSacred.js`, drawn through the game's own `ModelPass`), designed from the record, not the sprites.
+  `models/worksite.js`; the look lab's Sacred monuments scene, Shift+G, `src/dev/labSacred.js`, drawn through the game's own `ModelPass`), designed from the record.
   **The Great Sanctuary** (5 x 5) after Praeneste (polygonal terraces, the two ramps across the lowest face), Terracina (the summit on arched substructures) and Tibur (the temple in a court of
   porticoes; the Tabularium's arches framed by half-columns): a forecourt, three terraces (1.6, 3.4 and 5.4 m) behind an arcade of dark rooms and an arcade with half-columns under an attic cut FANVM
   CERERIS (the god's genitive) in gilt, vaults along the flanks, porticoes down the summit court, and the summit temple built by the temples' own builders from a measures table of its own
@@ -1527,7 +1379,7 @@ Classic does not change.
 * **The homes** (`render3d/models/houses.js`, with `houseKit.js`, `housesTents.js`, `housesSmall.js`, `housesStone.js`, `housesTall.js`, `housesVillas.js`, `housesGrand.js`, `housesPalatia.js`; Shift+K
   in the lab, the Houses scene of `src/dev/labHouses.js`: every level in each of its four looks lived in, the first look of each empty, labelled, and a joined block of four): all twenty housing levels
   from the tent to the Imperial Palatium are 3D models, designed from the record (Vindolanda and Trajan's Column for the tents, Vitruvius's first houses, Pompeii, Herculaneum, Ostia, Cosa), not the
-  sprites; a home whose footprint does not fit its level's model (a villa that has not grown) keeps its sprite (`fits`).
+  sprites; a home whose footprint does not fit its level's model (a villa that has not grown) shows as a vacant lot (`houseKind`); the game splits or grows a home to its level's size, so only an odd old save has one.
   The **Tent** (level 1, `housesTents.js`) is a ridge tent along z of undyed wool or hide (`ridgeTent`: two sloped sheets that sag between their poles, patches laid over them, a gable at the back, a
   flap at the front), crossed poles at both ends carrying a ridge pole, guy ropes to pegs, a ring of fieldstones with a pot on a tripod (`fire`), and a basket, bedroll, sack, log pile or jar; its flap
   is two tied-back halves while `open` and one cloth across the front while `shut` (`clothOpen`, `clothShut`), and coals glow only while `open` (`emberOpen`).
@@ -1638,18 +1490,17 @@ Classic does not change.
   neighbours give), in four bands after the homes that live there: below 8 the lava lacus (tents to cottages), 8 to 19 the limestone one (townhouses, merchants' houses), 20 to 36 the marble basin (the
   domus to the insula), 37 and up the nymphaeum (villas and palaces).
   Kept per building, it changes only once the desirability is 3 past a band's edge, so a quarter wavering at an edge keeps its fountain.
-  Its state from the sim as its sprite shows it: running (`hasWater` and staffed), full and still (water, no hands), dry; in a hard frost (snow level 2 or 3) a running one grows icicles, a dry one's
+  Its state from the sim: running (`hasWater` and staffed), full and still (water, no hands), dry; in a hard frost (snow level 2 or 3) a running one grows icicles, a dry one's
   puddle and the well's water freeze.
   Snow lies on the stone and rain wets it from the weather (the look's `uLookSnow`, `uLookWet`; `uLookMetres` 4 so its noise is as fine as in the lab's metres), the water runs with the game's clock.
   The models' programs are compiled on their own slot in the rig's light (`compileAsync(slot, camera, scene)`: three compiles hidden objects too, so hiding the ground would not keep its shader out).
-  With the ground Off (the sprites' ground) the stains on the stone are hidden under the ground's tile sprites, which draw after the models.
 * **Ready** (`hasModel`): a model draws only once its materials' textures are painted (on this GPU, a quarter size on a software GL) and its programs compiled, in the background (`compileAsync`, under
-  the very light and output it draws with, on a mid-detail kit of every look); until then, and after a lost context until all is painted and compiled again, the building's sprite is drawn.
+  the very light and output it draws with, on a mid-detail kit of every look); until then, and after a lost context until all is painted and compiled again, a building shows as its flat footprint.
   The light changing (the shadow map on or off with the ground's quality) compiles again.
   It never waits silently (`ModelPass.status()`, `watch()`; the console's `models` and the performance readout show it): a compile that throws is said on the console and tried again twice before the
-  models give way to the sprites for good (`failed`); after the compile every model program's link status is checked (one the GPU's compiler refused would leave a hole where the building stands, so the
-  sprites instead); textures that could not be painted fail them too; still not ready after 20 s, the console hears what they wait for; a compile that never reports done is taken as done after 30 s
-  (three finishes it at the first draw: a stall once, not sprites for good).
+  buildings stay flat footprints for good (`failed`, said once in the console); after the compile every model program's link status is checked (one the GPU's compiler refused would leave a hole where the building stands, so the
+  footprints instead); textures that could not be painted fail them too; still not ready after 20 s, the console hears what they wait for; a compile that never reports done is taken as done after 30 s
+  (three finishes it at the first draw: a stall once, not footprints for good).
   The painter likewise fails its queue loudly when its own compile throws (it used to leave every texture waiting), and a height that cannot be read back no longer fails its texture.
   The models got ready in about a second under ANGLE's D3D11, D3D11 WARP, OpenGL, Vulkan and SwiftShader.
   Shutting the WebGL back end down frees every texture and material of the look (`resetLook`): a new renderer paints its own.
@@ -1672,11 +1523,10 @@ Classic does not change.
 
 ## Trees and rocks (`render3d/flora/`)
 
-The WebGL back end draws the map's trees and rocks as 3D models, with the 3D ground on (Ground High or Low; with the ground's sprites the 2D world stays 2D, its tree and rock sprites with it).
-Classic does not change.
+The WebGL back end draws the map's trees and rocks as 3D models.
 
 * **Species** (`species.js`), designed from the vegetation of central and southern Italy and the western provinces as the botanists and the ancient writers (Theophrastus, Pliny's Natural History XII to
-  XVI, Columella, Virgil's Georgics II) describe it, not from the sprites: the **Italian cypress** (a narrow flame, an accent among the others, never a wood of its own), the **stone pine** (a tall bare
+  XVI, Columella, Virgil's Georgics II) describe it: the **Italian cypress** (a narrow flame, an accent among the others, never a wood of its own), the **stone pine** (a tall bare
   red-brown trunk under a flat parasol of needle tufts), the **holm oak** (a dense dark evergreen dome, grey beneath), the **downy oak** (a broad open crown of lobed leaves, russet in autumn, its dead
   leaves kept through the winter), the **sweet chestnut** (long toothed leaves, golden in autumn), the **oriental plane** (flaking pale bark, big hand-shaped leaves), the **white poplar** (a tall oval
   crown, silver beneath; not the columnar Lombardy poplar, a 17th century cultivar), the **white willow** pollarded for withies (Columella IV.30: a squat trunk, a knob, a mop of shoots, golden twigs in
@@ -1714,17 +1564,17 @@ Classic does not change.
   palmate (plane) and deltoid (poplar) leaves, the stone pine's paired needles in a brush, the cypress's flat sprays of scale leaves, the palm's frond, blossom; each a 2 x 2 atlas of sprays (a branched
   twig, its leaves alternating along it, each leaf with its stalk, midrib, side veins and a low dome for the normal map, later leaves over earlier ones), the coverage into the albedo's alpha
   (`alpha: true`: the painter's third mode, `paint/recipe.js`); barks (pine plates, plane mottle, smooth with lenticels; the farms' furrowed `bark`); weathered limestone (`crag`).
-  Painted with the models' at the start (`FloraPass` asks for them when it is made): asked for later they would hold the models back to their sprites while they paint.
+  Painted with the models' at the start (`FloraPass` asks for them when it is made): asked for later they would hold the models back while they paint.
 * **Wind, snow, rain** (`materials.js`): the look's sway in the vertex shader (`LOOK_KIND.WOOD` and `FOLIAGE`: the whole tree slowly by its height, the wind's way in the world whatever the tree's own
   turn, gusts rolling across the map, each spray fluttering faster); snow settles on what faces up (the tops of crowns, branches, rocks) by the weather's cover; rain darkens bark and stone.
   No CPU work a frame.
 * **The engine** (`flora.js`, the game's and the lab's): chunks of 16 x 16 tiles hold their tiles' plants and rocks; at each map revision the tiles whose flora comes or goes (`tileFlora`: forest with no
-  road or building, rock with no building, as the 2D renderer draws their sprites) lay out their chunk again, so a building placed over a wood or a cleared tile shows at once.
+  road or building, rock with no building) lay out their chunk again, so a building placed over a wood or a cleared tile shows at once.
   A **base** is a species in one shape (or a rock kind in one); each has a kit (`kit.js`) for its look this month at the level in view, built the first time it is wanted (a few ms), every part an
   InstancedMesh, a base's parts sharing one buffer of instance matrices: a draw call a part whatever the number of trees.
   Each frame the caller gives the chunks in view, the level, the month, the view's turn; the buffers are filled again only when one of those changed (a still view costs nothing), the trees nearest the
   camera first (the GPU's early depth test then throws away more of what is behind).
-  A new look (a month, a level of detail) is built behind the old one within a budget a frame and swapped in whole once every base has it, as the sprites' looks are.
+  A new look (a month, a level of detail) is built behind the old one within a budget a frame and swapped in whole once every base has it.
 * **Levels of detail** (`floraLod`, by a tile's width on the screen, as the models'): from 300 device px the full trees (every twig, small folded sprays; at a pixel ratio of 2 the zooms 3x to 6x), from
   180 the middle level (limbs and branches, sprays twice the size, a quarter as many, their colour texture only and no shadow taken: 1.5x and 2x), below it the **impostors** (`impostors.js`, 0.5x to
   1x): the game's camera never changes its angle, so a picture of each tree taken from it stands for the model; baked on the GPU from the middle level into an atlas of 192 px cells (its colour before
@@ -1739,9 +1589,9 @@ Classic does not change.
   It draws only once its textures are painted, every base on the map has a kit and its programs are compiled (`compileAsync` on its group and a hidden card of every material of every kit built, shown or
   not, again when the shadows come or go; a new level or look is swapped in only once its programs are made, so the first zoom to 6x never compiles at its draw); until then the renderer draws the
   sprites (`drawsFlora`, `Renderer.render` leaves the tree and rock sprites out while it is true).
-  Depth as the models': a walker behind a crown is hidden by it pixel by pixel, a building's sprite in front is drawn over it.
+  Depth as the models': a walker behind a crown is hidden by it pixel by pixel.
   Picking is by the tile, as before.
-  The console's `flora` reports what is drawn, the level and memory; `flora off` draws the sprites, to compare.
+  The console's `flora` reports what is drawn, the level and memory; `flora off` leaves them out, to measure without them.
 * **Cost, measured** (RTX 5060 Ti, ANGLE D3D11, 1600 x 900 at a pixel ratio of 2, Ground High, the demo city, the camera over the map's biggest wood and panning, ms a frame with a 1 px read back,
   against v0.20.12 with the sprites): Large 0.5x / 1x / 2x / 6x 11.5 / 14.5 / 18.0 / 17.5 against 12.6 / 14.5 / 15.3 / 14.9; Uber 14.1 / 15.0 / 18.9 / 24.5 against 13.9 / 14.9 / 15.3 / 15.1 (2,850 /
   1,230 / 730 / 440 trees and rocks drawn, 20 / 20 / 81 / 81 draw calls).
@@ -1763,7 +1613,7 @@ Every building with people in it draws them so: the temples, the oracle, the mis
 the prefecture, the engineer's post, the barber, the physician, the baths, the hospital, the forts, the barracks, the military academy, the watchtower, the Navalia, the Statio, the Portus, the
 gardeners' yard and the venues (the theatre, the amphitheatre, the Great Arena, the hippodrome).
 No kit merges a mannequin any more; `learning.js person` and `figure.js figureParts` are left for statues, which are carved and stand still.
-Classic does not change, nor does the sim: the people are render-only.
+The sim never sees them: the people are render-only.
 
 * **The rig** (`rig.js`): 25 bones of a man 1.70 m tall at rest (arms hanging a little out, palms to the thighs), metres, facing +z, his left at +x: root (the hips), spine, chest, neck, head; each
   side's clavicle, upper arm, forearm, hand, fingers and a prop bone at the hand's grip; thigh, shin, foot, toe.
@@ -1917,15 +1767,15 @@ Classic does not change, nor does the sim: the people are render-only.
   That machinery lives once in `FigurePass`; each pass keeps only what differs (what a piece is, its material, whether it casts shadows, its first room, what `hide` and `drop` reset).
   `figureMaterial.js` holds the texture, material and depth-material factories the walkers and units share.
 
-While the WebGL back end draws the buildings as models, it draws the walkers (all but the ships) as people of the people system rather than as live sprites.
-Classic, and the WebGL back end before its models are ready, draw the sprites as before; the sim never sees any of it.
+While the WebGL back end draws the buildings, it draws the walkers (all but the ships) as people of the people system.
+Before the models and the walkers' programs are ready they are not drawn; the sim never sees any of it.
 
 * **The hand-off** (`renderer.js walker3d`): for each walker in view the renderer works out what it always did (walkerWorld's place, a bridge's lift, the distance walked with the frame's share, a
   prefect's fire) and asks the back end `canDrawWalker(w, ctx)`.
-  Yes: it hands the walker over (`walker(w, at, ctx)`), pushes no sprite, and its click spot gets `reachX`, `reachY`, the far end of what goes with it (a cart before him, a wagon, a team, a family
-  behind) along its facing (`walkerReach`), which `pickWalker` tests as a segment (the sprite's `ahead` is the same test along x).
-  No: its sprite, that frame.
-  A walker's pieces not built yet keep its sprite, never a gap.
+  Yes: it hands the walker over (`walker(w, at, ctx)`), and its click spot gets `reachX`, `reachY`, the far end of what goes with it (a cart before him, a wagon, a team, a family
+  behind) along its facing (`walkerReach`), which `pickWalker` tests as a segment.
+  No: it is not drawn, that frame.
+  (Its pieces are built within a budget a frame, another level of detail standing in where there is one.)
   The selected walker's ring and the night's lanterns are still painted from its item (`walkers3d`).
 * **Looks** (`look.js`, pure): `walkerLook(w, ctx)` is a list of figures, the walker first: people (an actor spec for `actors.js pack`, plus `wprops` of `props.js`), rigid pieces (`beasts.js`: a mule, a
   horse, an ox, a handcart, a wagon, a chariot, a rope), each placed `self`, `ahead` in the walker's frame, `trail` (that far back along the way he came, a side offset, optionally aimed at another
@@ -1959,15 +1809,15 @@ Classic, and the WebGL back end before its models are ready, draw the sprites as
 ## The units in 3D (`render3d/units/`)
 
 While the WebGL back end draws the buildings as models, it draws the land units (Rome's soldiers, the raiders of every people, Caesar's legionaries, rebel gladiators, a village's men, wolves) as 3D
-figures rather than live sprites; the ships are their own pass's.
-Classic, and the WebGL back end before its models and the units' programs are ready, draw the sprites; the sim never sees any of it (`npm run sim` is byte-identical with it on).
+figures; the ships are their own pass's.
+Before the models and the units' programs are ready they are not drawn; the sim never sees any of it (`npm run sim` is byte-identical with it on).
 
 * **The hand-off** (`renderer.js unit3d`): once a frame `be.unitsFrame(tick + alpha, units, view)` starts the pass (the game's ticks with the frame's share: every clock of the units is the game's, so a
   paused battle is a still picture); for each land unit in view the renderer works out what it always did (its place between ticks, a bridge's lift, the tiles it has walked) and asks
   `canDrawUnit(u, ctx, foe)` (ctx: the people of the raid it came with; foe: the map step to whom it fights, a unit or a wolf's prey).
-  Yes: `unit(u, at)`, no sprite; its item stays with `marks` (`militaryArt.js drawUnitMarks`: the selected fort's ring, the health bar `unitTop` world px over its feet, the night's torch) and its click
+  Yes: `unit(u, at)`; its item stays with `marks` (`marks.js drawUnitMarks`: the selected fort's ring, the health bar `unitTop` world px over its feet, the night's torch) and its click
   spot is the same, so `pickUnit` picks as before.
-  A unit whose pieces are not built keeps its sprite that frame.
+  A unit whose pieces are not built is not drawn that frame.
   On the sim's `unitDied` the renderer tells the back end (`unitDied`), which keeps the fallen.
 * **Looks** (`look.js`, pure): `unitLook(u, ctx)` is a list of figures (a person, a beast, a car), each with its place in the unit's frame or its mount (a rider on figure k's `seat`, an elephant's crew
   on its `deck`), its pieces, colours and clips (`move`, `run`, `stand`, `ready` under threat, `attack`, `flinch`, `fall`; a beast's `stand`, `slow`, `fast`, `attack`, `fall`, a wolf's `rest`).
@@ -2024,7 +1874,6 @@ Classic, and the WebGL back end before its models and the units' programs are re
   Instances are written again only when the set in view changes.
   Pieces are built at the people's level for the zoom (`peopleLodFor`), 6 ms a frame, freed after 900 frames unseen; the programs are compiled in the background (`warm`), and the units draw only once
   they are.
-  `be.unitsOn = false` draws the sprites instead (to compare).
 * **The lab** (`labUnits.js`, the backslash key): every unit type and people in cells of open ground, labelled: a legion marching in step, the line before a Gaulish band, a melee, archers, cavalry,
   Caesar's legion with its standards, each people's warriors at their work, the chariot, the elephant, gladiators, villagers, a wolf pack, wolves resting, trotting and biting, the fallen.
   `__lab.army.units` (every figure), `cells`, `closeUp(i)`, `stats()`; `__lab.setClock(t)` holds them still.
@@ -2043,8 +1892,8 @@ Classic, and the WebGL back end before its models and the units' programs are re
 ## Ships in 3D (`render3d/ships/`)
 
 While the WebGL back end draws the buildings as models, it draws every vessel the sim moves (a walker of kind `ship`: merchant ships and fishing boats; a unit with `naval`: liburnians and raider
-ships) as a model with its crew in place of its live sprite.
-Classic, and the WebGL back end before its models and the crews' programs are ready, draw the sprites as before; the sim never sees any of it.
+ships) as a model with its crew.
+Before the models and the crews' programs are ready they are not drawn; the sim never sees any of it.
 
 * **The designs** (`designs.js`, numbers only; `hulls.js`, the geometry): seven, from the record.
   The *corbita* (the Torlonia relief, the tomb of Naevoleia Tyche, the Madrague de Giens wreck: a round deep hull, the sternpost curling into a swan's neck over the master's cabin, a square mainsail and
@@ -2095,7 +1944,7 @@ Classic, and the WebGL back end before its models and the crews' programs are re
   Crews are drawn a level coarser than the town's people at the same zoom (`CREW_LOD_STEP`), without boots, half way out without beards, tablets, sacks or mallets (`MID_SKIPS`), far out without helmets,
   spears or bows either and every head of hair cropped (`FAR_SKIPS`), cast no shadows, and draw after the hulls (a rower's legs inside his hull fail the depth test before they are shaded).
 * **The hand-off** (`webglBackend.js items`): each walker or unit item the renderer queued that is a vessel is taken by the pass (`take`) instead of being painted as live art; only the marks are
-  painted: the selected ship's ring round its hull, a damaged warship's health bar (`render/shipArt.js health`).
+  painted: the selected ship's ring round its hull, a damaged warship's health bar (`render/marks.js shipHealth`).
   The pass sets the item's click spot to run from the stern to the bow (`reachX`, `reachY`: `pickWalker` and now `pickShip` test the nearest point of that line), and leaves the stern lantern's place on
   the item (`it.lamp`) for the night's light map (`renderer.js collectLights`), every 3D ship with its lantern lit.
 * **Lost ships** (`pass.js end`): a ship in view one frame and gone from the sim the next, a unit with no hull left (`hp <= 0`) or a fishing boat (fired, or lost with its wharf), goes down where it was:
@@ -2106,7 +1955,7 @@ Classic, and the WebGL back end before its models and the crews' programs are re
   by the game's motion; `__lab.ships.closeUp(i)`, `where(i)`, `stats()`, `setClock(t)` for motion stills.
 * **Cost, measured** (a busy harbour and a sea fight on a coast: demo 2 with `harbor`, `fishing`, `navy` and `searaid 24`, the raiders met by three liburnians with a merchant ship by, 8 or 9 vessels and
   some 120 crewmen in view at 1x, 7 at 2x, 4 to 6 at 6x; RTX 5060 Ti, ANGLE D3D11, 1600 x 900 at a pixel ratio of 2, render scale 100%, 3D ground High, the game paused, the app's loop stopped and 150
-  frames drawn with a 1 px read back, medians of three runs, the ships in 3D against their sprites (`shipsOn` false) on the same frames): zoom 1 / 2 / 6: 17.9 / 20.1 / 19.2 ms against 17.9 / 19.9 / 19.1
+  frames drawn with a 1 px read back, medians of three runs, the ships in 3D against their sprites on the same frames): zoom 1 / 2 / 6: 17.9 / 20.1 / 19.2 ms against 17.9 / 19.9 / 19.1
   with the sprites; run to run the medians move 0.2 to 0.3 ms either way, so the two are level within that.
   The hulls, sails and wakes alone (crews off) drew at 17.7 / 19.9 / 19.0, as fast as the sprites or faster (a live sprite at 6x is a big canvas painted and sent each frame); the GPU's own time is the
   same or lower with the ships.
@@ -2118,9 +1967,7 @@ Classic, and the WebGL back end before its models and the crews' programs are re
 
 ## The 3D ground (`render3d/ground/`)
 
-The WebGL renderer draws the map's ground as lit 3D ground instead of its sprites: everything over it (buildings, trees, rocks, walls, bridges, walkers, units, effects) draws as before, on top, in the
-same order; the well and the fountain are 3D models in the same light (see "The look lab's models in the game").
-Classic does not change.
+The map's ground is lit 3D ground: everything stands on it, or is painted over it.
 
 **Every ground the game can show**, read from the code (the map's layers, what the 2D renderer derives, what the sim does to the ground), and how the 3D ground draws it:
 
@@ -2141,14 +1988,14 @@ Classic does not change.
 | Plaza | `Road.PLAZA` | travertine flagstones to its edges |
 | Bridge | `Road.BRIDGE` (the deck is a sprite) | the water under it |
 | Roadblock, map gates | on a road | the road (they are sprites) |
-| Building yards | any building's footprint (the sprite covers most; the margins and gaps show) | site YARD: trodden earth, linked across buildings |
+| Building yards | any building's footprint (the model covers most; the margins and gaps show) | site YARD: trodden earth, linked across buildings |
 | Construction | buildings appear whole (a rise in the art); clearing trees makes grass | the yard, the new terrain |
 | Gardens, statues | `kind: 'decor'` | the grass they stand in |
 | Wall, aqueduct | `map.wall`, `map.aqueduct` off roads | site FOOTING: grass worn through along them |
 | Farm: wheat, vegetables, flax | `farm_wheat`, `farm_veg`, `farm_flax`, by `progress` | site GRAIN, VEG, FLAX: ploughed, sprouting, growing, ripening, ripe; resting in winter (`farmDormant`), weeds when idle; the farmhouse strip a yard |
-| Farm: orchard, olives, vines | `farm_fruit`, `farm_olive`, `farm_vine` (trees and vines are sprites) | site ORCHARD, OLIVE, VINES: grass hoed round each tree and along each row |
+| Farm: orchard, olives, vines | `farm_fruit`, `farm_olive`, `farm_vine` (trees and vines are the farm's model) | site ORCHARD, OLIVE, VINES: grass hoed round each tree and along each row |
 | Pig farm, horse ranch | `farm_pig`, `horse_ranch` (its own art covers most) | site PEN (mud and straw in the fence), PADDOCK (grazed and trodden) |
-| Native village | `native_hut`, `native_crops`, ... | yards; the crops' plot ploughed soil (its ridges are the sprite's) |
+| Native village | `native_hut`, `native_crops`, ... | yards; the crops' plot ploughed soil (its ridges are the model's) |
 | Rubble | a collapse, a raid, a quake, a broken wall (`map.rubble`) | rubble: stone, brick, tile, mortar; lumps break through snow |
 | Burned ruin | rubble whose ruin's cause is a fire (`sim/ruins.js`) | ash and charred beams, the grass round it scorched |
 | Burning | `game.fires` | the ash's embers glowing, snow melted round it |
@@ -2178,8 +2025,7 @@ Not on the map, so not drawn: marsh, wolves' dens (`sim/wildlife.js` keeps a den
   `gameSiteHooks(game)` reads it from the game, never writing it: a farm's field by its crop and progress (its farmhouse's strip, the art's u 0..1 turned with the farm, is a yard), a horse ranch a
   paddock, a pig farm a pen, a native village's plots ploughed soil, any other building a yard (a garden or statue keeps its grass; a pier's rows over the water, the water), a wall, or an aqueduct where
   no road runs under it, a footing; it is worked out whole at each map revision (a building comes or goes) and the farms read again in between.
-  With the 3D ground drawn, a farm's sprite draws only what stands up (`buildingArt.js FARM_BARE`: the farmhouse, its haystack, trees, vines, the pen's fence and pigs) and the ground draws its field;
-  the Classic renderer is unchanged.
+  A farm's model is only what stands up (the farmhouse, its haystack, trees, vines, the pen's fence and pigs) and the ground draws its field.
 * **The apron** (`apron.js`, `ground.js` `apron`, `flora.js` `apronChunk`; the game only, the lab has none): the land goes on past the playable rim, 8 tiles wide (16 on Uber), so the map's edge is no
   cliff beside the last farm.
   One extra mesh (four quads, one draw call) on the ground's own material; the shader reads the type map clamped to the rim, so grass, water (at the rim's depth), sand and rock repeat outward, without
@@ -2223,7 +2069,7 @@ Not on the map, so not drawn: marsh, wolves' dens (`sim/wildlife.js` keeps a den
   Sites from the pixel's own tile, unbent: a clean straight edge where the site ends (a yard's softened by the grass's tufts leaning over it, a footing's worn and wandering), a field's headland raised a
   little; a field is ploughed soil with its crop over it as much as has grown (the rows' middles first, by the crop's height), young shoots yellow-green, wheat ripening to gold ears first, flax blue in
   flower then golden brown, stubble while it rests in winter, weeds coming in from the edges when it is idle; an orchard's and an olive grove's grass is hoed round each tree, a vineyard's along each
-  row, where the sprite stands them; a pen is mud and straw inside its fence; a paddock and a footing are grass worn through in patches.
+  row, where the farm's model stands them; a pen is mud and straw inside its fence; a paddock and a footing are grass worn through in patches.
   Burned rubble is ash and charred beams with the grass round it scorched in a wandering edge, its embers glowing (breathing, in the emissive) while the tile still burns.
   Roads from the pixel's own tile: a distance field of a centre square and an arm to each linked side (corners rounded, junctions filleted), so roads bend and meet as the 2D art's do, 76% of a tile
   wide, with a worn verge.
@@ -2248,11 +2094,11 @@ Not on the map, so not drawn: marsh, wolves' dens (`sim/wildlife.js` keeps a den
   The ground's shader is most of the GPU's work: on an RTX 5060 Ti at 2728 x 1800 (a pixel ratio of 2) while panning, 14 to 16 ms of a frame's 16 to 17 ms of GL work; at half the pixels each way the
   frame's GL work is 6 to 7 ms.
   The quads drawn after are not tone mapped: their raw shader writes the art's bytes whatever the renderer's output settings.
-  **The night and an overcast sky stay 2D**: the renderer's light map multiplies the whole picture after the scene, ground and sprites alike, with its warm pools of lamplight; done in 3D as well it
-  would darken the ground twice under sprites darkened once.
+  **The night and an overcast sky stay 2D**: the renderer's light map multiplies the whole picture after the scene, ground and models alike, with its warm pools of lamplight; done in 3D as well it
+  would darken the ground twice under quads darkened once.
   So the 3D ground keeps its daylight key at every hour and in every weather: as the sun sinks (its height follows the time of day, so morning and evening light rakes across the ground's relief) or
   clouds come, a hemisphere light makes up exactly the light the sun no longer gives, and only the light's direction and softness change.
-  **Depth**: the ground writes none, as its sprites wrote none: the sprite quads stand like cutouts on the ground line of their depth and some paint in front of it (a walker's feet, an overlay's flat
+  **Depth**: the ground writes none, so: the painted quads stand like cutouts on the ground line of their depth and some paint in front of it (a walker's feet, an overlay's flat
   footprints, which a ground writing depth hid in a first try), so the models clip themselves at the ground plane instead (`uLookClipY`): a building rising out of the ground still shows nothing under
   it.
   **Shadows**: the 2D building shadow shapes are drawn over the ground as before (`fill`); a building with a model casts its real shadow from the sun's shadow map (drawn with the models' opaque parts
@@ -2261,7 +2107,7 @@ Not on the map, so not drawn: marsh, wolves' dens (`sim/wildlife.js` keeps a den
 * **Quality** (*Settings > Ground*, `?ground=`, console `ground`): High (two samples a kind, puddles, glitter, model shadows, moving water) or Low (one sample a kind, still water, no shadow map).
   Low keeps its picture: its texture is drawn again only when the camera, the map or the light changed, and each frame copies it, so a still view costs a copy (good for a phone's battery too); it is
   drawn at most at 75% of the canvas's pixels each way (`LOW_SCALE`: panning redraws it every frame), and Low takes the models' simpler level of detail a zoom step sooner.
-  Off is the flat sprites.
+  Plain (`plainGround.js`) is the same map read from the same textures in flat colours: a small shader that compiles in a frame, for a computer with no graphics chip.
   Auto: Off on a software GL (no GPU), Low on a GPU in the processor (an Intel UHD laptop ran High at 100% of its GPU and sluggish) and on touch screens, High elsewhere; and an Auto ground at High goes
   to Low once when frames stay slow on the GPU at the render scale's lowest step.
 * **Start-up**: the layers' programs and the ground's shader compile in the background side by side as soon as the back end starts (`compileAsync`, KHR_parallel_shader_compile); the shader, compiled at
@@ -2269,7 +2115,7 @@ Not on the map, so not drawn: marsh, wolves' dens (`sim/wildlife.js` keeps a den
   quads' state gave another program and a 1.4 s freeze at the first draw).
   The layers are painted in one go when their programs are ready (about 12 ms of the page's time), at the first moment the game's own start leaves the page free (about 1.1 s after the pass starts on a
   desktop); the shader is ready at about 1.6 to 1.7 s (1.1 to 1.2 before the site map and hex tiling; the 3D ground first draws at 2.6 to 2.75 s from navigation instead of 2.1 to 2.2).
-  The ground's sprites draw until both are (`stats.ground`: `loading`, then the quality; `stats.groundTexReady`).
+  The plain ground draws until both are, and for good if either fails (`stats.ground`: `loading`, then the quality; `stats.groundTexReady`).
   Measured, no long task at the first draw.
 * **Cost, measured** (1600 x 900 at a pixel ratio of 1, the demo city in the middle of the map, a frame timed with the picture read back): on a GPU (RTX 5060 Ti, ANGLE on D3D11), the widest zoom: Large
   12.2 ms at High, 13.0 at Low, 16.7 with the ground's sprites (351 draw calls against 193); Uber 10.9 / 10.4 / 15.2; the closest zoom about 10 ms in all.
@@ -2278,7 +2124,7 @@ Not on the map, so not drawn: marsh, wolves' dens (`sim/wildlife.js` keeps a den
   (the 2D canvas's copy is most of it): no change past the noise.
   The 3D ground is cheaper than its sprites: one quad per chunk instead of a sprite per tile.
   Under SwiftShader (software GL, as in CI) the ground's shader is most of a frame: Large at the widest zoom 490 ms at Low drawn every frame (75 with a plain material); Low's kept picture brings a still
-  view to 58 ms (the sprites: 120), Uber 49 (99), but moving the camera redraws at about 450 ms, hence Auto's Off there.
+  view to 58 ms (the sprites: 120), Uber 49 (99), but moving the camera redraws at about 450 ms, hence Auto's Plain there.
   Memory: about 21 MB of textures on the GPU and none in the page, the type and site maps 4 bytes a tile each.
 
 ## Composition, render scale and the performance readout
@@ -2287,7 +2133,7 @@ Not on the map, so not drawn: marsh, wolves' dens (`sim/wildlife.js` keeps a den
   `Renderer.over`), and #view on top. #view keeps the input exactly as before (events, cursor, `elementFromPoint` in `input.js`): it is made see-through (`opacity: 0`, which still takes clicks) and
   nothing is drawn on it, and the two under it have `pointer-events: none` (`.view-layer`).
   The renderer's `ctx` is the overlay's while WebGL draws and #view's otherwise, so the 2D passes after the scene need no change.
-  While WebGL cannot draw (a lost context) Classic draws on #view, shown again, and the layers are hidden; `setBackend` removes the WebGL canvas when the player goes back to Classic.
+  While WebGL cannot draw (a lost context) #view is shown again with a line saying so, and the layers are hidden.
   The overlay is cleared only when something was drawn on it, and hidden (left out of the page's compositing) on frames where nothing will be: the weather, no-road signs, the tool, the hovered tile, a
   selection, a fort being deployed, a dragged flag (`clearOverlay`).
 * **What moved into WebGL** (`webglBackend.js post()`, `render3d/postPass.js`): everything between the scene and the weather, so the night darkens it as it always did and nothing of the scene is copied:
@@ -2312,9 +2158,9 @@ Not on the map, so not drawn: marsh, wolves' dens (`sim/wildlife.js` keeps a den
   Multisampling is asked for only on a graphics card (decided by a throwaway context before the real one): it smooths the models' edges, and on SwiftShader it was 2.3 times the frame at a pixel ratio of
   2 (321 against 149 ms at the widest zoom).
 * **The performance readout** (F3, *Settings > Show the performance readout*, console `perf`; `render/perf.js`): frames a second, the mean interval between frames and the slowest in the last second, the
-  page's milliseconds by stage (sim, collect, draw, copy while there was one, overlay, ui; Classic draws as it collects, so its drawing is in `collect`), the GPU's own time for the WebGL frame from a
+  page's milliseconds by stage (sim, collect, draw, copy while there was one, overlay, ui), the GPU's own time for the WebGL frame from a
   timer query (`render3d/gpuTimer.js`, EXT_disjoint_timer_query_webgl2, a frame or two late; `n/a` where the browser has none), draw calls, the view's size and pixel ratio, the 3D scene's size and
-  scale, the ground's quality, the models' state (`ModelPass.status()`), and the GPU the browser draws with (WEBGL_debug_renderer_info; with Classic, asked of a throwaway context).
+  scale, the ground's quality, the models' state (`ModelPass.status()`), and the GPU the browser draws with (WEBGL_debug_renderer_info).
   When that GPU is a chip in the processor (`isIntegratedGpu`: Intel's UHD, Iris and HD Graphics, AMD's Radeon "Graphics" with no RX model, Adreno, Mali) it adds how to give the browser the graphics
   card on a laptop with both (Windows Settings > System > Display > Graphics).
   Every WebGL context asks for `powerPreference: 'high-performance'`, but on Windows the browser's own setting decides which GPU it uses.
@@ -2362,7 +2208,7 @@ The CPU keeps only the models' own noise (`texgen.js`: where grass grows, how a 
   `painter.start()` begins compiling before the caller's task ends (the lab builds its models meanwhile).
 * **The targets**: `surfaceTextures(name)` (`materials.js`) returns a surface's three 2D targets at once, at their final size (`surfaceTargets`), repeating every `metres`; `groundTextures(renderer)`
   (`ground/groundTextures.js`) the ground's three 20-layer array targets (`arrayTargets`), about 21 MB on the GPU with mipmaps and nothing in the page.
-  Their pixels are undefined until painted: the lab's first frame waits for `surfacesReady()` and the ground's `ready`, the game draws the ground's sprites until then.
+  Their pixels are undefined until painted: the lab's first frame waits for `surfacesReady()` and the ground's `ready`, the game draws the plain ground until then.
 * **Read back**: the street's paving is a mesh displaced by the basalt's low-passed height (its blur's y), read back once with three's `readRenderTargetPixelsAsync` (a pixel buffer and a fence: the page
   does not wait for the GPU); the paving lies level until it comes, a frame or two later.
   `painter.readPixels(target, layer)` reads a target's bytes at once, for checks only (`__lab.textureReport()`, `src/dev/texReport.js`).
@@ -2420,20 +2266,15 @@ Under SwiftShader (the smoke test's `ground low`), painting the 14 layers takes 
 
 ## Adding things
 
-* **Turning a new building**: it turns by itself if its art keeps to `draw.js` (boxes, roofs, polygons through `P()`, windows, doors): check it at every turn in
-  `tests/e2e/artsheet.html?turns=<its key>`.
-  Things painted on one face (a sign, a frieze, an inscription) go in `decal(nu, nv, fn)` with the face's outward side as written, art drawn in raw pixels about its middle only suits a building in
-  `SAME_EVERY_WAY`, and a building whose facing the world decides gets a `turnRule()` reason (`sim/construction.js`).
-  `tests/turn.test.mjs` draws it at every turn.
 * **A new building**: add an entry to `data/buildings.js` (pick an existing `kind` if possible; `name` is the Latin name every message and panel uses, `en` the English one shown with it in the build
-  menu, its tooltip and the panel title through `fullName`, and `PLURALS` its Latin plural for counted messages), add an art function in `render/buildingArt.js` (`ART` map, and a height in `HEIGHT`; the
-  fishing buildings' art is in `render/waterArt.js`, the hippodrome's and chariot maker's in `render/hippodromeArt.js`), unlock it in `data/scenarios.js` (missions 5 and 6 list every building but the
+  menu, its tooltip and the panel title through `fullName`, and `PLURALS` its Latin plural for counted messages), give it a 3D model (`render3d/models.js MODELS`; see *A 3D model* in docs/DEVELOPMENT.md: without one
+  `tests/allDrawn.test.mjs` fails, and its build menu icon is a picture of that model), unlock it in `data/scenarios.js` (missions 5 and 6 list every building but the
   hippodrome's: a new building joins them unless it is held back).
   If it needs new behavior, add a case in `Game.updateBuilding()` and a module in `sim/`.
-  Draw windows and doors with `windows()` / `door()` and they light up at night by themselves; torches go in `TORCHES` (`render/lighting.js`), flags in `FLAG_SPECS` (drawn with `flagPoles()`).
-  Check the result in `tests/e2e/artsheet.html` and `tests/e2e/render.html` (`time=0.8` for night, `ladder=1` for a home of every level beside the city).
+  Its lamps at night are its model's `lamps(b)`.
+  Check it in the look lab, then in the game at all four view turns.
 * **A new walker**: `data/walkers.js` + an effect case in `sim/services.js` (roamers) or a state in `sim/walkers.js` `onPathEnd()` (criminals: `sim/crime.js`, their waits end in `criminalAfterWait()`),
-  words in `ui/walkerTalk.js`, a look in `render/walkerArt.js`.
+  words in `ui/walkerTalk.js`, a look in `render3d/walkers/look.js`.
 * **A new house need**: add the field to `HOUSE_TIERS` (and its default in `L()`), measure it in `evaluateHouse()`, check it in `checkNeeds()`, explain it in `describeNeed()` (`ui/infoPanel.js`) and
   `tierNeeds()` (`ui/advisors.js`).
 * **A new trade partner**: `TRADE_PARTNERS` in `data/scenarios.js` (`route: 'land' | 'sea'`, `pos: at(lon, lat)` where the city really is, `color` for its sails, caravans and dot), and a road or lane
@@ -2443,11 +2284,11 @@ Under SwiftShader (the smoke test's `ground low`), painting the 14 layers takes 
   Only give sea partners to scenarios whose maps have navigable water.
   A partner's yearly purchases for one mission go in the scenario's `demand` and `demandChanges` (on `DEMAND_TIERS`, `sim/tradeDemand.js`), never in its table, so other missions keep theirs; a small
   island city needs its island in `ISLANDS_LL` (Delos is drawn a little bigger than life).
-* **A new soldier type**: `data/units.js`, a fort in `data/buildings.js` (`kind: 'fort'`, `unit`), a `RECRUIT_COST` in `data/goods.js`, art in `render/militaryArt.js`.
-  A new enemy kind: `data/units.js` (side `enemy`, its `siege`), a look of its own in `render/militaryArt.js` (`tests/peoples.test.mjs` checks every land unit draws, each kind differently), and a place
+* **A new soldier type**: `data/units.js`, a fort in `data/buildings.js` (`kind: 'fort'`, `unit`), a `RECRUIT_COST` in `data/goods.js`, a look in `render3d/units/look.js`.
+  A new enemy kind: `data/units.js` (side `enemy`, its `siege`), a look of its own in `render3d/units/look.js`, and a place
   in a people's `mix`.
   A new people: `PEOPLES` in `data/peoples.js` (shares adding to 100, a `target`, `breaks`), and the missions or sites it raids (`PEOPLE_BY_MISSION`, `PEOPLE_BY_SITE`).
-  A new ship: `naval: true` in `data/units.js`, its behavior in `sim/navy.js`, its art in `render/shipArt.js`.
+  A new ship: `naval: true` in `data/units.js`, its behavior in `sim/navy.js`, its design in `render3d/ships/designs.js`.
 * **Balance**: `config.js` first (difficulty levers: `data/difficulty.js`).
   Then `npm run sim -- --years 5` (add `--difficulty insane`, `--raids occasional --garrison`, `--size 256`) to see the effect without playing.
 * **A new map size**: add it to `MAP_SIZES` and `MAP_SIZE_NOTES` (`world/mapgen.js`) and to the `map=` flag list in `core/debug.js`.
@@ -2457,10 +2298,10 @@ Under SwiftShader (the smoke test's `ground low`), painting the 14 layers takes 
 
 * `npm test`: about 1,400 node:test tests (the count is in the roadmap's latest release entry): `tests/texpaint.test.mjs` (every texture recipe packs into the noise table; the painter: four recipes a
   program, a texture's passes in order never reading what they draw into, an array's mipmaps made once, a restored context painted again, the ground's arrays not ready until it is; the materials' one
-  program key), `tests/render3d.test.mjs` (the WebGL renderer's camera lands every point on the 2D camera's pixel at every zoom, turn and pixel ratio; one depth for sprites and models, a walker in front
+  program key), `tests/render3d.test.mjs` (the WebGL renderer's camera lands every point on the 2D camera's pixel at every zoom, turn and pixel ratio; one depth for painted quads and models, a walker in front
   of a tall model in front of it at every height; every model (the well, the fountain's four looks, frozen too) inside its tile at every turn and level of detail, turning as art turns and rising out of
   the ground; a kit keeping every triangle, a part a material; a fountain's state showing its stream, puddle and icicles; the fountain's look from its neighbourhood and its margin against flicker; the
-  level of detail by a tile's size on the screen; whole-pixel sprites and seamless stretched strips; live-art boxes holding the measured art; the sprite cache telling `onDrop`; the `renderer=` flag),
+  level of detail by a tile's size on the screen; whole-pixel sprites and seamless stretched strips; live-art boxes holding the measured art; the sprite cache telling `onDrop`; the `ground=` flag),
   `tests/imports.test.mjs` (the module graph: no import cycle under `src`, re-exports counted as edges, and no sim module importing a re-exported name through `military.js`, `navy.js`, `battle.js`,
   `trade.js`, `market.js` or `legion.js`), `tests/games.test.mjs` (the Great Arena's city-wide 5, its performers' 52-tile round, Ludi and Circenses held, refused and cooling down, the lift fading,
   saves), `tests/marble.test.mjs` (marble taken at placement or refused with nothing taken, given back by undo, the hippodrome charged once, the top homes needing it and falling back without it, every

@@ -14,7 +14,7 @@
  *           3D ground drawn (with the ground's sprites the 2D world stays
  *           2D), once its textures are painted, every species and rock on
  *           the map has a kit and their programs are compiled. Until then
- *           the renderer draws the sprites, so the game never waits.
+ *           none are drawn, so the game never waits.
  *   present update(): the chunks in view (the 2D camera's rectangle in
  *           world px, each chunk's box raised by the tallest tree), the
  *           level of detail by the size of a tile on the screen (flora.js
@@ -41,7 +41,7 @@ import { apronTrees } from '../ground/apron.js';
 
 /** Milliseconds a frame may spend building kits once the flora draws (a look or a level of detail being prepared). */
 const BUILD_MS = 6;
-/** Before it draws, more: nothing waits on it but the sprites standing in. */
+/** Before it draws, more: nothing is on the screen to stutter. */
 const FIRST_BUILD_MS = 12;
 /** World px a chunk's box is raised by (the tallest crown) and widened by (a crown's reach). */
 const RISE_PX = 150;

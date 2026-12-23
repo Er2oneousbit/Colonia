@@ -2,7 +2,7 @@
  * models/turris.js
  * ----------------------------------------------------------------------------
  * The watchtower (Turris, 2 x 2 tiles) of the 3D look, from the towers Rome
- * set along its frontiers and town walls rather than from the 2D sprite:
+ * set along its frontiers and town walls:
  *
  *   - Hadrian's Wall's turrets: stone towers about 6 m square, two
  *     storeys, a door at the foot; the towers of the German and Danube

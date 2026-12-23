@@ -2,8 +2,7 @@
  * models/regia.js
  * ----------------------------------------------------------------------------
  * The governor's palace of the 3D look (the Regia, 5 x 5, 20 m), the city's
- * most splendid building, from the palaces of the record rather than the 2D
- * sprite:
+ * most splendid building, from the palaces of the record:
  *
  *   - The palaces Rome's governors took over or built: Herod's palace on
  *     the promontory at Caesarea, the praetorium of Judaea's prefects

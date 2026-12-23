@@ -2,8 +2,7 @@
  * models/factio.js
  * ----------------------------------------------------------------------------
  * The chariot stable (Factio) of the 3D look, on a 3 x 3 footprint (12 m):
- * the stables of one of the colours of the circus, from the record rather
- * than from the 2D sprite:
+ * the stables of one of the colours of the circus, from the record:
  *
  *   - The racing at Rome was run by the four factions, the Reds (russata),
  *     the Whites (albata), the Blues (veneta) and the Greens (prasina), each

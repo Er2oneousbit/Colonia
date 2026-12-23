@@ -105,7 +105,7 @@ button, input, select { font: inherit; color: inherit; }
   touch-action: none;
 }
 
-/* The WebGL renderer's canvas and the transparent 2D canvas over it, under #view
+/* The city's WebGL canvas and the transparent 2D canvas over it, under #view
    (render/renderer.js mountLayers): never in the way of input. */
 .view-layer {
   position: absolute;

@@ -16,7 +16,7 @@
  *                (protesters, thieves, rioters)
  *   effect:    what a roamer does to buildings within SERVICE_RADIUS
  *   group:     roamers: which roadblock permission lets them pass (ROADBLOCK_GROUPS)
- *   tunic/skin/item: drawing hints for render/walkerArt.js
+ *   tunic/skin/item: drawing hints for render3d/walkers/look.js
  *   roam:      tiles walked before turning home (roamers only)
  *   speed:     x WALKER_SPEED (default 1)
  * ----------------------------------------------------------------------------

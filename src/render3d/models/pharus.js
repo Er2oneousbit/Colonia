@@ -2,7 +2,7 @@
  * models/pharus.js
  * ----------------------------------------------------------------------------
  * The Lighthouse (pharus) of the 3D look on its 3 x 3 waterside footprint
- * (12 m), from the record rather than the 2D sprite:
+ * (12 m), from the record:
  *
  *   - The Pharos of Alexandria as its coins and the mosaics draw it, and
  *     the lighthouse Claudius built at Ostia's harbour as the Torlonia

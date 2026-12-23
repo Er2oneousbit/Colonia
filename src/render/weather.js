@@ -11,7 +11,7 @@
  * instead of changing all at once:
  *   winter  grey-green grass, many trees bare, hardly any flowers
  *   spring  fresh green, meadows full of flowers, blossoming trees
- *   summer  the classic look
+ *   summer  deep green going to straw
  *   autumn  olive-gold grass, orange and red leaves
  * Cypresses stay dark green all year. The renderer puts the palette's `key`
  * into ground/tree sprite keys and drops last month's sprites.

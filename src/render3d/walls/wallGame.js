@@ -1,7 +1,7 @@
 /**
  * walls/wallGame.js
  * ----------------------------------------------------------------------------
- * The town walls in the game's WebGL renderer: how render/renderer.js hands
+ * The town walls in the game: how render/renderer.js hands
  * a wall tile, a gate or a dragged wall's ghost to the model pass
  * (modelPass.js), which instances them as it does buildings, one draw call
  * a part of each piece in view (walls/wallLayout.js picks the piece,
@@ -11,7 +11,7 @@
  *                    b a stand-in building of type 'wall' (models.js
  *                    MODELS.wall) carrying its piece's key, its gate's
  *                    state and the stubs into a watchtower beside it
- *   wallCoverSpec    the sprite kept (not drawn) for clicks, as tall as the
+ *   wallCoverSpec    the cover kept (not drawn) for clicks, as tall as the
  *                    model: a figure behind the wall is hidden where the
  *                    model hides him (render/renderer.js coverDepthAt)
  *   wallGhosts       a dragged wall's ghost pieces, see-through
@@ -40,7 +40,7 @@ import { box } from '../../render/draw.js';
 
 /** Metres in a game tile (models.js TILE_M: not imported, models.js imports this module's neighbours). */
 const TILE_M = 4;
-/** Art px a metre up (the 2D art's z). */
+/** Art px a metre up (render/draw.js z). */
 const PX_M = 1 / (ART_PX * TILE_M);
 /** Seconds a new wall takes to rise, and art px it starts sunk (as a building's sprite: renderer.js). */
 const RISE_S = 0.5;
@@ -55,8 +55,7 @@ const TRACK = new WeakMap();
  * Note the map's walls (once a revision): new tiles rise from `time` (the
  * renderer's seconds). The renderer calls it every frame, with either back
  * end and whether a wall is in view or not, so the copy is never stale: the
- * first wall of a game rises, and walls built under Classic are not new
- * when the WebGL renderer comes back.
+ * first wall of a game rises.
  */
 export function noteWalls(map, time) {
   let t = TRACK.get(map);
@@ -180,7 +179,7 @@ export function wallGhosts(r, plan) {
 }
 
 /**
- * The sprite a wall piece keeps for clicks (never drawn): boxes as tall as
+ * The cover a wall piece keeps for clicks (never drawn): boxes as tall as
  * the model's, so a figure the model hides is hidden to a click too. Keyed
  * by the piece's shape and turn in the view, its tower and whether a gate.
  */

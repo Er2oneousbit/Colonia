@@ -513,7 +513,7 @@ void groundSurface() {
       bool resting = ( sb & 16 ) != 0;
       bool idle = ( sb & 32 ) != 0;
       float SZ = float( ( sb >> 6 ) + 1 );
-      // Where the pixel lies in the building's art (render/buildingArt.js draws at turn 0).
+      // Where the pixel lies in the building's art (its plan at turn 0).
       vec2 art = gArt( vec2( float( sa & 7 ), float( ( sa >> 3 ) & 7 ) ) + q, SZ, turn );
       float inset = site == ${SITE.YARD} ? 0.012 : site == ${SITE.FOOTING} ? 0.08 : 0.03;
       vec2 lo = vec2( ( sl & 8 ) != 0 ? -1.0 : inset, ( sl & 1 ) != 0 ? -1.0 : inset );
@@ -600,8 +600,8 @@ void groundSurface() {
           fr = mix( fr, C.orm.g, cov );
           fao = mix( fao, C.orm.r, cov );
         } else if ( site == ${SITE.ORCHARD} || site == ${SITE.OLIVE} || site == ${SITE.VINES} ) {
-          // Trees and vines stand in grass (the sprite draws them); the earth is worked round each tree
-          // and along each row of vines, where the sprite stands them.
+          // Trees and vines stand in grass (the farm's model); the earth is worked round each tree
+          // and along each row of vines, where the model stands them.
           float worked = 0.0;
           if ( site == ${SITE.VINES} ) {
             float rv = ( art.y - 0.3 ) / 0.48;
@@ -730,7 +730,7 @@ void groundSurface() {
     nrm = mix( nrm, rn, cover );
     ao = mix( ao, rao, cover );
     plants *= 1.0 - cover;
-    // Roads and plazas are kept clear (as the 2D art keeps them): snow only in patches, trodden grey.
+    // Roads and plazas are kept clear: snow only in patches, trodden grey.
     snowHold = mix( snowHold, surf == 3 ? 0.22 : 0.16, cover );
     puddle = mix( puddle, surf == 1 ? 0.8 : 0.35, cover );
     soak = mix( soak, surf == 1 ? 0.7 : 0.35, cover );

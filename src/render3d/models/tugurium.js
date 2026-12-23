@@ -2,7 +2,7 @@
  * models/tugurium.js
  * ----------------------------------------------------------------------------
  * The native hut of the 3D look (Tugurium, 1 x 1: a tile of 4 m), from the
- * record rather than the 2D sprite. Two peoples, three forms each, so a
+ * record. Two peoples, three forms each, so a
  * village of eight huts is not a pattern:
  *
  * The Ligurians (the missions' villages: Mutina's hills, Luna's), hill

@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * What the fleet's three buildings share (the Navalia, the Statio and the
  * Portus: navalia.js, statio.js, portus.js), from Roman harbour works and
- * ships as they are known, not from the 2D sprites:
+ * ships as they are known:
  *
  *   - timber piles driven into the bed, wet and weedy at the waterline, a
  *     ring of foam where the water laps them (pile, pileFoam)

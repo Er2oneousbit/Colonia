@@ -2,8 +2,7 @@
  * models/curia.js
  * ----------------------------------------------------------------------------
  * The senate house of the 3D look: a colony's curia on a 4 x 4 footprint
- * (16 m), as the game's 300 BC knew it, from the record rather than the 2D
- * sprite:
+ * (16 m), as the game's 300 BC knew it, from the record:
  *
  *   - The Curia Hostilia of the Forum Romanum as the Republic had it before
  *     Sulla rebuilt it (about 80 BC): a plain rectangular hall on a low

@@ -2,7 +2,7 @@
  * models/tradeDock.js
  * ----------------------------------------------------------------------------
  * The Emporium (the Trade Dock) in the 3D look: designed from the harbour
- * works of about 300 BC that are known, not from the 2D sprite:
+ * works of about 300 BC that are known:
  *
  *   - The quays of the Greek and Etruscan trading harbours of Italy and
  *     Sicily (Syracuse, Pyrgi, Spina, early Ostia): squared blocks of tufa

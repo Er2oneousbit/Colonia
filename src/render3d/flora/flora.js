@@ -8,7 +8,7 @@
  * What stands where comes from layout.js (the map's variant layer, the
  * tile's place, its distance to water, the province's climate). A tile
  * has trees while it is forest with no road or building on it, rocks while
- * it is rock with no building (as the 2D renderer draws their sprites);
+ * it is rock with no building;
  * open grass left alone has the shrubs and stones of its kind of ground.
  *
  *   - Chunks of 16 x 16 tiles hold their tiles' plants and rocks. A change
@@ -30,7 +30,7 @@
  *     changed (or a chunk did), never otherwise: a still view costs nothing.
  *   - A new look (a month, a level of detail) is prepared behind the old
  *     one, a few kits a frame (`budget` ms), and swapped in whole once
- *     every base has it, as the sprites' looks are (renderer.js lookStep).
+ *     every base has it.
  *
  * The world is the view's tiles (x = u, z = v, y up, a tile a unit), as the
  * models' (models.js modelMatrix); the lab puts the slot in a group scaled
@@ -72,7 +72,7 @@ export function floraLod(px) {
   return px >= FLORA_LOD0_PX ? 0 : px >= FLORA_LOD1_PX ? 1 : 2;
 }
 
-/** What tile i of `map` shows: 0 nothing, 1 trees, 2 rocks (as the 2D renderer draws their sprites), 3 garrigue, 4 open pasture. */
+/** What tile i of `map` shows: 0 nothing, 1 trees, 2 rocks, 3 garrigue, 4 open pasture. */
 export function tileFlora(map, i) {
   const t = map.terrain[i];
   if (map.building[i]) return 0;

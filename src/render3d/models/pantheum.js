@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * The Pantheon (pantheum) of the 3D look on its 5 x 5 footprint (20 m), from
  * Hadrian's building as it stands in Rome (rebuilt about AD 118 to 125 on
- * Agrippa's site, his name kept on the frieze), not from the 2D sprite:
+ * Agrippa's site, his name kept on the frieze):
  *
  *   - The portico: sixteen monolithic granite columns with Corinthian
  *     capitals and bases of white marble, eight across the front in grey

@@ -94,7 +94,7 @@ export function seasonAt(pos) {
 /**
  * The snow lying on the 3D ground for the weather's cover (0..1): the same
  * cover the 2D art steps through in SNOW_STEPS, shown as it builds. Nothing
- * below a thin dusting, so the ground is bare while the sprites are.
+ * below a thin dusting.
  */
 export function groundSnow(cover) {
   const c = Math.max(0, Math.min(1, cover));

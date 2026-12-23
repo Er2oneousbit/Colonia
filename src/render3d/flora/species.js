@@ -1,13 +1,13 @@
 /**
  * flora/species.js
  * ----------------------------------------------------------------------------
- * The trees, shrubs and rocks of the WebGL renderer's countryside, as data:
+ * The trees, shrubs and rocks of the countryside, as data:
  * what each species is, how it grows (flora/treeModel.js reads it), how it
  * looks month by month, and which of them grow where (flora/layout.js picks
  * a tile's trees from it). Designed from the vegetation of central and
  * southern Italy and the western provinces as botanists and the ancient
  * writers describe it (Theophrastus, Pliny's Natural History XII to XVI,
- * Columella, Virgil's Georgics II), not from the 2D sprites:
+ * Columella, Virgil's Georgics II):
  *
  *   cypress   Cupressus sempervirens: the tall dark flame of Tuscan and
  *             Latin hills, planted by tombs and villas; an accent, never a

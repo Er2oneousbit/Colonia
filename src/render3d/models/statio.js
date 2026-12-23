@@ -2,7 +2,7 @@
  * models/statio.js
  * ----------------------------------------------------------------------------
  * The Statio, the naval station, in the 3D look: designed from Rome's fleet
- * stations as they are known, not from the 2D sprite:
+ * stations as they are known:
  *
  *   - The great fleets kept their ships at Misenum (the classis Misenensis,
  *     its harbour sheltered by moles) and Ravenna (the classis Ravennas);

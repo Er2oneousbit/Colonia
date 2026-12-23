@@ -2,7 +2,7 @@
  * models/wsPotter.js
  * ----------------------------------------------------------------------------
  * The Potter (Figlina) of the 3D look, on the workshop kit (workshopKit.js),
- * from the record of the Roman potteries, not from the 2D sprite:
+ * from the record of the Roman potteries:
  *
  *   - the kick wheel (rota figularis): the potter seated at a wheel with a
  *     heavy flywheel low down on the axle, turned with the foot, the

@@ -920,7 +920,7 @@ export function woodpile(L = 1.6, h = 0.7, seed = 1, lod = 0) {
 /**
  * Tufts of weeds round a neglected place: n small green clumps, for the
  * `leaf` material. Up close (LOD 0, 1) each is a lumpy rounded clump shaded
- * smooth: twenty flat faces read as a cut gem at the WebGL renderer's
+ * smooth: twenty flat faces read as a cut gem at the game's
  * closest zooms. Far out, twenty faces are plenty.
  */
 export function weeds(n, x0, x1, z0, z1, seed = 1, lod = 0) {

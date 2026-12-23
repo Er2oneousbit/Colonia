@@ -3,8 +3,7 @@
  * ----------------------------------------------------------------------------
  * The town wall of the 3D look, its towers and its gate, one 4 m tile a
  * piece (walls/wallLayout.js picks the piece), from the walls Rome built
- * round its towns in the Republic and the early Empire rather than from
- * the 2D sprites:
+ * round its towns in the Republic and the early Empire:
  *
  *   - The curtain: about two storeys to the wall-walk, as the Servian Wall
  *     (squared tufa, opus quadratum), the polygonal walls of Cosa, Alatri
@@ -15,7 +14,7 @@
  *     a wall 1.9 m thick, 3.6 m to the walk, 5.2 m to the merlons' tops:
  *     less than a real circuit's 6 to 10 m, because from the game's camera,
  *     30 degrees down, a wall hides 1.7 times its height of the town behind
- *     it, and because the 2D art drew it lower still.
+ *     it.
  *   - Towers: square ones at the corners, the junctions and every eight
  *     tiles along a run (Pompeii's towers, Aosta's), each a storey over
  *     the walk with arched windows under a hipped roof of tiles; round

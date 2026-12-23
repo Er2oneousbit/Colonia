@@ -5,7 +5,7 @@
  * back end can draw it from a few small shared textures instead of
  * painting a Canvas2D cell into the live atlas every frame (the same move
  * v0.30.5 made for particles). The shapes and sizes mirror
- * militaryArt.drawProjectile, which stays the Classic drawing.
+ * the small painted shapes they once were.
  *
  * Pure functions of the projectile and the camera scale: no GL here, so a
  * test can check the corners.
@@ -15,7 +15,7 @@
 export const SHAFT_W = 44;
 export const SHAFT_H = 8;
 
-// In units of k (Classic's scale): the shaft runs 4 ahead of the centre to
+// In units of k (the camera's scale): the shaft runs 4 ahead of the centre to
 // 4 behind it, the 1.6 square fletching is centred on the tail end (so the
 // quad reaches 4.8 behind), and the line is 0.9 thick.
 const TAIL = 4.8;

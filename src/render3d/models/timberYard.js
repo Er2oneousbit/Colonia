@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * The timber yard (Silva Caedua) of the 3D look, on a 2 x 2 footprint
  * (8 m): a felling yard at the edge of the wood, from what is known of
- * Roman forestry and timber working, not from the 2D sprite:
+ * Roman forestry and timber working:
  *
  *   - Vitruvius (II.9) on timber: felled in autumn to the beginning of
  *     spring, the tree cut half through and left standing to drain its sap

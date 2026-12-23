@@ -2,7 +2,7 @@
  * models/medicus.js
  * ----------------------------------------------------------------------------
  * The physician's of the 3D look: a medicus's consulting room on a 1 x 1
- * footprint (4 m), from the record rather than from the 2D sprite:
+ * footprint (4 m), from the record:
  *
  *   - Roman doctors, most of them Greeks, often freedmen, saw the sick in a
  *     taberna medica open to the street, where passers-by could watch (the

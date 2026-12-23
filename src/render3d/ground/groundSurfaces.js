@@ -6,7 +6,7 @@
  * (paint/painter.js; how a recipe is written: paint/recipe.js) as
  * surfaces.js paints the well's stone, but for ground seen from a city
  * builder's height: a tile is 4 m, 2x shows about 45 px a metre, so 256 px
- * textures over 2 to 5 m are sharp enough and cheap (the WebGL renderer's
+ * textures over 2 to 5 m are sharp enough and cheap (the game's
  * 4x shows about 90, about a texel a pixel for grass; 6x about 136, a little
  * soft, with no repeat to be seen: docs/ARCHITECTURE.md "The textures").
  *
@@ -523,7 +523,7 @@ const ripples = {
 
 /**
  * A yard: the trodden earth round a building and under it (what shows of
- * it between the sprites, and a farm's farmhouse yard): packed, pale where
+ * it between the models, and a farm's farmhouse yard): packed, pale where
  * feet go most, grit and small stones worked up, dry cracks, a weed in a
  * corner.
  */

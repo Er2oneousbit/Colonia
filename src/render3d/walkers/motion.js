@@ -7,7 +7,7 @@
  * distance walked, facing and state).
  *
  *   - The walker himself stands exactly where renderer.js walkerWorld puts
- *     him (lifted onto a bridge's deck as the sprite is).
+ *     him (lifted onto a bridge's deck).
  *   - He faces his way of travel, turning smoothly at a corner (eased over
  *     the distance he walks, so at any game speed the turn takes the same
  *     ground, and none while paused), or his last step's way standing; a

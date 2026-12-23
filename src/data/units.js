@@ -176,7 +176,7 @@ export const FORT_CAPACITY = 8;
 /**
  * A fort's yard, where its men stand at rest (sim/forts.js yardSpot),
  * per kind of soldier: one spot per place, as (u, v) in tiles on the
- * unturned art of a 3 x 3 fort (render/buildingArt.js fortArt: a camp
+ * unturned art of a 3 x 3 fort ( a camp
  * walled on every side with a tower at each corner, the gateway in the
  * middle of the +v wall, tents (an archery target among the archers') or a
  * stable and two horses inside, the standard in the middle). The men are
@@ -193,7 +193,7 @@ export const FORT_YARD = Object.freeze({
   cavalry: [[1.55, 2.0], [1.55, 0.65], [2.3, 1.35], [1.4, 1.6], [2.45, 1.75], [1.95, 0.9], [1.3, 1.0], [1.95, 2.1]],
 });
 
-/** The middle of a fort's gateway on its unturned art (u, v in tiles of a 3 x 3 fort; buildingArt.js fortArt). */
+/** The middle of a fort's gateway on its unturned art (u, v in tiles of a 3 x 3 fort). */
 export const FORT_GATEWAY = Object.freeze([1.5, 3]);
 
 /** Days a fully staffed barracks needs to train one recruit. */

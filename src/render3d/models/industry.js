@@ -23,7 +23,7 @@
  * market's way: a kit and a matrix in models.js `more`), so a store filling
  * rebuilds nothing.
  *
- * A hard frost (the sprites' deep snow) freezes the standing water of the
+ * A hard frost (deep snow) freezes the standing water of the
  * clay pit's floor and the quarry's trough ('<type>:ice').
  *
  * Every one lights its lantern at night while staffed (models.js modelLamps).
@@ -45,7 +45,7 @@ export function industryState(b) {
   return b.efficiency > 0 ? 'open' : 'shut';
 }
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
 const frost = (place) => ((place && place.snow) || 0) >= 2;
 
 const IDENTITY = new Float32Array(new Matrix4().elements);

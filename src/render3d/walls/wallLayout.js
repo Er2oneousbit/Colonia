@@ -8,7 +8,7 @@
  * to fit:
  *
  *   shape    by the tile's neighbour mask (other walls, gates and
- *            watchtowers, as the 2D renderer's wallMask): lone, end,
+ *            watchtowers): lone, end,
  *            straight, corner, tee, cross; each built once along its
  *            canonical mask (CANON) and turned a quarter turn at a time
  *   tower    'round' beside a gate on the gate's own line (the flanking
@@ -22,7 +22,7 @@
  *            art draws it battered); 2 breaching (under a quarter)
  *   stubs    a short length of wall from the tile's edge into a Turris
  *            beside it (the watchtower stands back from its footprint's
- *            edge; the 2D art's wall ran into its sprite)
+ *            edge)
  *
  * Masks: 1 N (y - 1), 2 E (x + 1), 4 S (y + 1), 8 W (x - 1) on the map, as
  * render/renderer.js wallMask; turned into the view by render/view.js

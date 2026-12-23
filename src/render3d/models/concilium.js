@@ -2,7 +2,7 @@
  * models/concilium.js
  * ----------------------------------------------------------------------------
  * The native village's meeting place of the 3D look (Concilium, 2 x 2: 8 m),
- * from the record rather than the 2D sprite. Where a hill village gathered:
+ * from the record. Where a hill village gathered:
  * a cleared ring round a great hearth, under an old oak, by a sacred stone,
  * with a rough shelter at its back. The Iron Age peoples of Italy and Gaul
  * met in the open under trees held sacred (the oak's grove of the Gauls in

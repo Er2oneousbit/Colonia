@@ -14,7 +14,7 @@
  * (people at work, doors open, lanterns lit at night), 'shut' with no staff;
  * their walkers out on their rounds change nothing. The baths run on piped
  * water as the fountain does (its states, from the sim's hasWater
- * and staff, as the 2D sprite shows it): 'flowing' (the fire in, bathers,
+ * and staff): 'flowing' (the fire in, bathers,
  * the spout running), 'still' (water, nobody), 'dry' (no water: the sim
  * sends no bather out, sim/services.js); in a hard frost (snow 2 or 3) their
  * pool's water is ice and, while they work, steam rises from the dome, the
@@ -45,7 +45,7 @@ export function bathsState(b) {
   return b.efficiency > 0 ? 'flowing' : 'still';
 }
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
 const frost = (place) => (place.snow || 0) >= 2;
 
 /** Lanterns for models.js modelLamps: the panes' middles, each facing the way it is given (+1 the street, +z). */

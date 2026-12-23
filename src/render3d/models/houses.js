@@ -1,10 +1,10 @@
 /**
  * models/houses.js
  * ----------------------------------------------------------------------------
- * The homes the WebGL renderer draws as 3D models (render3d/models.js MODELS
+ * The homes' 3D models (render3d/models.js MODELS
  * takes HOUSE_MODELS as it is): all twenty levels, listed below, from the tent
  * to the 4 x 4 palatia. (A build ghost or a footprint with no model, such as a
- * villa that is not 3 x 3 in an older save, keeps its 2D sprite: houseKind.)
+ * villa that is not 3 x 3 in an older save, shows as a vacant lot: houseKind.)
  *
  *   level 1   Tent             1 x 1   models/housesTents.js
  *   level 2   Family Tent      1 x 1   models/housesTents.js
@@ -94,7 +94,7 @@ export function variantOf(id, level, cell = 0) {
 /** The kinds that are one 2 x 2 home (the tenement's, the insula's and the villas'), never a block of four. */
 const isBig = (kind) => kind === 'ten' || kind in VILLA_BUILDERS;
 
-/** Which model kind a building shows, or null (it keeps its sprite). */
+/** Which model kind a building shows, or null (a vacant lot). */
 export function houseKind(b) {
   if (!b.house) return null;
   const kind = KIND_OF[b.house.tier];
@@ -112,7 +112,7 @@ export function houseKind(b) {
 // The lot and the block's plot
 // ---------------------------------------------------------------------------
 
-/** A vacant lot: trodden earth, four pegs and a cord round them (the sprite's). */
+/** A vacant lot: trodden earth, four pegs and a cord round them. */
 function buildLot(lod) {
   const bag = new Bag('lot', lod, 777);
   bag.add('earth', box(3.4, 0.03, 3.4, 0, 0, 0, lin(0xa89574, 0.95)));

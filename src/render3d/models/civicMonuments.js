@@ -48,7 +48,7 @@ export const CIVIC_TYPES = Object.freeze(['thermae', 'mansio_magna']);
 /** Steps a stage is drawn in (a kit a step): the courses rise a quarter of a stage at a time. */
 export const STEPS = 4;
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
 const frost = (place) => (place && place.snow) >= 2;
 
 /** Is a camp's crew at work on site `b` now? Asked once a game tick for all sites (a city's buildings walked once). */

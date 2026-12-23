@@ -30,7 +30,7 @@ import { buildFactio, FACTIO, factioActors, factionOf, FACTIO_COLOURS } from './
 import { buildVivarium, VIVARIUM, vivariumActors } from './vivarium.js';
 import { buildLudusGladiatorius, LUDUS_GLADIATORIUS, ludusActors } from './ludusGladiatorius.js';
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3), as models.js reads it. */
 const frost = (place) => (place.snow || 0) >= 2;
 
 /** Has this building a performer of its own on the road (a walker it sent to a venue)? */

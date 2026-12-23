@@ -109,7 +109,7 @@ export const CARDS = [
   { id: 'veg', name: 'Vegetable fields', note: 'ploughed, sprouting, growing, ready; resting in winter', ...farmRow(SITE.VEG, [['resting', 0.5, S_RESTING]]) },
   { id: 'flax', name: 'Flax fields', note: 'ploughed, sprouting, growing, in flower, ripe; resting', ...farmRow(SITE.FLAX, [['in flower', 0.6], ['resting', 0.5, S_RESTING]]) },
   {
-    id: 'trees', name: 'Orchard, olive grove, vineyard', note: 'the worked earth where the sprites stand trees and vines', w: 15, h: 3,
+    id: 'trees', name: 'Orchard, olive grove, vineyard', note: 'the worked earth where the farms stand trees and vines', w: 15, h: 3,
     lay(c) { c.farm(0, 0, SITE.ORCHARD, 0.6); c.farm(4, 0, SITE.OLIVE, 0.6); c.farm(8, 0, SITE.VINES, 0.6); c.farm(12, 0, SITE.VINES, 0.6, S_RESTING); },
   },
   {

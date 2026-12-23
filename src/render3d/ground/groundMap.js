@@ -44,8 +44,7 @@
  *      sprite's trees and vines stand, and which way a field's rows run
  *
  * The sim keeps none of this: it is read from the buildings (groundSites.js)
- * and drawn under the sprites, which in the 3D ground's view leave a farm's
- * field to it (render/buildingArt.js farmArt, `bare`).
+ * and drawn under the models, a farm's field its own.
  *
  * The map's tiles never change shape, only what is on them, so the type map
  * is rebuilt where the map changed (GroundMap.update): the layers it reads
@@ -89,7 +88,7 @@ export const BURN = Object.freeze({ NONE: 0, BURNT: 1, BURNING: 2 });
 /**
  * What people made of a tile (the site map's R). A field's kind is its crop:
  * the shader draws grain, vegetables and flax itself (the farm's sprite then
- * draws only its house), and under the sprite's orchard trees and vines the
+ * draws only its house), and under the farm's orchard trees and vines the
  * ground they grow in.
  */
 export const SITE = Object.freeze({

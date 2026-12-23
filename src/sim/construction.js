@@ -81,7 +81,7 @@ export function placedTurn(type, turn) {
 
 /**
  * Buildings with no front to turn toward a road (roadTurn): those drawn the
- * same from every side (render/buildingArt.js SAME_EVERY_WAY), and the
+ * same from every side, and the
  * hippodrome, whose turn lays its row of sections along x or y, a choice
  * of ground the player makes with R. Every other building's art puts its
  * door, gate, porch or open side on the +y face at turn 0 (the front-left

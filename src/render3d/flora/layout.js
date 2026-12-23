@@ -2,7 +2,7 @@
  * flora/layout.js
  * ----------------------------------------------------------------------------
  * Which trees, shrubs and rocks stand on a map tile, and where, for the
- * WebGL renderer's 3D countryside (flora/floraPass.js). Pure: tested in node.
+ * 3D countryside (flora/floraPass.js). Pure: tested in node.
  *
  * Deterministic from the map alone, as the 2D sprites are: the tile's own
  * byte of the variant layer (random, saved with the map, never changed),

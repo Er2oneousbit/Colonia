@@ -2,7 +2,7 @@
  * models/praetoriumMaius.js
  * ----------------------------------------------------------------------------
  * The governor's villa of the 3D look (the Praetorium Maius, 4 x 4, 16 m),
- * from the great houses of the record rather than the 2D sprite:
+ * from the great houses of the record:
  *
  *   - The peristyle house: in the grandest houses of Pompeii and
  *     Herculaneum (the House of the Vettii, the House of the Faun's second

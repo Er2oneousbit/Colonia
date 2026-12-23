@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * The work camp (Castra Operarum) of the 3D look: the builders' camp of a
  * great work, on a 3 x 3 footprint (12 m), from what is known of Roman
- * building yards and camps rather than from the 2D sprite:
+ * building yards and camps:
  *
  *   - A great public work was let to a contractor (redemptor), who kept a
  *     yard by the site: sheds where the stone was dressed and the timber

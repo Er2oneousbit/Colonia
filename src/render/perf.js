@@ -9,7 +9,7 @@
  * Stages of a frame, each a mean over the last second (ms):
  *   sim      the simulation's ticks (app.js)
  *   collect  working out what to draw: the ground's tiles, the sorted
- *            objects, the sprites made this frame (Renderer.render up to the
+ *            objects, the models told (Renderer.render up to the
  *            back end's present)
  *   draw     the back end's own drawing: for WebGL the page's side of the
  *            GL calls (filling buffers, painting live art, uploads)

@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * The marble quarry (Lapicidina) of the 3D look, on a 2 x 2 footprint
  * (8 m), from what is known of how the Romans quarried and dressed
- * stone, not from the 2D sprite:
+ * stone:
  *
  *   - Pliny (Natural History 36.2-9 and 36.51) on marble and its quarrying,
  *     Vitruvius (II.7 and X.2) on stone and the hoisting machines.

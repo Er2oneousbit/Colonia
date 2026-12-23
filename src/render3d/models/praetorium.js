@@ -2,7 +2,7 @@
  * models/praetorium.js
  * ----------------------------------------------------------------------------
  * The governor's house of the 3D look (the Praetorium, 3 x 3, 12 m), from
- * the Roman town house rather than the 2D sprite:
+ * the Roman town house:
  *
  *   - The atrium house of Pompeii (the House of the Faun, the House of the
  *     Vettii, the House of the Tragic Poet): a blank front on the street,

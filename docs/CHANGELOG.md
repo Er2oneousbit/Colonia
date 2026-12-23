@@ -3,6 +3,19 @@
 Every release, newest first: what changed and why, with what was measured.
 The plan, the open lists and the decisions live in [ROADMAP.md](ROADMAP.md); the parity numbers (#n) there point at these entries.
 
+## v0.30.26
+
+One renderer: the 2D sprite renderer (Classic) is gone.
+
+* **The city is always drawn in 3D.** *Settings > Renderer* and the `renderer=` flag are gone with the other choice; saves are untouched. The game needs WebGL 2, which every current browser has; without it the page says so and what to do.
+* **The city shows at once.** A plain ground stands in while the full one gets ready, where the 2D sprites used to.
+* ***Settings > Ground*: Plain** (flat colours) takes the place of the flat 2D ground, for a computer with no graphics chip. A stored *Flat* becomes *Auto*.
+* **Build menu icons are pictures of the 3D models**, so an icon shows what will stand on the map.
+* A lost graphics context says so on the screen until the browser gives it back.
+* The file is 270 KB smaller, and some 17,000 lines of code lighter.
+* A test fails if a building, walker or soldier is ever added without a 3D model.
+* The smoke test draws in 3D throughout; `--gpu` runs it on the computer's own graphics chip.
+
 ## v0.30.25
 
 Roads and the landscape.

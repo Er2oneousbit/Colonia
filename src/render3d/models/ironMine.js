@@ -2,8 +2,7 @@
  * models/ironMine.js
  * ----------------------------------------------------------------------------
  * The iron mine (Ferraria) of the 3D look, on a 2 x 2 footprint (8 m),
- * from what is known of Roman mining and early ironworking, not from the
- * 2D sprite:
+ * from what is known of Roman mining and early ironworking:
  *
  *   - Pliny (Natural History 33.70-76 and 34.41-49) on mining: adits driven
  *     into the hill, timbered with props and sets against the fall, shafts

@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * The aqueduct of the 3D look, one 4 m tile a piece (aqueducts/
  * aqueductLayout.js picks the piece), from the arcades Rome carried its
- * water on rather than from the 2D sprites:
+ * water on:
  *
  *   - The arcade: piers of squared stone (the Aqua Claudia's peperino over
  *     the Campagna, the Pont du Gard's limestone, Segovia's granite; brick-

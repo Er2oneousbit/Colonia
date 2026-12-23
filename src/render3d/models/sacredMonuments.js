@@ -68,7 +68,7 @@ export const SACRED_TYPES = Object.freeze([...FANUM_TYPES, 'pantheum', 'pharus']
 /** Steps a stage's work is shown in. */
 export const STEPS = 4;
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3). */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3). */
 const frost = (place) => ((place && place.snow) || 0) >= 2;
 
 // ---------------------------------------------------------------------------
@@ -509,7 +509,6 @@ function pharusMore(side, v, ice, wood) {
 }
 
 const PHARUS_ENTRY = Object.freeze({
-  // (An older save's lighthouse wholly on land keeps its sprite, as the fleet's buildings do.)
   variant(b, place, ctx) {
     const game = ctx ? ctx.game : null;
     const side = waterSideOf(b, ctx);

@@ -24,7 +24,7 @@ import { buildAqueductPiece } from './aqueduct.js';
 import { buildCastellum, buildInlet, buildIntake } from './castellum.js';
 import { reservoirMore, aqueductLookOfGame } from '../aqueducts/aqueductGame.js';
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3). */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3). */
 const frost = (place) => ((place && place.snow) || 0) >= 2;
 
 export const WATER_MODELS = Object.freeze({

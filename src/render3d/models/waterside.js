@@ -32,7 +32,7 @@
  * (people/: tradeDockActors, fishYardActors, fishWharfActors), turned to
  * the side here and packed once a side and state.
  *
- * A hard frost (the sprites' deep snow) takes the foam from round the
+ * A hard frost (deep snow) takes the foam from round the
  * piles, as the fleet's do ('<type>:ice').
  * ----------------------------------------------------------------------------
  */
@@ -44,7 +44,7 @@ import { buildFishYard, buildFishHull, fishYardActors, fishHullStep, FISH_YARD }
 import { buildFishWharf, fishWharfActors, basketCount, FISH_WHARF } from './fishWharf.js';
 import { SIDE_MATS, placeMats, cached, castOf, turnActors, waterSideOf, staffedState, lampsAt } from './fleet.js';
 
-/** A hard frost: the sprites' deep snow (levels 2 and 3 of 0..3), as models.js reads it; the water's margins freeze. */
+/** A hard frost: deep snow (levels 2 and 3 of 0..3), as models.js reads it; the water's margins freeze. */
 const frost = (place) => ((place && place.snow) || 0) >= 2;
 
 /** Units in a cart's load (the warehouse's load kit shows this many). */

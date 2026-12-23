@@ -11,7 +11,7 @@
  * Each frame:
  *   1. The renderer hands over the walkers in view (add): where walkerWorld
  *      puts each, what it carries, its state. A walker whose pieces are not
- *      built yet keeps its sprite that frame (canDraw), never a gap.
+ *      built yet is not drawn that frame (canDraw).
  *   2. motion.js works out each figure's place, facing and clips into one
  *      float texture (a cell a figure): the only upload of a frame, the rows
  *      it used. Nothing else is sent while the same walkers stay in view.
@@ -107,7 +107,7 @@ export class WalkerPass extends FigurePass {
   /**
    * Can walker `w` be drawn in 3D this frame (its type is, and every piece of
    * its look is built at some level)? If not, its pieces are asked for and it
-   * keeps its sprite this frame. `ctx` as look.js walkerLook.
+   * is not drawn this frame. `ctx` as look.js walkerLook.
    */
   canDraw(w, ctx) {
     if (!drawnIn3D(w.type)) return false;

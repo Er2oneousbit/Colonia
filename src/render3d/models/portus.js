@@ -2,7 +2,7 @@
  * models/portus.js
  * ----------------------------------------------------------------------------
  * The Portus, the fleet's training harbour, in the 3D look: designed from
- * what is told of how Rome trained its crews, not from the 2D sprite:
+ * what is told of how Rome trained its crews:
  *
  *   - Polybius (1.20-21): in 261 BC, while their first war fleet was being
  *     built, the Romans taught the crews to row on dry land, seated on

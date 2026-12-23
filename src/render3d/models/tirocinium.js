@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * The barracks (Tirocinium) of the 3D look: where a recruit (tiro) was
  * examined, sworn and armed before he went to his unit, from what the
- * writers and the finds say of it rather than from the 2D sprite:
+ * writers and the finds say of it:
  *
  *   - Vegetius (book 1) on the recruit: measured for height, sworn in,
  *     marked, then drilled at the post (palus), a stake six feet high set

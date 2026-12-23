@@ -2,7 +2,7 @@
  * models/tonstrina.js
  * ----------------------------------------------------------------------------
  * The barber's of the 3D look: a tonstrina on a 1 x 1 footprint (4 m), from
- * what is known of Roman barbers rather than from the 2D sprite:
+ * what is known of Roman barbers:
  *
  *   - The barber (tonsor) kept a taberna, a one-room shop opening onto the
  *     street across its whole width, as the shops of Pompeii and Ostia did:

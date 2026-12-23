@@ -4,7 +4,7 @@
  * The vessels drawn in 3D by the WebGL back end while it draws the
  * buildings as models: every walker of kind 'ship' (merchant ships, fishing
  * boats) and every unit with `naval` (the liburnians, the raiders' ships),
- * in place of their live sprites. Classic draws the sprites as before, and
+ * crews and all, and
  * the sim never sees any of this.
  *
  * Each frame:
@@ -690,7 +690,7 @@ export class ShipPass {
     this.nWake = n;
   }
 
-  /** Nothing drawn this frame (the sprites instead). */
+  /** Nothing drawn this frame (its programs not ready). */
   hide() {
     this.used = 0;
     this.nKits = 0;
