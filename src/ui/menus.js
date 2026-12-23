@@ -477,7 +477,7 @@ export function settingsMenu(app) {
 function rendererField(app) {
   const s = app.settings;
   const now = (app.flags.renderer || s.renderer) === 'webgl' ? 'webgl' : 'classic';
-  const note = h('div', { class: 'muted note' }, app.rendererNote || 'WebGL draws the same city with the graphics card, on 3D ground (see Ground below), with nearly every building (homes at five levels, the services, temples, venues, government, forts and harbour buildings, the monuments), the people, walkers, soldiers and ships, and the trees and rocks of the countryside as 3D models; the industry buildings and the other home levels are still flat. The Classic renderer stays the default while WebGL is in beta.');
+  const note = h('div', { class: 'muted note' }, app.rendererNote || 'WebGL draws the same city with the graphics card, on 3D ground (see Ground below), with every building (all twenty home levels, the services, temples, venues, government, forts, harbour and industry buildings, the monuments), the people, walkers, soldiers and ships, and the trees and rocks of the countryside as 3D models. The Classic renderer stays the default while WebGL is in beta.');
   return h('div', { class: 'field' }, h('label', {}, 'Renderer'),
     h('select', {
       'aria-label': 'Renderer',

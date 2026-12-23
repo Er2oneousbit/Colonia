@@ -357,7 +357,7 @@ export class Game {
     updateWater(this);
     updateDesirability(this);
     this.dirty.des = false;
-    computeCityStats(this);
+    computeCityStats(this, { peak: false });
     updateEntertainmentBase(this);
     updateWineSources(this);
     updateDemand(this);

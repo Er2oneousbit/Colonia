@@ -122,12 +122,12 @@ To keep a backup or move a city to another computer, press 💾 beside any save 
   He also calls for troops to save a city of the empire: send your forts (and, for a city by the sea, your fleet) in time and strong enough, and he grants you a triumphal arch to build across a road.
 * **A living world:** day and night, four seasons with snow in winter, rain and thunderstorms, fluttering flags, busy markets, crowds at the shows, chariots racing round the spina.
 * **A WebGL renderer (beta):** *Settings > Renderer* draws the same city with your graphics card, on lit 3D ground (meadows, scrub, forest floor, beaches, roads, water with depth and reflections; farms'
-  fields that sprout, grow and ripen, yards, burned ruins; the seasons, snow and rain on it), nearly every building as a 3D model: the service, religious, entertainment, government, military and harbour
-  buildings, the monuments at every stage of their building and homes at five levels (the dock and wharves and the other home levels are still sprites), with the people in them, the walkers, soldiers
+  fields that sprout, grow and ripen, yards, burned ruins; the seasons, snow and rain on it), every building as a 3D model: the service, religious, entertainment, government, military and harbour
+  buildings, the monuments at every stage of their building and all twenty home levels, the industry and the harbour works, with the people in them, the walkers, soldiers
   and ships in 3D too (the fountain's look follows its neighbourhood, from a plain lava basin in a poor quarter to a marble fountain house among villas; a farm shows its season, its harvest and its
   herd; a granary shows how full it is, sacks, baskets, hams and fish piling up round it; the market's stalls lay out what it has to sell, fuller as its stock grows; the forum's doors stand open and
   coin lies on its counting table while it works; the warehouse's court shows how full it is and what it holds, load by load: amphorae of wine and oil, timber, marble, iron, sacks and baskets, cloth,
-  arms; the prefecture is a brick watch house of the vigiles, its buckets, ladder and hooks gone from their racks while its men are out at a fire; the engineer's post is a builders' yard with a hoist,
+  arms; the prefecture is a watch house of the vigiles in plastered rubble on a tufa footing, with a red dado, its buckets, ladder and hooks gone from their racks while its men are out at a fire; the engineer's post is a builders' yard with a hoist,
   stone, bricks and timber and a surveyor's groma by the street; the town walls in the province's stone, polygonal blocks, squared tufa or limestone, or brick, with towers at their corners and along
   their runs, gates with arched passages between round towers that shut when an enemy comes near, cracks, fallen merlons and breaches where raiders strike; the watchtower a stone tower with a timber
   gallery, its archers on watch and a torch out of its window at night; the Navalia builds its liburnian on an open slip beside a ship shed, keel, planks and paint as the work goes on, the Statio's
@@ -169,8 +169,8 @@ To keep a backup or move a city to another computer, press 💾 beside any save 
   The reservoir is a castellum aquae: a lined tank on a paved podium with a small distribution house at its back (three outlets behind bronze grilles, three lead pipes out of its back), two water towers
   at its corners and overflows running into troughs; full of water or empty with a puddle, as the game says.
   Drag an aqueduct and its ghost shows the pieces it will build.
-* **Forts, barracks and the military academy in 3D (WebGL renderer):** the legion fort is a little stone fort of the legions, crenellated walls on an earth bank, tiled towers, an arched gate under LEG
-  II AVG, the headquarters with the eagle and the standards before it (gone out with the men while the fort is deployed); the archer fort is turf and timber, towers on posts, leather tents and straw
+* **Forts, barracks and the military academy in 3D (WebGL renderer):** the legion fort is a camp of the Republic, a ditch, a turf-faced earth bank and a palisade of sharpened stakes, watch platforms at the corners and a timber gate tower under LEGIO I,
+  the headquarters with the eagle and the standards before it (gone out with the men while the fort is deployed); the archer fort is turf and timber, towers on posts, leather tents and straw
   butts; the cavalry fort is limewashed, with a stable where a horse stands in a stall for each of its troopers and the cavalry's dragon standard.
   Your soldiers at rest still stand in the yard where you can see and click them.
   The barracks' racks fill with the shields, pila, helmets and arrows it holds and its horse line with its horses, and a recruit drills at the post while one trains; the academy is a training ground
@@ -208,8 +208,8 @@ To keep a backup or move a city to another computer, press 💾 beside any save 
   four-storey tenement round a light court (no bare brick and no chimneys: the games are set in the Republic, when Rome's tall houses were rubble and timber under plaster); shutters open when people
   live there and shut when it is empty, a shopkeeper or a woman at her door at the closest zooms, a lit window here and there at night.
   The other levels keep their sprites for now.
-* **The senate house and the governor's residences in 3D (WebGL renderer):** the senate house is a tall brick hall on a podium after the Curia Julia, its front stuccoed white and scored like marble, a
-  porch of six Corinthian columns cut CVRIA, bronze doors under S·P·Q·R and a gilt Victory on its gable; in session senators in the toga come up the steps and talk in the porch while a magistrate's
+* **The senate house and the governor's residences in 3D (WebGL renderer):** the senate house is a plain hall of tufa on a low podium after the Curia Hostilia, its walls stuccoed cream over a red dado and scored as blocks, a
+  porch of four Tuscan columns under a low tiled gable hung with painted terracotta plaques, studded timber doors under S·P·Q·R; in session senators in the toga come up the steps and talk in the porch while a magistrate's
   lictors wait with the fasces.
   The governor's house is a Pompeian atrium house (HAVE in the threshold, a porch over the door, the atrium round its pool, a garden behind red-and-white columns, painted walls, a guard at the door);
   the villa a great peristyle with a playing fountain in a long pool, marble statues and a dining room open on the garden where the governor dines with his guests; the palace stands on a platform, a

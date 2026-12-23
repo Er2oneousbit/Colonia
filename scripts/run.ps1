@@ -10,7 +10,7 @@
       -Dev             Starts the local dev server (live source files) and opens
                        http://localhost:<Port>/ . Use this when editing the code.
 
-    Requires PowerShell 7+ (warns on Windows PowerShell 5.x) and Node.js 18+
+    Requires PowerShell 7+ (warns on Windows PowerShell 5.x) and Node.js 22+
     for -Dev or when a build is needed.
 
 .PARAMETER Dev
@@ -59,11 +59,11 @@ $Dist = Join-Path $Root 'dist\colonia.html'
 function Test-Node {
     $node = Get-Command node -ErrorAction SilentlyContinue
     if (-not $node) {
-        Write-Error "Node.js was not found. Install Node 18+ from https://nodejs.org/ (or: winget install OpenJS.NodeJS.LTS)"
+        Write-Error "Node.js was not found. Install Node 22+ from https://nodejs.org/ (or: winget install OpenJS.NodeJS.LTS)"
     }
     $ver = (& node --version).TrimStart('v')
-    if ([int]($ver.Split('.')[0]) -lt 18) {
-        Write-Error "Node $ver is too old. Colonia needs Node 18 or newer."
+    if ([int]($ver.Split('.')[0]) -lt 22) {
+        Write-Error "Node $ver is too old. Colonia needs Node 22 or newer."
     }
 }
 

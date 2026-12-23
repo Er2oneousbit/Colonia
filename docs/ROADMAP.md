@@ -146,7 +146,7 @@ Platform:
 
 Security:
 
-* **Save import hardening**: treat imported saves as untrusted input (size caps, map-size bounds, rejecting `__proto__` keys, a fuzzed loader). Today the loader checks the structure and the version.
+* **Save import hardening, what is left**: the loader refuses a damaged save readably (core/saveCheck.js: shapes, ids, sizes, places, prototype names) but takes any number in range of its type: a size cap on the file or text before it is parsed, and ranges for the stats (a treasury of 1e300) are still to do.
 * **Content Security Policy** for the single-file build.
 
 ## Built on the deterministic sim
@@ -195,14 +195,11 @@ Ideas that would change the original's economy or rules; each would come as an o
   ambience (a market's bustle, the arena's crowd, an orator in the forum), alongside the synthesized sound and music.
   A deliberate change from sound made wholly in code: the files add to the game's size, and the voices must be original (no cloned voices of real people).
 * **A street-level camera (WebGL)**: tilt and turn the camera down to street height to see the 3D art up close, at first as a photo mode for looking round the city.
-  Since v0.30 nearly everything is 3D (buildings, homes at five levels, walkers, units, ships, trees and rocks); what is still a sprite (the other house levels, industry, projectiles, overlays) would
+  Since v0.30 nearly everything is 3D (every building, all twenty home levels, walkers, units, ships, trees and rocks); what is still flat (missiles in flight, overlays) would
   read as cards lying on the ground from low down, so those come first.
-* **The WebGL renderer, what is left** (status at v0.30.2):
-  * Still sprites: the other house levels (Tent, Family Tent, Lean-to, Stone Cottage, Merchant House, Domus, and the villas and palatia from the Villa up), the dock and wharves among the industry
-    buildings (the four raw producers and the eight workshops are models), the flying javelins and arrows.
-  * Period check, what is left after v0.30.9 (the senate house, the warehouse, the Hall of Justice, the baths, the Great Baths, the Great Arena and the harbour works are of the Republic now): the
-    prefecture and the engineer's post are still described as brick; the forts' and towers' stone could take the same look; the 2D sprites of the rebuilt monuments (render/monumentArt.js) still show the
-    Imperial designs.
+* **The WebGL renderer, what is left** (status at v0.30.21):
+  * Still flat: the missiles in flight (arrows, sling stones and fire pots are quads of shared textures) and the overlays. Every building the player can build is a model.
+  * Period check: still to check that the 2D sprites of the other rebuilt monuments (render/monumentArt.js) match their models; the senate house, warehouse, forts, prefecture, engineer's post, baths and arena do.
   * Below the bar, noted at release: venue crowds crude at 4x to 6x; mules, oxen, wolves, goats, sheep and the elephant toy-like close up; faces mannequin-like at extreme close range; steam and smoke
     faint; a first-build stall of 30 to 60 ms the first time the theater, the Arena, a monument stage or the tenement appears close up; the treadwheel crane's load vanishes at the top of its lift; zoomed
     out, the homes read redder than the plaster asked for.

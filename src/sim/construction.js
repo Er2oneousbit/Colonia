@@ -698,11 +698,6 @@ export function crossingOk(map, i, road, aq) {
 }
 
 /**
- * Mark the path items that would leave a road-and-aqueduct tile that is not
- * a proper crossing (crossingOk): the path's own tiles, or a crossing
- * beside them that the new road or aqueduct would join along its length.
- */
-/**
  * Is tile i right beside a reservoir (sharing a side)? An aqueduct there
  * steps down over the rim into it, so no road may pass under it (playtest).
  */
@@ -716,6 +711,11 @@ export function besideReservoir(game, i) {
   });
 }
 
+/**
+ * Mark the path items that would leave a road-and-aqueduct tile that is not
+ * a proper crossing (crossingOk): the path's own tiles, or a crossing
+ * beside them that the new road or aqueduct would join along its length.
+ */
 function checkCrossings(game, tool, tiles, items) {
   const { map } = game;
   if (tool !== 'road' && tool !== 'aqueduct') return;
@@ -1183,6 +1183,8 @@ export function canUndo(game) {
   if (!u) return false;
   if (game.time.totalDays - u.day > UNDO_WINDOW_DAYS) return false;
   for (const op of u.ops) {
+    // A wall raiders broke since is gone: its cost is not given back (nor is its rubble cleared).
+    if (op.op === 'wall' && !game.map.wall[op.i]) return false;
     if (op.op !== 'building') continue;
     const b = game.buildings.get(op.id);
     if (!b) return false;

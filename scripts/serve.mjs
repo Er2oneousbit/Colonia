@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exec } from 'node:child_process';
+import { resolveRequest } from './servePath.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -83,21 +84,30 @@ if (opts.help) {
 
 const server = http.createServer((req, res) => {
   try {
-    const urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    let file = path.normalize(path.join(ROOT, urlPath));
-    // Never serve anything outside the project folder.
-    if (!file.startsWith(ROOT)) {
+    let urlPath;
+    try {
+      urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    } catch {
+      res.writeHead(400).end('Bad request'); // (a stray % in the URL)
+      return;
+    }
+    let file = resolveRequest(ROOT, urlPath);
+    // Never serve anything outside the project folder, or any dot-folder (.git ...).
+    if (!file) {
       res.writeHead(403).end('Forbidden');
       return;
     }
     if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
-    if (!fs.existsSync(file)) {
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       res.writeHead(404, { 'Content-Type': 'text/plain' }).end(`Not found: ${urlPath}`);
       return;
     }
     const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
     res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
-    fs.createReadStream(file).pipe(res);
+    // A read error (a folder named index.html, a file locked on Windows) must not take the server down.
+    const stream = fs.createReadStream(file);
+    stream.on('error', () => { if (!res.headersSent) res.writeHead(404); res.end(); });
+    stream.pipe(res);
   } catch (err) {
     console.error('[serve] error:', err);
     res.writeHead(500).end('Server error');
