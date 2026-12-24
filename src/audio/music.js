@@ -34,6 +34,8 @@
 
 import { Piece, MOODS, TRACKS, TRACK_MEMORY, pickTrack, seededRandom } from './composer.js';
 import { Studio, Band } from './instruments.js';
+import { ScoredPiece } from './arranger.js';
+import { SCORES } from './scores.js';
 
 const LOOKAHEAD = 0.5; // seconds of music scheduled ahead
 const TICK_MS = 60;
@@ -47,12 +49,13 @@ const URGENT = new Set(['danger', 'festival']);
  */
 export function nextPiece(mood, recent, rng = Math.random, track = null) {
   const t = track || pickTrack(mood, recent, rng);
-  if (!t) return new Piece(mood, rng);
+  if (!t) return mood === 'danger' ? new ScoredPiece('ad-arma', mood, rng) : new Piece(mood, rng);
   recent.push(t.id);
   while (recent.length > TRACK_MEMORY) recent.shift();
   // A track keeps its own mood's settings (a track asked for by name during
   // a raid plays as it always does: no horns, its own rhythm, its ending).
-  return new Piece(t.moods.includes(mood) ? mood : t.moods[0], seededRandom(t.seed), t);
+  const own = t.moods.includes(mood) ? mood : t.moods[0];
+  return SCORES[t.id] ? new ScoredPiece(t.id, own, seededRandom(t.seed), t) : new Piece(own, seededRandom(t.seed), t);
 }
 
 export class Music {
@@ -262,16 +265,28 @@ export async function renderMood(mood, seconds = 30, rng = Math.random, sampleRa
   const studio = new Studio(ac, comp);
   let t = 0.05;
   const recent = [];
-  while (t < seconds) {
-    const piece = nextPiece(mood, recent, rng, t < 1 ? track : null);
-    const band = new Band(studio);
-    let bar;
-    while ((bar = piece.nextBar()) && t < seconds) {
+  let piece = null;
+  let band = null;
+  // Bars are written a little ahead of the sound, as they are live: the whole piece's notes at once would
+  // all be carried from the first second to their last.
+  const writeTo = (until) => {
+    while (t < Math.min(until, seconds)) {
+      if (!piece) {
+        piece = nextPiece(mood, recent, rng, t < 1 ? track : null);
+        band = new Band(studio);
+      }
+      const bar = piece.nextBar();
+      if (!bar) {
+        t += Math.min(2, piece.gapAfter()); // keep renders short on silence
+        piece = null;
+        continue;
+      }
       for (const ev of bar.events) band.play(ev, t + ev.t);
       t += bar.dur;
     }
-    t += Math.min(2, piece.gapAfter()); // keep renders short on silence
-  }
+  };
+  writeTo(2);
+  for (let at = 1; at < seconds; at++) ac.suspend(at).then(() => { writeTo(at + 2); return ac.resume(); });
   return ac.startRendering();
 }
 

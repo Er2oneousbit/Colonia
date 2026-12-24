@@ -1,41 +1,52 @@
 /**
  * instruments.js
  * ----------------------------------------------------------------------------
- * The music's instruments, synthesized with WebAudio (no sample files).
- * Everything takes a BaseAudioContext, so the same code plays live
- * (AudioContext) or renders offline (OfflineAudioContext: WAV export and the
- * browser tests).
+ * The music's band, synthesized with WebAudio (no sample files). Everything
+ * takes a BaseAudioContext, so the same code plays live (AudioContext) or
+ * renders offline (OfflineAudioContext: WAV export and the browser tests).
  *
- *   lyre    plucked strings: Karplus-Strong (a burst of noise circulating in
- *           a delay line that loses a little brightness each round trip).
- *           One buffer is computed per note and cached; playbackRate fixes
- *           the tuning error of a whole-sample delay line.
- *   aulos   double reed pipe: sawtooth + square slightly apart (the two
- *           pipes beating), a nasal formant, breath noise, a scoop into each
- *           note and vibrato that grows as the note is held
- *   syrinx  pan flute: sine + a little octave, a breathy "chiff" at the start
- *   pad     the low drone: two detuned triangles under a low-pass filter
- *   drum    frame drum: 'dum' (a pitched thump) and 'tek' (a rim slap)
- *   horn    cornu: sawtooth through a filter that opens as the note speaks
- *   jingle  sistrum: three tiny bursts of bright noise
+ *   lyre     plucked gut on a tortoise shell; kithara the same on a big
+ *            wooden box: the bass line and the low solos (models.js pluck)
+ *   aulos    the double reed pipe: two pipes a hair apart, a reed's harmonics
+ *            through its nasal resonances, the breath in them, a swell and a
+ *            vibrato that grow as a note is held
+ *   syrinx   pan flute: nearly a sine, with air blown across it tuned to the
+ *            note, and the chiff that starts it
+ *   choir    men humming low, four to a note, no two quite together
+ *   pad      the soft drone under it all: a rank of stopped pipes
+ *   horn     cornu: three players; the louder, the brassier
+ *   drum     skins (models.js membrane: 'boom' 'dum' 'slap' 'tek'), 'clap'
+ *            wooden clappers, 'cym' small cymbals
+ *   jingle   sistrum: three tiny bursts of bright noise
  *
- * Mixing: Studio holds what all pieces share (a generated reverb, a noise
- * buffer, the pluck cache). Each playing piece gets a Band: its own fader
- * for the dry sound and the reverb send, so one piece can fade out while the
- * next begins. Per-note nodes disconnect themselves when they finish.
+ * The breath instruments play phrases, not notes: an event with `from` (the
+ * MIDI note it is slurred from) glides out of that note under a soft attack
+ * instead of being tongued, as one breath carries several notes.
+ *
+ * Mixing: Studio holds what all pieces share (the room, a noise buffer, the
+ * plucks and strokes made so far). Each playing piece gets a Band: its own
+ * fader for the dry sound and the send to the room, so one piece can fade out
+ * while the next begins. Per-note nodes disconnect themselves when they
+ * finish.
  * ----------------------------------------------------------------------------
  */
+
+import { pluck, membrane, clapper, cymbal, room } from './models.js';
 
 /** MIDI note -> frequency (A4 = 440 Hz). */
 export const midiToHz = (m) => 440 * 2 ** ((m - 69) / 12);
 
-/** Reverb send levels per instrument (0..1). */
-const SEND = { lyre: 0.35, aulos: 0.3, syrinx: 0.45, pad: 0.5, drum: 0.12, horn: 0.35, jingle: 0.25 };
+/** How much of each instrument the room gets (0..1): the far ones more. */
+const SEND = { lyre: 0.3, kithara: 0.22, aulos: 0.34, syrinx: 0.5, choir: 0.7, pad: 0.5, drum: 0.2, horn: 0.55, jingle: 0.3 };
 
-/**
- * Shared per audio context: reverb, noise, pluck buffers, and the input all
- * bands mix into.
- */
+/** Takes of each plucked note and stroke: repeats never sound stamped. */
+const TAKES = 2;
+
+/** The reed's and the lips' harmonics (1st, 2nd, ...), for the oscillators' waves. */
+const REED = [1, 0.62, 0.86, 0.5, 0.66, 0.36, 0.34, 0.24, 0.2, 0.15, 0.12, 0.1, 0.07, 0.06, 0.04, 0.03];
+const LIPS = [1, 0.95, 0.88, 0.76, 0.63, 0.52, 0.42, 0.33, 0.26, 0.2, 0.15, 0.12, 0.09, 0.07, 0.05, 0.04];
+const VOICE = [1, 0.7, 0.5, 0.38, 0.29, 0.22, 0.17, 0.13, 0.1, 0.08, 0.06, 0.05];
+
 export class Studio {
   /**
    * @param {BaseAudioContext} ac
@@ -46,73 +57,37 @@ export class Studio {
     // Everything passes a gentle high-pass first: no sub-bass rumble.
     this.out = ac.createBiquadFilter();
     this.out.type = 'highpass';
-    this.out.frequency.value = 45;
+    this.out.frequency.value = 36;
     this.out.Q.value = 0.7;
     this.out.connect(out);
-    this.plucks = new Map(); // midi -> { buffer, rate }
+    this.made = new Map(); // what models.js made: name -> AudioBuffer
     this.noise = makeNoise(ac, 2);
     this.reverbIn = ac.createGain();
     const verb = ac.createConvolver();
-    verb.buffer = makeImpulse(ac, 2.4, 2.8);
+    const ir = room(ac.sampleRate);
+    verb.buffer = ac.createBuffer(2, ir[0].length, ac.sampleRate);
+    ir.forEach((d, ch) => verb.buffer.getChannelData(ch).set(d));
     const wet = ac.createGain();
-    wet.gain.value = 0.55;
+    wet.gain.value = 0.62;
     this.reverbIn.connect(verb).connect(wet).connect(this.out);
+    const wave = (list) => ac.createPeriodicWave(new Float32Array(list.length + 1), Float32Array.from([0, ...list]));
+    this.waves = { reed: wave(REED), lips: wave(LIPS), voice: wave(VOICE) };
   }
 
-  /**
-   * A cached Karplus-Strong pluck for a MIDI note.
-   * @returns {{buffer: AudioBuffer, rate: number}} rate = playbackRate that fixes the pitch
-   */
-  pluck(midi) {
-    let p = this.plucks.get(midi);
-    if (p) return p;
-    const ac = this.ac;
-    const sr = ac.sampleRate;
-    const f = midiToHz(midi);
-    // The loop below averages a sample with the NEXT one out of the delay
-    // line, so a round trip takes N - 0.5 samples (not N + 0.5).
-    const N = Math.max(8, Math.round(sr / f + 0.5));
-    const actual = sr / (N - 0.5);
-    // Gut strings ring for a second or two; high notes die sooner.
-    const t60 = 1.8 - Math.min(0.8, f / 1000);
-    const loss = Math.exp(Math.log(0.001) / (t60 * actual)); // per round trip
-    const len = Math.floor(sr * (t60 + 0.25));
-    const data = new Float32Array(len);
-    const ring = new Float32Array(N);
-    // Excitation: softened noise (a finger, not a pick), without DC.
-    let lp = 0;
-    let mean = 0;
-    for (let i = 0; i < N; i++) {
-      lp += (Math.random() * 2 - 1 - lp) * 0.5;
-      ring[i] = lp;
-      mean += lp;
+  /** The buffer called `name`, made by `make()` (samples) the first time it is wanted. */
+  buffer(name, make) {
+    let b = this.made.get(name);
+    if (!b) {
+      const d = make();
+      b = this.ac.createBuffer(1, d.length, this.ac.sampleRate);
+      b.getChannelData(0).set(d);
+      this.made.set(name, b);
     }
-    mean /= N;
-    for (let i = 0; i < N; i++) ring[i] -= mean;
-    let idx = 0;
-    let peak = 1e-9;
-    for (let i = 0; i < len; i++) {
-      const next = idx + 1 === N ? 0 : idx + 1;
-      const out = ring[idx];
-      data[i] = out;
-      ring[idx] = (out + ring[next]) * 0.5 * loss;
-      idx = next;
-      const a = out < 0 ? -out : out;
-      if (a > peak) peak = a;
-    }
-    // Normalize, and fade the very end so a cut-off tail never clicks.
-    const g = 0.9 / peak;
-    const fade = Math.floor(sr * 0.05);
-    for (let i = 0; i < len; i++) data[i] *= g * (i > len - fade ? (len - i) / fade : 1);
-    const buffer = ac.createBuffer(1, len, sr);
-    buffer.getChannelData(0).set(data);
-    p = { buffer, rate: f / actual };
-    this.plucks.set(midi, p);
-    return p;
+    return b;
   }
 }
 
-/** One piece's mix: a fader for its dry sound and its reverb send. */
+/** One piece's mix: a fader for its dry sound and its send to the room. */
 export class Band {
   /** @param {Studio} studio */
   constructor(studio) {
@@ -123,21 +98,7 @@ export class Band {
     this.send = ac.createGain();
     this.dry.connect(studio.out);
     this.send.connect(studio.reverbIn);
-    // The lyre's body: a little warmth low down, no harsh top.
-    this.lyreIn = ac.createGain();
-    const body = ac.createBiquadFilter();
-    body.type = 'peaking';
-    body.frequency.value = 240;
-    body.Q.value = 1;
-    body.gain.value = 4;
-    const top = ac.createBiquadFilter();
-    top.type = 'lowpass';
-    top.frequency.value = 4200;
-    this.lyreIn.connect(body).connect(top);
-    top.connect(this.dry);
-    const lyreSend = ac.createGain();
-    lyreSend.gain.value = SEND.lyre;
-    top.connect(lyreSend).connect(this.send);
+    this.count = 0; // notes played: which take, who is a little early
   }
 
   /** Fade this band out over `seconds`, then disconnect it. */
@@ -159,10 +120,12 @@ export class Band {
   /** Play one composer event at audio time `when`. Unknown instruments are ignored. */
   play(ev, when) {
     const t = Math.max(when, this.ac.currentTime);
+    this.count++;
     switch (ev.inst) {
-      case 'lyre': return this.lyre(ev, t);
+      case 'lyre': case 'kithara': return this.string(ev, t);
       case 'aulos': return this.aulos(ev, t);
       case 'syrinx': return this.syrinx(ev, t);
+      case 'choir': return this.choir(ev, t);
       case 'pad': return this.pad(ev, t);
       case 'drum': return this.drum(ev, t);
       case 'horn': return this.horn(ev, t);
@@ -172,6 +135,12 @@ export class Band {
   }
 
   // --- plumbing --------------------------------------------------------
+
+  gain(v) {
+    const g = this.ac.createGain();
+    g.gain.value = v;
+    return g;
+  }
 
   /** A stereo position node (falls back to a plain gain where unsupported). */
   panner(pan) {
@@ -185,20 +154,17 @@ export class Band {
   }
 
   /**
-   * Route a note's output (a panner) to the dry bus and the reverb send, and
-   * disconnect its nodes when the last source ends.
+   * Route a note's output (`from`) through its place in the stereo picture to
+   * the dry bus and the room, and disconnect its nodes when the last source
+   * ends.
    */
-  route(inst, pan, nodes, sources, dest = null) {
-    const ac = this.ac;
-    const s = ac.createGain();
-    s.gain.value = SEND[inst] ?? 0.2;
-    if (dest) {
-      pan.connect(dest);
-    } else {
-      pan.connect(this.dry);
-      pan.connect(s).connect(this.send);
-    }
-    const all = [...nodes, pan, s];
+  route(inst, from, pan, nodes, sources) {
+    const p = this.panner(pan);
+    const s = this.gain(SEND[inst] ?? 0.2);
+    from.connect(p);
+    p.connect(this.dry);
+    p.connect(s).connect(this.send);
+    const all = [...nodes, ...sources, from, p, s];
     let left = sources.length;
     for (const src of sources) {
       src.onended = () => {
@@ -217,297 +183,302 @@ export class Band {
     return src;
   }
 
-  filter(type, freq, q = 1) {
+  filter(type, freq, q = 1, db = 0) {
     const f = this.ac.createBiquadFilter();
     f.type = type;
-    f.frequency.value = freq;
+    f.frequency.value = Math.min(freq, this.ac.sampleRate * 0.45);
     f.Q.value = q;
+    if (db) f.gain.value = db;
     return f;
   }
 
-  // --- instruments -----------------------------------------------------
+  /** An oscillator of one of the studio's waves (or a plain type) at `f`, from t to `end`. */
+  osc(wave, f, t, end) {
+    const o = this.ac.createOscillator();
+    if (this.studio.waves[wave]) o.setPeriodicWave(this.studio.waves[wave]);
+    else o.type = wave;
+    o.frequency.setValueAtTime(f, t);
+    o.start(t);
+    o.stop(end);
+    return o;
+  }
 
-  lyre(ev, t) {
-    const ac = this.ac;
-    const { buffer, rate } = this.studio.pluck(ev.midi);
-    const src = ac.createBufferSource();
+  /** A stored sound played once at gain v. */
+  sample(buffer, v, t, end = Infinity) {
+    const src = this.ac.createBufferSource();
     src.buffer = buffer;
-    src.playbackRate.value = rate;
-    const g = ac.createGain();
-    const v = 0.34 * ev.vel;
-    g.gain.setValueAtTime(v, t);
-    // Let it ring, then damp it gently after about twice its written length.
-    const damp = t + Math.max(0.25, ev.dur * 2);
-    g.gain.setValueAtTime(v, damp);
-    g.gain.setTargetAtTime(0, damp, 0.18);
-    const end = Math.min(t + buffer.duration / rate, damp + 1);
+    const g = this.gain(v);
     src.connect(g);
-    const pan = this.panner(ev.pan);
-    g.connect(pan);
     src.start(t);
-    src.stop(end);
-    this.route('lyre', pan, [src, g], [src], this.lyreIn);
+    if (end < t + buffer.duration) src.stop(end);
+    return { src, g };
+  }
+
+  // --- strings ---------------------------------------------------------
+
+  string(ev, t) {
+    const body = ev.inst;
+    const take = this.count % TAKES;
+    const sr = this.ac.sampleRate;
+    const buf = this.studio.buffer(`${body}${ev.midi}.${take}`, () => pluck(sr, midiToHz(ev.midi), body, take));
+    // Let it ring, then the hand damps it after about twice its written length.
+    const damp = t + Math.max(0.3, ev.dur * (body === 'kithara' ? 1.3 : 2.2));
+    const { src, g } = this.sample(buf, (body === 'kithara' ? 0.36 : 0.23) * ev.vel ** 1.2, t, damp + 1);
+    g.gain.setTargetAtTime(0, damp, 0.16);
+    // A string plucked harder is brighter.
+    const lp = this.filter('lowpass', 900 + 5200 * ev.vel ** 1.6, 0.5);
+    g.connect(lp);
+    this.route(body, lp, ev.pan, [g], [src]);
+  }
+
+  // --- breath ----------------------------------------------------------
+
+  /**
+   * A wind note's pitch: tongued (a slight scoop up into it) or slurred out
+   * of `from`; then a slow wander, and a vibrato that comes in as it is held.
+   */
+  blow(oscs, ev, t, { scoop = 0.985, rate = 5.2, depth = 0.006, onset = 0.45 } = {}) {
+    const f = midiToHz(ev.midi);
+    const extra = [];
+    for (const [o, ratio] of oscs) {
+      const p = o.frequency;
+      p.cancelScheduledValues(t);
+      if (ev.from !== undefined) {
+        p.setValueAtTime(midiToHz(ev.from) * ratio, t);
+        p.exponentialRampToValueAtTime(f * ratio, t + 0.055);
+      } else {
+        p.setValueAtTime(f * ratio * (ev.grace ? 1 : scoop), t);
+        p.exponentialRampToValueAtTime(f * ratio, t + 0.06);
+      }
+    }
+    if (!ev.grace && ev.dur > 0.35) {
+      const end = t + ev.dur + 0.3;
+      const lfo = this.osc('sine', rate * (0.94 + 0.12 * Math.random()), t, end);
+      const d = this.gain(0);
+      d.gain.setValueAtTime(0, t);
+      d.gain.setValueAtTime(0, t + Math.min(0.22, ev.dur * 0.3));
+      d.gain.linearRampToValueAtTime(f * depth, t + Math.min(onset + 0.3, ev.dur * 0.8));
+      lfo.connect(d);
+      for (const [o, ratio] of oscs) { void ratio; d.connect(o.frequency); }
+      extra.push(lfo, d);
+      return { lfo, extra };
+    }
+    return { lfo: null, extra };
+  }
+
+  /** A breath's loudness over a note: spoken (or slurred) in, swelling a little to its middle, let go. */
+  breath(ev, t, v, { attack = 0.035, release = 0.05, swell = 0.18 } = {}) {
+    const env = this.gain(0);
+    const g = env.gain;
+    const dur = Math.max(0.07, ev.dur);
+    const slur = ev.from !== undefined;
+    g.setValueAtTime(slur ? v * 0.55 : 0, t);
+    g.linearRampToValueAtTime(v * (slur ? 0.92 : 1), t + (slur ? 0.05 : attack));
+    if (dur > 0.3) {
+      g.linearRampToValueAtTime(v * 0.86, t + Math.min(0.16, dur * 0.4));
+      g.linearRampToValueAtTime(v * (0.86 + swell), t + dur * 0.62);
+      g.linearRampToValueAtTime(v * 0.8, t + dur);
+    } else g.setValueAtTime(v * 0.92, t + dur);
+    g.setTargetAtTime(0, t + dur, ev.tied ? 0.022 : release);
+    return env;
   }
 
   aulos(ev, t) {
-    const ac = this.ac;
     const f = midiToHz(ev.midi);
-    const dur = Math.max(0.08, ev.dur);
-    const grace = !!ev.grace;
-    const o1 = ac.createOscillator();
-    const o2 = ac.createOscillator();
-    o1.type = 'sawtooth';
-    o2.type = 'square';
-    // A slight scoop up into the note, then the pitch settles.
-    for (const [o, ratio] of [[o1, 1], [o2, 1.004]]) {
-      o.frequency.setValueAtTime(f * ratio * (grace ? 1 : 0.985), t);
-      o.frequency.exponentialRampToValueAtTime(f * ratio, t + 0.05);
-    }
-    const m1 = ac.createGain();
-    const m2 = ac.createGain();
-    m1.gain.value = 0.5;
-    m2.gain.value = 0.22;
-    // Vibrato grows as the note is held (not on short or grace notes).
-    const nodes = [o1, o2, m1, m2];
-    const sources = [o1, o2];
-    if (!grace && dur > 0.3) {
-      const lfo = ac.createOscillator();
-      lfo.frequency.value = 5.2;
-      const depth = ac.createGain();
-      depth.gain.setValueAtTime(0, t);
-      depth.gain.linearRampToValueAtTime(f * 0.006, t + Math.min(0.45, dur * 0.6));
-      lfo.connect(depth);
-      depth.connect(o1.frequency);
-      depth.connect(o2.frequency);
-      lfo.start(t);
-      lfo.stop(t + dur + 0.2);
-      nodes.push(lfo, depth);
-      sources.push(lfo);
-    }
-    const tone = this.filter('lowpass', Math.min(3400, f * 5), 0.7);
-    const nasal = this.filter('peaking', 1450, 1.3);
-    nasal.gain.value = 5;
-    const env = ac.createGain();
-    const v = (grace ? 0.2 : 0.3) * ev.vel;
-    env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(v, t + 0.03);
-    env.gain.linearRampToValueAtTime(v * 0.82, t + 0.12);
-    env.gain.setValueAtTime(v * 0.82, t + dur);
-    env.gain.setTargetAtTime(0, t + dur, 0.035);
-    o1.connect(m1).connect(tone);
-    o2.connect(m2).connect(tone);
-    tone.connect(nasal).connect(env);
-    // Breath through the reed.
-    const breath = this.noiseSource(t, dur + 0.3);
-    const bf = this.filter('bandpass', Math.min(6000, f * 2.5), 1.5);
-    const bg = ac.createGain();
-    bg.gain.value = 0.18;
-    breath.connect(bf).connect(bg).connect(env);
-    const pan = this.panner(ev.pan);
-    env.connect(pan);
-    const stop = t + dur + 0.3;
-    o1.start(t);
-    o2.start(t);
-    o1.stop(stop);
-    o2.stop(stop);
-    this.route('aulos', pan, [...nodes, tone, nasal, env, breath, bf, bg], [...sources, breath]);
+    const end = t + ev.dur + 0.35;
+    const a = this.osc('reed', f, t, end);
+    const b = this.osc('reed', f * 1.0035, t, end);
+    const { lfo, extra } = this.blow([[a, 1], [b, 1.0035]], ev, t);
+    const bus = this.gain(1);
+    a.connect(this.link(extra, 0.6, bus));
+    b.connect(this.link(extra, 0.42, bus));
+    // Air through the reeds, on the note.
+    const air = this.noiseSource(t, ev.dur + 0.3);
+    const af = this.filter('bandpass', f * 3, 1.4);
+    air.connect(af).connect(this.link(extra, 0.16, bus));
+    // The pipe's nasal resonances; softer notes are duller.
+    const nose = this.filter('peaking', 1150, 1.4, 6);
+    const edge = this.filter('peaking', 2700, 2, 4);
+    const top = this.filter('lowpass', Math.min(5200, f * (3 + 5 * ev.vel)), 0.6);
+    const env = this.breath(ev, t, (ev.grace ? 0.15 : 0.21) * ev.vel);
+    bus.connect(nose).connect(edge).connect(top).connect(env);
+    this.route('aulos', env, ev.pan, [...extra, bus, af, nose, edge, top], [a, b, air, ...(lfo ? [lfo] : [])]);
+  }
+
+  /** A mixing gain on the way into `to`, remembered in `list` to be freed with the note. */
+  link(list, v, to) {
+    const g = this.gain(v);
+    g.connect(to);
+    list.push(g);
+    return g;
   }
 
   syrinx(ev, t) {
-    const ac = this.ac;
     const f = midiToHz(ev.midi);
-    const dur = Math.max(0.1, ev.dur);
-    const o1 = ac.createOscillator();
-    const o2 = ac.createOscillator();
-    o1.type = 'sine';
-    o2.type = 'triangle';
-    o1.frequency.value = f;
-    o2.frequency.value = f * 2;
-    const g2 = ac.createGain();
-    g2.gain.value = 0.12;
-    const env = ac.createGain();
-    const v = 0.14 * ev.vel;
-    env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(v, t + 0.06);
-    env.gain.setValueAtTime(v, t + dur);
-    env.gain.setTargetAtTime(0, t + dur, 0.06);
-    o1.connect(env);
-    o2.connect(g2).connect(env);
-    // A breathy "chiff" as the note starts, and a little air under it.
-    const chiff = this.noiseSource(t, 0.08);
-    const cf = this.filter('bandpass', Math.min(9000, f * 4), 3);
-    const cg = ac.createGain();
-    cg.gain.setValueAtTime(0.45 * ev.vel, t);
-    cg.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-    chiff.connect(cf).connect(cg);
-    const air = this.noiseSource(t, dur + 0.3);
-    const af = this.filter('bandpass', Math.min(8000, f * 1.5), 0.8);
-    const ag = ac.createGain();
-    ag.gain.value = 0.1;
-    air.connect(af).connect(ag).connect(env);
-    const pan = this.panner(ev.pan);
-    env.connect(pan);
-    cg.connect(pan);
-    const stop = t + dur + 0.4;
-    o1.start(t);
-    o2.start(t);
-    o1.stop(stop);
-    o2.stop(stop);
-    this.route('syrinx', pan, [o1, o2, g2, env, chiff, cf, cg, air, af, ag], [o1, o2, chiff, air]);
-  }
-
-  pad(ev, t) {
-    const ac = this.ac;
-    const f = midiToHz(ev.midi);
-    const dur = Math.max(0.5, ev.dur);
-    const oscs = [['triangle', f * 0.997], ['triangle', f * 1.003]].map(([type, freq]) => {
-      const o = ac.createOscillator();
-      o.type = type;
-      o.frequency.value = freq;
-      return o;
-    });
-    const lp = this.filter('lowpass', 750, 0.5);
-    const env = ac.createGain();
-    const v = 0.04 * ev.vel;
-    const attack = Math.min(1.2, dur * 0.3);
-    env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(v, t + attack);
-    env.gain.setValueAtTime(v, t + dur);
-    env.gain.setTargetAtTime(0, t + dur, 0.5);
-    for (const o of oscs) o.connect(lp);
-    lp.connect(env);
-    const pan = this.panner(ev.pan);
-    env.connect(pan);
-    for (const o of oscs) { o.start(t); o.stop(t + dur + 2.5); }
-    this.route('pad', pan, [...oscs, lp, env], oscs);
-  }
-
-  drum(ev, t) {
-    const ac = this.ac;
-    const pan = this.panner(ev.pan);
-    if (ev.kind === 'dum') {
-      // The skin: a low sine that drops in pitch, and a soft thump of noise.
-      const o = ac.createOscillator();
-      o.frequency.setValueAtTime(100, t);
-      o.frequency.exponentialRampToValueAtTime(52, t + 0.2);
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.6 * ev.vel, t + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
-      const n = this.noiseSource(t, 0.1);
-      const nf = this.filter('lowpass', 420, 0.7);
-      const ng = ac.createGain();
-      ng.gain.setValueAtTime(0.25 * ev.vel, t);
-      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-      o.connect(g).connect(pan);
-      n.connect(nf).connect(ng).connect(pan);
-      o.start(t);
-      o.stop(t + 0.55);
-      this.route('drum', pan, [o, g, n, nf, ng], [o, n]);
-    } else {
-      // The rim: a bright slap of noise with a hint of pitch.
-      const n = this.noiseSource(t, 0.1);
-      const nf = this.filter('bandpass', 2300, 1.2);
-      const ng = ac.createGain();
-      ng.gain.setValueAtTime(1.5 * ev.vel, t);
-      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-      const o = ac.createOscillator();
-      o.frequency.value = 520;
-      const og = ac.createGain();
-      og.gain.setValueAtTime(0.25 * ev.vel, t);
-      og.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
-      n.connect(nf).connect(ng).connect(pan);
-      o.connect(og).connect(pan);
-      o.start(t);
-      o.stop(t + 0.06);
-      this.route('drum', pan, [n, nf, ng, o, og], [n, o]);
+    const end = t + ev.dur + 0.4;
+    const a = this.osc('sine', f, t, end);
+    const b = this.osc('sine', f * 2, t, end);
+    const c = this.osc('sine', f * 3, t, end);
+    const { lfo, extra } = this.blow([[a, 1], [b, 2], [c, 3]], ev, t, { scoop: 0.975, rate: 4.7, depth: 0.0035, onset: 0.55 });
+    const env = this.breath(ev, t, 0.2 * ev.vel, { attack: 0.055, release: 0.075, swell: 0.22 });
+    a.connect(env);
+    b.connect(this.link(extra, 0.07, env));
+    c.connect(this.link(extra, 0.1 * ev.vel, env));
+    // The air across the pipe's mouth, which the pipe tunes: a narrow band on the note, a wider one above it.
+    const air = this.noiseSource(t, ev.dur + 0.35);
+    const on = this.filter('bandpass', f, 14);
+    const over = this.filter('bandpass', f * 3, 2);
+    air.connect(on).connect(this.link(extra, 1.1, env));
+    air.connect(over).connect(this.link(extra, 0.1, env));
+    const sources = [a, b, c, air, ...(lfo ? [lfo] : [])];
+    const out = this.gain(1);
+    env.connect(out);
+    if (ev.from === undefined) {
+      // The chiff as the breath finds the pipe's edge.
+      const chiff = this.noiseSource(t, 0.09);
+      const cf = this.filter('bandpass', f * 3, 2.5);
+      const cg = this.gain(0.0001);
+      cg.gain.setValueAtTime(0.0001, t);
+      cg.gain.exponentialRampToValueAtTime(0.16 * ev.vel, t + 0.012);
+      cg.gain.exponentialRampToValueAtTime(0.0008, t + 0.08);
+      chiff.connect(cf).connect(cg).connect(out);
+      extra.push(cf, cg);
+      sources.push(chiff);
     }
+    this.route('syrinx', out, ev.pan, [...extra, env, on, over], sources);
+  }
+
+  /** Men's voices, humming ('oo') or opening to 'ah' with loudness. */
+  choir(ev, t) {
+    const f = midiToHz(ev.midi);
+    const attack = Math.min(0.9, ev.dur * 0.35);
+    const end = t + ev.dur + 1.4;
+    const nodes = [];
+    const sources = [];
+    const bus = this.gain(1);
+    for (let k = 0; k < 4; k++) {
+      const ratio = 2 ** (((k - 1.5) * 5.5 + (Math.random() - 0.5) * 5) / 1200);
+      const o = this.osc('voice', f * ratio, t, end);
+      const lfo = this.osc('sine', 4.6 + k * 0.33 + Math.random() * 0.3, t, end);
+      lfo.connect(this.link(nodes, f * 0.0042, o.frequency));
+      o.connect(this.link(nodes, 0.25, bus));
+      sources.push(o, lfo);
+    }
+    // The throat: its first resonances, further open the louder they sing.
+    const open = 0.35 + 0.65 * ev.vel;
+    const out = this.gain(0);
+    for (const [hz, q, g] of [[340 + 330 * open, 3.5, 1], [780 + 320 * open, 5, 0.6 * open], [2500, 6, 0.16 * open]]) {
+      const bp = this.filter('bandpass', hz, q);
+      bus.connect(bp).connect(this.link(nodes, g, out));
+      nodes.push(bp);
+    }
+    bus.connect(this.link(nodes, 0.12, out));
+    const v = 0.55 * ev.vel;
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(v, t + attack);
+    out.gain.linearRampToValueAtTime(v * 0.85, t + ev.dur);
+    out.gain.setTargetAtTime(0, t + ev.dur, 0.3);
+    this.route('choir', out, ev.pan, [...nodes, bus], sources);
+  }
+
+  /** The drone: a stopped pipe and its fifth harmonic, two ranks beating slowly. */
+  pad(ev, t) {
+    const f = midiToHz(ev.midi);
+    const end = t + ev.dur + 2.2;
+    const env = this.gain(0);
+    const nodes = [];
+    const sources = [];
+    for (const [ratio, g] of [[0.9985, 0.5], [1.0017, 0.5], [2.001, 0.16], [2.997, 0.1]]) {
+      const o = this.osc('triangle', f * ratio, t, end);
+      o.connect(this.link(nodes, g, env));
+      sources.push(o);
+    }
+    const v = 0.075 * ev.vel;
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(v, t + Math.min(1.1, ev.dur * 0.3));
+    env.gain.setValueAtTime(v, t + ev.dur);
+    env.gain.setTargetAtTime(0, t + ev.dur, 0.45);
+    const lp = this.filter('lowpass', 900, 0.5);
+    env.connect(lp);
+    this.route('pad', lp, ev.pan, [...nodes, env], sources);
   }
 
   horn(ev, t) {
-    const ac = this.ac;
     const f = midiToHz(ev.midi);
-    const dur = Math.max(0.15, ev.dur);
-    const o1 = ac.createOscillator();
-    const o2 = ac.createOscillator();
-    o1.type = 'sawtooth';
-    o2.type = 'sawtooth';
-    for (const [o, ratio] of [[o1, 1], [o2, 1.0025]]) {
-      o.frequency.setValueAtTime(f * ratio * 0.97, t); // the lips find the note
-      o.frequency.exponentialRampToValueAtTime(f * ratio, t + 0.08);
+    const dur = Math.max(0.12, ev.dur);
+    const end = t + dur + 0.5;
+    const nodes = [];
+    const sources = [];
+    const bus = this.gain(1);
+    // Three players: none exactly together, none exactly in tune.
+    for (const [late, ratio, g] of [[0, 1, 0.4], [0.013, 1.0024, 0.33], [0.024, 0.9972, 0.33]]) {
+      const at = t + late;
+      const o = this.osc('lips', f * ratio, at, end);
+      if (ev.from !== undefined) o.frequency.setValueAtTime(midiToHz(ev.from) * ratio, at);
+      else o.frequency.setValueAtTime(f * ratio * 0.965, at); // the lips find the note
+      o.frequency.exponentialRampToValueAtTime(f * ratio, at + 0.07);
+      o.connect(this.link(nodes, g, bus));
+      sources.push(o);
     }
-    // The brass "blat": the filter opens as the note speaks, then settles.
-    const lp = this.filter('lowpass', 260, 2);
-    lp.frequency.setValueAtTime(260, t);
-    lp.frequency.exponentialRampToValueAtTime(1500, t + 0.12);
-    lp.frequency.exponentialRampToValueAtTime(820, t + 0.4);
-    const env = ac.createGain();
-    const v = 0.09 * ev.vel;
+    // The harder it is blown the more the bell opens: the brightness follows the loudness.
+    const lp = this.filter('lowpass', f * 1.5, 0.9);
+    const bright = f * (2.2 + 9 * ev.vel ** 1.5);
+    lp.frequency.setValueAtTime(f * 1.5, t);
+    lp.frequency.exponentialRampToValueAtTime(Math.min(7000, bright * 1.35), t + 0.085);
+    lp.frequency.exponentialRampToValueAtTime(Math.min(6000, bright * 0.8), t + Math.min(0.35, dur * 0.7) + 0.09);
+    lp.frequency.setTargetAtTime(f * 1.5, t + dur, 0.07);
+    const bell = this.filter('peaking', 620, 0.9, 4);
+    const env = this.gain(0);
+    const v = 0.3 * ev.vel;
     env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(v, t + 0.06);
-    env.gain.setValueAtTime(v, t + dur);
-    env.gain.setTargetAtTime(0, t + dur, 0.07);
-    o1.connect(lp);
-    o2.connect(lp);
-    lp.connect(env);
-    const pan = this.panner(ev.pan);
-    env.connect(pan);
-    o1.start(t);
-    o2.start(t);
-    o1.stop(t + dur + 0.5);
-    o2.stop(t + dur + 0.5);
-    this.route('horn', pan, [o1, o2, lp, env], [o1, o2]);
+    env.gain.linearRampToValueAtTime(v, t + 0.045);
+    env.gain.linearRampToValueAtTime(v * 0.8, t + 0.16);
+    env.gain.linearRampToValueAtTime(v * 0.92, t + Math.max(0.17, dur));
+    env.gain.setTargetAtTime(0, t + Math.max(0.17, dur), 0.075);
+    bus.connect(lp).connect(bell).connect(env);
+    this.route('horn', env, ev.pan, [...nodes, bus, lp, bell], sources);
+  }
+
+  // --- struck ----------------------------------------------------------
+
+  drum(ev, t) {
+    const sr = this.ac.sampleRate;
+    const take = this.count % TAKES;
+    const kind = ev.kind;
+    const make = kind === 'clap' ? () => clapper(sr, take) : kind === 'cym' ? () => cymbal(sr, take) : () => membrane(sr, kind, take);
+    const level = { boom: 0.95, dum: 0.62, slap: 0.36, tek: 0.3, clap: 0.16, cym: 0.075 }[kind] ?? 0.3;
+    const { src, g } = this.sample(this.studio.buffer(`${kind}.${take}`, make), level * ev.vel ** 1.25, t);
+    // Struck softly a skin is duller.
+    const lp = this.filter('lowpass', kind === 'cym' || kind === 'clap' ? 12000 : 500 + 6500 * ev.vel ** 1.5, 0.5);
+    g.connect(lp);
+    this.route('drum', lp, ev.pan, [g], [src]);
   }
 
   jingle(ev, t) {
-    const ac = this.ac;
-    const pan = this.panner(ev.pan);
     const nodes = [];
     const sources = [];
+    const out = this.gain(1);
     for (let k = 0; k < 3; k++) {
       const at = t + k * 0.024;
       const n = this.noiseSource(at, 0.06);
       const hp = this.filter('highpass', 6000, 0.7);
       const bp = this.filter('bandpass', 8200, 3);
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0.35 * ev.vel * (1 - k * 0.25), at);
+      const g = this.gain(0);
+      g.gain.setValueAtTime(0.3 * ev.vel * (1 - k * 0.25), at);
       g.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
-      n.connect(hp).connect(bp).connect(g).connect(pan);
-      nodes.push(n, hp, bp, g);
+      n.connect(hp).connect(bp).connect(g).connect(out);
+      nodes.push(hp, bp, g);
       sources.push(n);
     }
-    this.route('jingle', pan, nodes, sources);
+    this.route('jingle', out, ev.pan, nodes, sources);
   }
 }
 
-/** Two seconds of white noise (breath, drums, jingles). */
+/** Seconds of white noise (breath, jingles). */
 function makeNoise(ac, seconds) {
   const len = Math.floor(ac.sampleRate * seconds);
   const buf = ac.createBuffer(1, len, ac.sampleRate);
   const d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-  return buf;
-}
-
-/**
- * A reverb impulse response: stereo noise decaying exponentially, darkening
- * as it fades (like a stone hall), after a short pre-delay.
- */
-function makeImpulse(ac, seconds, decay) {
-  const sr = ac.sampleRate;
-  const len = Math.floor(sr * seconds);
-  const pre = Math.floor(sr * 0.015);
-  const buf = ac.createBuffer(2, len, sr);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = buf.getChannelData(ch);
-    let lp = 0;
-    for (let i = pre; i < len; i++) {
-      const x = (i - pre) / (len - pre);
-      // Low-pass that closes over time: later reflections are duller.
-      const k = 0.9 - 0.75 * x;
-      lp += (Math.random() * 2 - 1 - lp) * k;
-      d[i] = lp * Math.exp(-decay * x * 2.2) * 0.6;
-    }
-  }
   return buf;
 }
